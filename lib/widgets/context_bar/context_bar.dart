@@ -45,6 +45,12 @@ import 'zodiac_ref_selector.dart';
 class ContextBar extends ConsumerStatefulWidget {
   const ContextBar({super.key});
 
+  /// Narrowest bar (logical px at 1x zoom) the two-panel desktop layout fits
+  /// without clipping a field value; below it, scaled by zoom, the bar stacks.
+  /// Measured with Roboto metrics by `test/context_bar_fit_test.dart`
+  /// (swe-dashboard/120) — re-measure there rather than guessing.
+  static const desktopMinWidth = 1580.0;
+
   @override
   ConsumerState<ContextBar> createState() => _ContextBarState();
 }
@@ -126,9 +132,6 @@ class _ContextBarState extends ConsumerState<ContextBar> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isMobile = screenWidth < 1224;
-
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -137,7 +140,14 @@ class _ContextBarState extends ConsumerState<ContextBar> {
           bottom: BorderSide(color: Theme.of(context).dividerColor),
         ),
       ),
-      child: isMobile ? _buildMobileLayout() : _buildDesktopLayout(screenWidth),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(1.0);
+          return constraints.maxWidth < ContextBar.desktopMinWidth * scale
+              ? _buildMobileLayout()
+              : _buildDesktopLayout();
+        },
+      ),
     );
   }
 
@@ -331,171 +341,164 @@ class _ContextBarState extends ConsumerState<ContextBar> {
     );
   }
 
-  Widget _buildDesktopLayout(double screenWidth) {
+  Widget _buildDesktopLayout() {
     final sectionLabel = Theme.of(context).textTheme.labelSmall?.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.5,
     );
-    final minBarWidth = 1000.0 * MediaQuery.textScalerOf(context).scale(1.0);
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // No horizontal scroll fallback: `build` only picks this layout when the
+    // bar has at least [ContextBar.desktopMinWidth] (zoom-scaled) to give it.
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: SizedBox(
-        width: minBarWidth.clamp(screenWidth - 32, double.infinity),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Left: Time & Place ──
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text('TIME & PLACE', style: sectionLabel),
-                        const SizedBox(width: 4),
-                        IconButton(
-                          icon: const Icon(Icons.folder_open, size: 14),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 24,
-                            minHeight: 24,
-                          ),
-                          tooltip: 'Open chart file',
-                          onPressed: _openChart,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Left: Time & Place ──
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('TIME & PLACE', style: sectionLabel),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        icon: const Icon(Icons.folder_open, size: 14),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 24,
+                          minHeight: 24,
                         ),
-                        const SizedBox(width: 4),
-                        const Flexible(child: FileInUseIndicator()),
-                        const SizedBox(width: 8),
-                        dateTimeIconButton(Icons.update, 'Set to now', () {
-                          ref.read(contextBarProvider.notifier).setNow();
-                        }),
-                      ],
-                    ),
-                    const SizedBox(height: _rowGap),
-                    // Row 1: Date | Time | UTC | JD. Time carries the widest
-                    // value ("HH:MM:SS") and grows a "(TT)" scale suffix, so it
-                    // gets an extra flex unit taken from UTC, whose "+00:00" has
-                    // room to spare.
-                    const Row(
-                      children: [
-                        Expanded(flex: 4, child: ContextDateField()),
-                        SizedBox(width: _colGap),
-                        Expanded(
-                          flex: 5,
-                          child: ContextTimeField(showNowButton: true),
+                        tooltip: 'Open chart file',
+                        onPressed: _openChart,
+                      ),
+                      const SizedBox(width: 4),
+                      const Flexible(child: FileInUseIndicator()),
+                      const SizedBox(width: 8),
+                      dateTimeIconButton(Icons.update, 'Set to now', () {
+                        ref.read(contextBarProvider.notifier).setNow();
+                      }),
+                    ],
+                  ),
+                  const SizedBox(height: _rowGap),
+                  // Row 1: Date | Time | UTC | JD. Time carries the widest
+                  // value ("HH:MM:SS") and grows a "(TT)" scale suffix, so it
+                  // gets an extra flex unit taken from UTC, whose "+00:00" has
+                  // room to spare.
+                  const Row(
+                    children: [
+                      Expanded(flex: 4, child: ContextDateField()),
+                      SizedBox(width: _colGap),
+                      Expanded(
+                        flex: 5,
+                        child: ContextTimeField(showNowButton: true),
+                      ),
+                      SizedBox(width: _colGap),
+                      Expanded(flex: 3, child: ContextUtcField()),
+                      SizedBox(width: _colGap),
+                      Expanded(flex: 4, child: ContextJdField()),
+                    ],
+                  ),
+                  const SizedBox(height: _rowGap),
+                  // Row 2: Lat | Lon | Alt | City
+                  const Row(
+                    children: [
+                      Expanded(
+                        child: ContextLocationField(LocationFieldKind.latitude),
+                      ),
+                      SizedBox(width: _colGap),
+                      Expanded(
+                        child: ContextLocationField(
+                          LocationFieldKind.longitude,
                         ),
-                        SizedBox(width: _colGap),
-                        Expanded(flex: 3, child: ContextUtcField()),
-                        SizedBox(width: _colGap),
-                        Expanded(flex: 4, child: ContextJdField()),
-                      ],
-                    ),
-                    const SizedBox(height: _rowGap),
-                    // Row 2: Lat | Lon | Alt | City
-                    const Row(
-                      children: [
-                        Expanded(
-                          child: ContextLocationField(
-                            LocationFieldKind.latitude,
-                          ),
-                        ),
-                        SizedBox(width: _colGap),
-                        Expanded(
-                          child: ContextLocationField(
-                            LocationFieldKind.longitude,
-                          ),
-                        ),
-                        SizedBox(width: _colGap),
-                        Expanded(
-                          child: ContextLocationField(
-                            LocationFieldKind.altitude,
-                          ),
-                        ),
-                        SizedBox(width: _colGap),
-                        Expanded(child: LocationSearchField()),
-                      ],
-                    ),
-                    const SizedBox(height: _rowGap),
-                    const Row(children: [Expanded(child: AnchorJdToggle())]),
-                    // Linked time zone (full width; self-hides when manual)
-                    const ContextTimeZoneLabel(),
-                  ],
-                ),
+                      ),
+                      SizedBox(width: _colGap),
+                      Expanded(
+                        child: ContextLocationField(LocationFieldKind.altitude),
+                      ),
+                      SizedBox(width: _colGap),
+                      Expanded(child: LocationSearchField()),
+                    ],
+                  ),
+                  const SizedBox(height: _rowGap),
+                  const Row(children: [Expanded(child: AnchorJdToggle())]),
+                  // Linked time zone (full width; self-hides when manual)
+                  const ContextTimeZoneLabel(),
+                ],
               ),
-              // ── Divider ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: Theme.of(context).dividerColor,
-                ),
+            ),
+            // ── Divider ──
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: Theme.of(context).dividerColor,
               ),
-              // ── Right: Options ──
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('OPTIONS', style: sectionLabel),
-                    const SizedBox(height: _rowGap),
-                    const Row(
-                      children: [
-                        Expanded(child: OriginSelector()),
-                        SizedBox(width: _colGap),
-                        Expanded(child: ZodiacRefSelector()),
-                        SizedBox(width: _colGap),
-                        Expanded(child: EqRefSelector()),
-                      ],
-                    ),
-                    const SizedBox(height: _rowGap),
-                    const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: AyanamsaSelector()),
-                        SizedBox(width: _colGap),
-                        Expanded(child: ProjectionSelector()),
-                        SizedBox(width: _colGap),
-                        // JPL file is a sub-option of the JPL source: it nests
-                        // under Ephe (and self-hides otherwise), so OPTIONS stays
-                        // three columns × three rows.
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [EpheSourceSelector(), JplFileSelector()],
-                          ),
+            ),
+            // ── Right: Options ──
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('OPTIONS', style: sectionLabel),
+                  const SizedBox(height: _rowGap),
+                  const Row(
+                    children: [
+                      Expanded(child: OriginSelector()),
+                      SizedBox(width: _colGap),
+                      Expanded(child: ZodiacRefSelector()),
+                      SizedBox(width: _colGap),
+                      Expanded(child: EqRefSelector()),
+                    ],
+                  ),
+                  const SizedBox(height: _rowGap),
+                  const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: AyanamsaSelector()),
+                      SizedBox(width: _colGap),
+                      Expanded(child: ProjectionSelector()),
+                      SizedBox(width: _colGap),
+                      // JPL file is a sub-option of the JPL source: it nests
+                      // under Ephe (and self-hides otherwise), so OPTIONS stays
+                      // three columns × three rows.
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [EpheSourceSelector(), JplFileSelector()],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: _rowGap),
-                    const Row(
-                      children: [
-                        Expanded(child: CalendarSelector()),
-                        SizedBox(width: _colGap),
-                        Expanded(child: ClockSelector()),
-                        SizedBox(width: _colGap),
-                        Expanded(child: TimeScaleSelector()),
-                      ],
-                    ),
-                    const SizedBox(height: _rowGap),
-                    const Row(
-                      children: [
-                        Expanded(child: SignNameSelector()),
-                        SizedBox(width: _colGap),
-                        Expanded(child: SizedBox()),
-                        SizedBox(width: _colGap),
-                        Expanded(child: SizedBox()),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: _rowGap),
+                  const Row(
+                    children: [
+                      Expanded(child: CalendarSelector()),
+                      SizedBox(width: _colGap),
+                      Expanded(child: ClockSelector()),
+                      SizedBox(width: _colGap),
+                      Expanded(child: TimeScaleSelector()),
+                    ],
+                  ),
+                  const SizedBox(height: _rowGap),
+                  const Row(
+                    children: [
+                      Expanded(child: SignNameSelector()),
+                      SizedBox(width: _colGap),
+                      Expanded(child: SizedBox()),
+                      SizedBox(width: _colGap),
+                      Expanded(child: SizedBox()),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
