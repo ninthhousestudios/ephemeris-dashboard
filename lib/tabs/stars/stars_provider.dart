@@ -19,7 +19,8 @@ import '../../core/context_provider.dart';
 import '../../core/context_state.dart';
 import '../../core/display_format.dart';
 import '../../core/ephe/dir_provider.dart';
-import '../../core/ephe/simbad.dart' show isLineNumberStarName;
+import '../../core/ephemeris/star_name.dart'
+    show resolvedStarLookupTerm, starLookupTerm;
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
@@ -60,8 +61,7 @@ class StarCatalogEntry {
   /// name, unless that starts with a digit — Swiss Ephemeris would read it as a
   /// catalogue line number and return a different star (swe-dashboard/121) —
   /// in which case the nomenclature lookup [bayerSearch].
-  String get lookupTerm =>
-      isLineNumberStarName(commonName) ? bayerSearch : commonName;
+  String get lookupTerm => starLookupTerm(commonName, bayerDesig);
 }
 
 List<StarCatalogEntry> _parseSefstars(String contents) {
@@ -205,10 +205,12 @@ StarResult? computeStar({
     }
   }
 
-  final searchForMag = r.starName.split(',').first.trim();
+  // Re-look-up the resolved star by name, never by a digit-led trad name the
+  // engine would read as a catalogue line number (swe-dashboard/122).
+  final resolvedTerm = resolvedStarLookupTerm(r.starName);
   double magnitude;
   try {
-    magnitude = getMagnitude(searchForMag);
+    magnitude = getMagnitude(resolvedTerm);
   } catch (_) {
     magnitude = double.nan;
   }
@@ -217,7 +219,7 @@ StarResult? computeStar({
   var dec = double.nan;
   try {
     final eq = eph.fixstar2Ut(
-      r.starName.split(',').first.trim(),
+      resolvedTerm,
       jdUt,
       (iflag | seFlgEquatorial) & ~seFlgXyz,
     );
@@ -236,7 +238,7 @@ StarResult? computeStar({
         // transform needs tropical ecliptic lon/lat of date, which a
         // sidereal/XYZ/equatorial/J2000 config won't return (equatorial would
         // hand SE_ECL2HOR raw RA/Dec).
-        final trop = eph.fixstar2Ut(searchForMag, jdUt, frameOfDateFlag(iflag));
+        final trop = eph.fixstar2Ut(resolvedTerm, jdUt, frameOfDateFlag(iflag));
         eclLon = trop.longitude;
         eclLat = trop.latitude;
         eclDist = trop.distance;
@@ -256,7 +258,7 @@ StarResult? computeStar({
       ra: meridianRaOf(
         iflag: iflag,
         displayRa: ra,
-        raAt: (flag) => eph.fixstar2Ut(searchForMag, jdUt, flag).longitude,
+        raAt: (flag) => eph.fixstar2Ut(resolvedTerm, jdUt, flag).longitude,
       ),
       gmstHours: gmstHours,
     );
@@ -267,7 +269,7 @@ StarResult? computeStar({
     try {
       // Dedicated tropical ecliptic-of-date lookup — swe_house_pos can't
       // honour a sidereal/XYZ config, and its ARMC is of date.
-      final trop = eph.fixstar2Ut(searchForMag, jdUt, frameOfDateFlag(iflag));
+      final trop = eph.fixstar2Ut(resolvedTerm, jdUt, frameOfDateFlag(iflag));
       housePos = housePosOf(eph, hpInputs, trop.longitude, trop.latitude);
     } catch (_) {
       // This star would not place — NaN renders `—` in a column the other

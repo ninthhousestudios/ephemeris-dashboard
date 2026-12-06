@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 import 'package:swe_dashboard/core/ephemeris/result_types.dart';
 import 'package:swe_dashboard/core/ephemeris/rust_eph.dart';
+import 'package:swe_dashboard/tabs/stars/stars_provider.dart';
 
 void main() {
   late RustEph rust;
@@ -393,6 +394,127 @@ void main() {
       expect(r.longitude, isNotNaN);
       expect(r.latitude, isNotNaN);
       expect(r.distance, greaterThan(0));
+    });
+  });
+
+  // swe-dashboard/122: SE reads a digit-led star name as a sefstars.txt line
+  // number and silently returns that line's star ('62 Sgr' -> 80 UMa). The seam
+  // rejects it on every star-taking entry point instead.
+  group('digit-led star names', () {
+    const jd = 2451545.0;
+    const flags = 256;
+
+    setUp(() {
+      rust.reconfigure(const rs.EphemerisConfig(ephePath: 'assets/ephe'));
+    });
+
+    test("fixstar2Ut('62 Sgr') errors with the ,62Sgr hint", () {
+      expect(
+        () => rust.fixstar2Ut('62 Sgr', jd, flags),
+        throwsA(
+          isA<rs.InvalidArgException>().having(
+            (e) => e.message,
+            'message',
+            contains(',62Sgr'),
+          ),
+        ),
+      );
+    });
+
+    test(',62Sgr resolves to 62 Sgr, not a catalogue line', () {
+      final r = rust.fixstar2Ut(',62Sgr', jd, flags);
+      expect(r.starName.toLowerCase(), contains('62sgr'));
+    });
+
+    test('every star-taking entry point rejects it', () {
+      const atmo = AtmoConditions(
+        pressure: 1013.25,
+        temperature: 15,
+        humidity: 40,
+        extinction: 0,
+      );
+      final calls = <String, void Function()>{
+        'lunOccultWhenGlob': () =>
+            rust.lunOccultWhenGlob(jd, 0, flags, starName: '62 Sgr'),
+        'lunOccultWhenLoc': () => rust.lunOccultWhenLoc(
+          jd,
+          0,
+          flags,
+          starName: '62 Sgr',
+          geolon: 13.41,
+          geolat: 52.52,
+        ),
+        'lunOccultWhere': () =>
+            rust.lunOccultWhere(jd, 0, flags, starName: '62 Sgr'),
+        'riseTrans': () => rust.riseTrans(
+          jd,
+          0,
+          starName: '62 Sgr',
+          geolon: 13.41,
+          geolat: 52.52,
+        ),
+        'riseTransTrueHor': () => rust.riseTransTrueHor(
+          jd,
+          0,
+          starName: '62 Sgr',
+          geolon: 13.41,
+          geolat: 52.52,
+          horizonHeight: 0,
+        ),
+        'gauquelinSector': () => rust.gauquelinSector(
+          jd,
+          0,
+          flags,
+          0,
+          geolon: 13.41,
+          geolat: 52.52,
+          starName: '62 Sgr',
+        ),
+        'heliacalUt': () => rust.heliacalUt(
+          jd,
+          geolon: 13.41,
+          geolat: 52.52,
+          atmo: atmo,
+          observer: const ObserverConditions(),
+          objectName: '62 Sgr',
+          typeEvent: 1,
+        ),
+      };
+      for (final MapEntry(:key, :value) in calls.entries) {
+        expect(value, throwsA(isA<rs.InvalidArgException>()), reason: key);
+      }
+    });
+
+    test('Stars tab: free-text 62 Sgr errors instead of showing 80 UMa', () {
+      final results = computeStars(
+        eph: rust,
+        jdUt: jd,
+        iflag: 0,
+        searchTerms: const ['62 Sgr'],
+        getMagnitude: (_) => 0,
+      );
+      expect(results.single.errorMessage, contains(',62Sgr'));
+      expect(results.single.longitude, isNaN);
+    });
+
+    test('Stars tab: a digit-led trad name is re-looked-up by nomen', () {
+      // 14And's trad name is digit-led; the magnitude / equatorial / house
+      // re-lookups must use ,14And, not '14And' (a line number).
+      final magTerms = <String>[];
+      final r = computeStar(
+        eph: rust,
+        jdUt: jd,
+        iflag: 0,
+        searchTerm: ',14And',
+        getMagnitude: (t) {
+          magTerms.add(t);
+          return 0;
+        },
+      );
+      expect(r, isNotNull);
+      expect(magTerms, [',14And']);
+      final eq = rust.fixstar2Ut(',14And', jd, 2048); // seFlgEquatorial
+      expect(r!.rascension, closeTo(eq.longitude, 1e-9));
     });
   });
 

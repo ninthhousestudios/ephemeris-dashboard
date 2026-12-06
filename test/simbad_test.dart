@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/ephe/simbad.dart';
+import 'package:swe_dashboard/core/ephemeris/star_name.dart';
 
 const _star = SimbadStar(
   tradName: 'Aldebaran',

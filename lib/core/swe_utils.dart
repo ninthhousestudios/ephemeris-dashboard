@@ -5,6 +5,7 @@ import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 
 import 'ephemeris/result_types.dart';
 import 'ephemeris/runner.dart';
+import 'ephemeris/star_name.dart';
 
 /// Dashboard-owned facade over the untraced SwissEph utility surface.
 ///
@@ -135,5 +136,8 @@ class SweUtils {
   /// Equation of time in days (LAT − LMT) at the given UT Julian Day.
   double timeEqu(double jd) => _engine.timeEqu(jd);
 
-  rs.FixstarMagResult fixstar2Mag(String star) => _engine.fixstar2Mag(star);
+  rs.FixstarMagResult fixstar2Mag(String star) {
+    checkStarName(star);
+    return _engine.fixstar2Mag(star);
+  }
 }

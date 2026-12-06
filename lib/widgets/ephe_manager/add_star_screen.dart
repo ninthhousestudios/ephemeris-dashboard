@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ephe/dir_provider.dart';
 import '../../core/ephe/simbad.dart';
 import '../../core/ephemeris/runner.dart';
+import '../../core/ephemeris/star_name.dart';
 import '../../tabs/stars/stars_provider.dart';
 
 /// "Add Stars" subtab of the Ephemeris Manager: look a star up on SIMBAD and

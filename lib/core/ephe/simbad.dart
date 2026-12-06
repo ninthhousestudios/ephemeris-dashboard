@@ -6,6 +6,8 @@ import 'dart:convert' show LineSplitter;
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ephemeris/star_name.dart';
+
 /// Dart port of swisseph-rs' `make-swe-stars` binary: query SIMBAD for a fixed
 /// star, parse its ASCII record, and generate `sefstars.txt` catalog lines.
 ///
@@ -247,17 +249,6 @@ String? _objectLineNomen(String line) {
   final designation = tokens.first.contains('*') ? tokens.sublist(1) : tokens;
   final nomen = designation.join();
   return nomen.isEmpty ? null : nomen;
-}
-
-/// True when Swiss Ephemeris would read [name] as a catalogue line number rather
-/// than a star name: `swe_fixstar` treats a search term that starts with a digit
-/// as "the Nth star in sefstars.txt" and silently returns whatever star sits on
-/// that line (`62 Sgr` resolves to 80 UMa), with no error. Such a name can never
-/// be looked up by name, so it must not become a search key. A leading-comma
-/// nomenclature term (`,62Sgr`) is a different lookup and is safe.
-bool isLineNumberStarName(String name) {
-  final n = name.trim();
-  return n.isNotEmpty && _isAsciiDigit(n.codeUnitAt(0));
 }
 
 /// Build the `sefstars.txt` lines for [star]. The first line is a `#0#` comment

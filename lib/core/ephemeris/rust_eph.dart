@@ -5,6 +5,7 @@ import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 
 import 'ephemeris.dart';
 import 'result_types.dart';
+import 'star_name.dart';
 
 class RustEph implements Ephemeris {
   RustEph([rs.EphemerisConfig? config])
@@ -416,6 +417,7 @@ class RustEph implements Ephemeris {
     int eclType = 0,
     bool backward = false,
   }) {
+    checkStarName(starName);
     final r = _engine.lunOccultWhenGlob(
       rs.JdUt1(jdStart),
       rs.Body.fromRawId(body),
@@ -448,6 +450,7 @@ class RustEph implements Ephemeris {
     double geoalt = 0,
     bool backward = false,
   }) {
+    checkStarName(starName);
     final r = _engine.lunOccultWhenLoc(
       rs.JdUt1(jdStart),
       rs.Body.fromRawId(body),
@@ -485,6 +488,7 @@ class RustEph implements Ephemeris {
     int flags, {
     String? starName,
   }) {
+    checkStarName(starName);
     final r = _engine.lunOccultWhere(
       rs.JdUt1(jdUt),
       rs.Body.fromRawId(body),
@@ -521,6 +525,7 @@ class RustEph implements Ephemeris {
     double atpress = 1013.25,
     double attemp = 15.0,
   }) {
+    checkStarName(starName);
     final r = _engine.riseTrans(
       rs.JdUt1(jdUt),
       rs.Body.fromRawId(body),
@@ -550,6 +555,7 @@ class RustEph implements Ephemeris {
     double attemp = 15.0,
     required double horizonHeight,
   }) {
+    checkStarName(starName);
     final r = _engine.riseTransTrueHor(
       rs.JdUt1(jdUt),
       rs.Body.fromRawId(body),
@@ -719,6 +725,7 @@ class RustEph implements Ephemeris {
 
   @override
   FixstarResult fixstar2Ut(String star, double jdUt, int flags) {
+    checkStarName(star);
     final r = _engine.fixstar2Ut(star, rs.JdUt1(jdUt), rs.CalcFlags(flags));
     return FixstarResult(
       starName: r.starName,
@@ -747,6 +754,7 @@ class RustEph implements Ephemeris {
     double attemp = 15.0,
     String? starName,
   }) {
+    checkStarName(starName);
     return _engine.gauquelinSector(
       rs.JdUt1(jdUt),
       rs.Body.fromRawId(body),
@@ -784,6 +792,7 @@ class RustEph implements Ephemeris {
     required int typeEvent,
     int flags = 0,
   }) {
+    checkStarName(objectName);
     final eventType =
         _heliacalEventTypes[typeEvent] ?? rs.HeliacalEventType.morningFirst;
     // OPTICAL_PARAMS is what makes swe_heliacal_ut *read* the four optical

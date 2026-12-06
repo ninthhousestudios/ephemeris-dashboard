@@ -193,7 +193,8 @@ own a selection core does not see, because there is nowhere else to declare one.
 | File | Key types | Role |
 |------|-----------|------|
 | `ephemeris.dart` | `Ephemeris` | Abstract interface — ~35 calculation methods (no context setters). The seam between tabs and the engine. |
-| `rust_eph.dart` | `RustEph` | Production adapter. `implements Ephemeris`. Wraps `rs.Ephemeris` (stateless Rust engine); `reconfigure(EphemerisConfig)` swaps engine. A thin pass-through — no stored config state. |
+| `rust_eph.dart` | `RustEph` | Production adapter. `implements Ephemeris`. Wraps `rs.Ephemeris` (stateless Rust engine); `reconfigure(EphemerisConfig)` swaps engine. A thin pass-through — no stored config state — except that every star-name argument goes through `checkStarName` first. |
+| `star_name.dart` | `checkStarName`, `isLineNumberStarName`, `starLookupTerm` | Digit-led star names: SE reads them as sefstars.txt line numbers and silently returns another star. `checkStarName` rejects them at the seam (`InvalidArgException`); `starLookupTerm` picks `,nomen` for a digit-led trad name (swe-dashboard/122). |
 | `fake_ephemeris.dart` | `FakeEphemeris` | Test adapter. `implements Ephemeris`. Optional `on*` callbacks per method. |
 | `runner.dart` | `EphemerisRunner`, `ephemerisRunnerProvider`, `appliedGlobalsProvider` | Owns the RustEph singleton (exposed as `eph`). `apply(globals)` diffs AppliedGlobals, calls `reconfigure` if changed. |
 | `applied_globals.dart` | `AppliedGlobals` | Equatable value object: ephePath, sidMode, topo, jplFile. `toEphemerisConfig()` builds `rs.EphemerisConfig`. `withSidMode()` for per-mode overrides. |
