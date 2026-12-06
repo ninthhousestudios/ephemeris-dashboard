@@ -28,7 +28,9 @@ void main() {
     ',etaOph': 257.9696, // Sabik      (Ophiuchus first)
     ',45Oph': 262.8807, // 45 Ophiuchi (Ophiuchus last)
     ',gamSgr': 271.2614, // Alnasl     (Sagittarius first)
-    ',62Sgr': 297.0658, // 62 Sgr      (Sagittarius last)
+    // Paper value. The engine gives 297.0564 for `,cSgr` (and for the legacy
+    // `,62Sgr` block — the two agree to 1e-5°), swe-dashboard/121.
+    ',cSgr': 297.0658, // 62 Sgr      (Sagittarius last)
     ',alf02Cap': 303.8586, // Algedi   (Capricornus first)
     ',delCap': 323.5426, // Deneb Algedi (Capricornus last)
     ',iotAqr': 328.7199, // Iota Aqr   (Aquarius first)
@@ -136,14 +138,14 @@ void main() {
 
   group('missing boundary star', () {
     test('throws MissingBoundaryStarException naming the star', () {
-      final partial = Map<String, double>.of(j2000)..remove(',62Sgr');
+      final partial = Map<String, double>.of(j2000)..remove(',cSgr');
       expect(
         () => TrueSiderealBinning.build(defaultTrueSiderealSet(), partial),
         throwsA(
           isA<MissingBoundaryStarException>().having(
             (e) => e.starName,
             'starName',
-            ',62Sgr',
+            ',cSgr',
           ),
         ),
       );

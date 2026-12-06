@@ -3624,6 +3624,11 @@ Sagittarii52,52Sgr,ICRS,19,36,42.43288,-24,53,01.0288,68.3,-21.51,-19,17.2,4.598
 #0# 59Sgr,               
 59Sgr,59Sgr,ICRS,19,56,56.83165,-27,10,11.6409,10.46,-15.52,-16.2,3.92,4.528,0, 0
 Sagittarii59,59Sgr,ICRS,19,56,56.83165,-27,10,11.6409,10.46,-15.52,-16.2,3.92,4.528,0, 0
+# Legacy 62 Sgr block, superseded by the canonical cSgr entry below (the True
+# Sidereal default and arjuna both use ,cSgr). Kept on purpose: True Sidereal
+# sets saved before swe-dashboard/121 persist ,62Sgr and must still resolve.
+# Agrees with cSgr to 1e-5 deg at J2000. Look it up as ,62Sgr only -- a bare
+# digit-led name is read by Swiss Ephemeris as a catalogue line number.
 #0# 62Sgr,               
 62Sgr,62Sgr,ICRS,20,02,39.48097,-27,42,35.4442,32.97,14,9.9,7.27,4.58,0, 0
 Sagittarii62,62Sgr,ICRS,20,02,39.48097,-27,42,35.4442,32.97,14,9.9,7.27,4.58,0, 0

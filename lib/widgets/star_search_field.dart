@@ -91,7 +91,7 @@ class _StarSearchFieldState extends ConsumerState<StarSearchField> {
 
   void _submit() {
     if (_selectedIndex >= 0 && _selectedIndex < _suggestions.length) {
-      _select(_suggestions[_selectedIndex].commonName);
+      _select(_suggestions[_selectedIndex].lookupTerm);
     } else {
       final term = _controller.text.trim();
       if (term.isNotEmpty) _select(term);
@@ -211,7 +211,7 @@ class _StarSearchFieldState extends ConsumerState<StarSearchField> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    onTap: () => _select(entry.commonName),
+                    onTap: () => _select(entry.lookupTerm),
                   );
                 },
               ),

@@ -19,6 +19,7 @@ import '../../core/context_provider.dart';
 import '../../core/context_state.dart';
 import '../../core/display_format.dart';
 import '../../core/ephe/dir_provider.dart';
+import '../../core/ephe/simbad.dart' show isLineNumberStarName;
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
@@ -54,6 +55,13 @@ class StarCatalogEntry {
 
   /// The search term to pass to fixstar2Ut for Bayer lookup.
   String get bayerSearch => ',$bayerDesig';
+
+  /// The term to hand to fixstar2Ut when this entry is picked: its common
+  /// name, unless that starts with a digit — Swiss Ephemeris would read it as a
+  /// catalogue line number and return a different star (swe-dashboard/121) —
+  /// in which case the nomenclature lookup [bayerSearch].
+  String get lookupTerm =>
+      isLineNumberStarName(commonName) ? bayerSearch : commonName;
 }
 
 List<StarCatalogEntry> _parseSefstars(String contents) {

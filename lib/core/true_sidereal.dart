@@ -38,7 +38,9 @@ const Object _sentinel = Object();
 /// One constellation in a [TrueSiderealSet]: an editable display [name] and the
 /// two edge stars that bound it. [firstStar]/[lastStar] are search terms for
 /// [Ephemeris.fixstar2Ut] — a common name (`Mesarthim`) or a leading-comma
-/// Bayer/Flamsteed designation (`,gamAri`, `,62Sgr`).
+/// Bayer/Flamsteed designation (`,gamAri`, `,cSgr`). Never a bare digit-led
+/// name (`62 Sgr`): Swiss Ephemeris reads a leading digit as a catalogue line
+/// number and silently returns whichever star sits there (swe-dashboard/121).
 ///
 /// "First" is the lower-ecliptic-longitude edge, "last" the higher; a
 /// constellation's start boundary is the midpoint of the previous
@@ -196,7 +198,8 @@ TrueSiderealSet? resolveTrueSiderealSet(List<TrueSiderealSet> sets, int? id) {
 /// Bayer/Flamsteed designations resolvable against `sefstars.txt`. The values
 /// (star identities) are facts from the Midpoint Method paper — see the doc.
 ///
-/// Note 62 Sagittarii (`,62Sgr`) and Algedi α² Cap (`,alf02Cap`), the two edges
+/// Note 62 Sagittarii (`,cSgr`, its Bayer letter — the canonical swisseph-rs
+/// catalogue entry, shared with arjuna) and Algedi α² Cap (`,alf02Cap`), the two edges
 /// feeding the Sagittarius→Capricornus boundary, which are the ones easy to get
 /// wrong. Both are present in this app's bundled catalog.
 const _chimentiConstellations = <TrueSiderealConstellation>[
@@ -248,7 +251,7 @@ const _chimentiConstellations = <TrueSiderealConstellation>[
   TrueSiderealConstellation(
     name: 'Sagittarius',
     firstStar: ',gamSgr', // Alnasl / Nash
-    lastStar: ',62Sgr', // 62 Sagittarii
+    lastStar: ',cSgr', // 62 Sagittarii (c Sgr)
   ),
   TrueSiderealConstellation(
     name: 'Capricornus',

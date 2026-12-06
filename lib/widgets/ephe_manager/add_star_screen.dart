@@ -82,6 +82,13 @@ class _AddStarScreenState extends ConsumerState<AddStarScreen> {
   void _addCustomName() {
     final name = _customCtrl.text.trim();
     if (name.isEmpty || _customNames.contains(name)) return;
+    if (isLineNumberStarName(name)) {
+      _snack(
+        'A name starting with a digit can\'t be searched: Swiss Ephemeris '
+        'reads it as a catalogue line number. Try e.g. "Sagittarii62".',
+      );
+      return;
+    }
     setState(() {
       _customNames.add(name);
       _customCtrl.clear();
@@ -187,7 +194,7 @@ class _AddStarScreenState extends ConsumerState<AddStarScreen> {
                   controller: _queryCtrl,
                   decoration: const InputDecoration(
                     labelText: 'SIMBAD query',
-                    hintText: 'e.g. 62 Sagittarii, HIP 98688, alf Tau',
+                    hintText: 'e.g. Aldebaran, alf Tau, HIP 98688',
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),

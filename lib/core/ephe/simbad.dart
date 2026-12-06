@@ -249,10 +249,26 @@ String? _objectLineNomen(String line) {
   return nomen.isEmpty ? null : nomen;
 }
 
+/// True when Swiss Ephemeris would read [name] as a catalogue line number rather
+/// than a star name: `swe_fixstar` treats a search term that starts with a digit
+/// as "the Nth star in sefstars.txt" and silently returns whatever star sits on
+/// that line (`62 Sgr` resolves to 80 UMa), with no error. Such a name can never
+/// be looked up by name, so it must not become a search key. A leading-comma
+/// nomenclature term (`,62Sgr`) is a different lookup and is safe.
+bool isLineNumberStarName(String name) {
+  final n = name.trim();
+  return n.isNotEmpty && _isAsciiDigit(n.codeUnitAt(0));
+}
+
 /// Build the `sefstars.txt` lines for [star]. The first line is a `#0#` comment
 /// header; the rest are catalog data lines, one per search key. [extraNames]
 /// are user-supplied names to also register as search keys. Every line ends in
-/// a newline. Faithful port of `build_entry_lines`, plus the [extraNames] hook.
+/// a newline. Port of `build_entry_lines`, plus the [extraNames] hook.
+///
+/// Search keys that start with a digit (a Flamsteed nomen like `62Sgr`, a
+/// SIMBAD name like `62 Sgr`) are dropped — see [isLineNumberStarName]. The
+/// star stays reachable by its nomenclature field (`,62Sgr`) and long form
+/// (`Sagittarii62`); the comment header still lists every identifier.
 List<String> buildEntryLines(
   SimbadStar star, {
   List<String> extraNames = const [],
@@ -275,15 +291,17 @@ List<String> buildEntryLines(
   }
   comment.write('\n');
 
-  final lines = <String>[
-    comment.toString(),
-    '$nomen,$dataFields\n',
-    '$longForm,$dataFields\n',
-    for (final id in extraIds) '$id,$dataFields\n',
-    for (final name in extraNames)
-      if (name.trim().isNotEmpty) '${name.trim()},$dataFields\n',
+  final searchKeys = <String>[
+    nomen,
+    longForm,
+    ...extraIds,
+    for (final name in extraNames) name.trim(),
   ];
-  return lines;
+  return <String>[
+    comment.toString(),
+    for (final key in searchKeys)
+      if (key.isNotEmpty && !isLineNumberStarName(key)) '$key,$dataFields\n',
+  ];
 }
 
 /// True when every non-comment line in [lines] has at least

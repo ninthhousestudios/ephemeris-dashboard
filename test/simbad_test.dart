@@ -101,6 +101,47 @@ void main() {
       // Blank custom names are dropped.
       expect(lines.every((l) => !l.startsWith(',alfTau')), isTrue);
     });
+
+    // Swiss Ephemeris reads a digit-led search term as a catalogue line number
+    // (`62 Sgr` silently resolves to 80 UMa), so such names must never become
+    // search keys (swe-dashboard/121).
+    test('drops digit-led search keys, keeps the nomen in the data field', () {
+      const flamsteed = SimbadStar(
+        tradName: '62 Sgr',
+        nomenName: '62Sgr',
+        hipId: 'HIP 98688',
+        raHour: '20',
+        raMinute: '02',
+        raSec: '39.48',
+        decDegree: '-27',
+        decMinute: '42',
+        decSec: '35.44',
+        pmra: '32.777',
+        pmde: '14.300',
+        radVel: '9.90',
+        parallax: '7.2677',
+        magV: '4.58',
+      );
+      final lines = buildEntryLines(flamsteed, extraNames: ['9 Lives', 'Ok']);
+      final keys = [
+        for (final l in lines)
+          if (!l.startsWith('#')) l.split(',').first,
+      ];
+      expect(keys, ['Sagittarii62', 'HIP 98688', 'Ok']);
+      expect(keys.where(isLineNumberStarName), isEmpty);
+      // Still reachable by nomenclature (`,62Sgr`).
+      expect(lines.skip(1).every((l) => l.contains(',62Sgr,ICRS,')), isTrue);
+      expect(lines.first, contains('62 Sgr'));
+      expect(validateEntry(lines), isTrue);
+    });
+
+    test('isLineNumberStarName', () {
+      expect(isLineNumberStarName('62 Sgr'), isTrue);
+      expect(isLineNumberStarName(' 48Lib'), isTrue);
+      expect(isLineNumberStarName(',62Sgr'), isFalse);
+      expect(isLineNumberStarName('HIP 98688'), isFalse);
+      expect(isLineNumberStarName(''), isFalse);
+    });
   });
 
   group('parseSimbadResponse', () {
