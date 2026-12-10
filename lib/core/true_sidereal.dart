@@ -10,6 +10,7 @@ import 'ayanamsa_catalog.dart';
 import 'calc_context.dart';
 import 'context_provider.dart';
 import 'context_state.dart';
+import 'ephemeris/applied_globals_provider.dart';
 import 'ephemeris/runner.dart';
 import 'flag_provider.dart';
 import 'persistence.dart';

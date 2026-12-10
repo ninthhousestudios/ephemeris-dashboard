@@ -3,7 +3,6 @@
 
 import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 
-import '../calc_context.dart';
 import '../context_state.dart';
 
 class AppliedGlobals {
@@ -28,41 +27,6 @@ class AppliedGlobals {
   final String? jplFile;
   final List<int> asteroidNumbers;
   final List<int> planetMoonNumbers;
-
-  factory AppliedGlobals.fromContext(
-    EffectiveContext ctx,
-    String? ephePath, {
-    List<int> asteroidNumbers = const [],
-    List<int> planetMoonNumbers = const [],
-  }) {
-    return AppliedGlobals(
-      ephePath: ephePath,
-      epheSource: ctx.epheSource,
-      sidMode: ctx.zodiacRef == ZodiacRef.sidereal && ctx.ayanamsa >= 0
-          ? _packSidMode(ctx)
-          : null,
-      userAyanT0: ctx.userAyanT0,
-      userAyanValue: ctx.userAyanValue,
-      topo: ctx.origin == Origin.topocentric
-          ? (lon: ctx.longitude, lat: ctx.latitude, alt: ctx.altitude)
-          : null,
-      jplFile: ctx.epheSource == EpheSource.jpl ? ctx.jplFilename : null,
-      asteroidNumbers: asteroidNumbers,
-      planetMoonNumbers: planetMoonNumbers,
-    );
-  }
-
-  /// Ayanamsha mode with SE_SIDBIT projection modifiers ORed in.
-  /// The projection plane applies to any sidereal ayanamsha; USER_UT (t0 is UT)
-  /// is only meaningful for the user-defined mode (255). `toEphemerisConfig`
-  /// decodes these bits back out via `& ~0xFF` and `& 1024`.
-  static int _packSidMode(EffectiveContext ctx) {
-    var mode = ctx.ayanamsa | ctx.projection.bit;
-    if (ctx.ayanamsa == 255 && ctx.userAyanT0IsUt) {
-      mode |= rs.SiderealBits.userUt.value;
-    }
-    return mode;
-  }
 
   static const _sourceMap = {
     EpheSource.moshier: rs.EphemerisSource.moshier,

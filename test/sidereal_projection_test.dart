@@ -7,7 +7,7 @@ import 'package:swe_dashboard/core/ayanamsa_catalog.dart';
 import 'package:swe_dashboard/core/calc_context.dart';
 import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/context_state.dart';
-import 'package:swe_dashboard/core/ephemeris/applied_globals.dart';
+import 'package:swe_dashboard/core/ephemeris/applied_globals_provider.dart';
 import 'package:swe_dashboard/core/ephemeris/runner.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
@@ -41,12 +41,12 @@ EffectiveContext _ctx({
 void main() {
   group('AppliedGlobals packs SE_SIDBIT modifiers into sidMode', () {
     test('standard projection leaves the ayanamsha number alone', () {
-      final g = AppliedGlobals.fromContext(_ctx(ayanamsa: 1), null);
+      final g = appliedGlobalsFromContext(_ctx(ayanamsa: 1), null);
       expect(g.sidMode, 1); // Lahiri, no bits
     });
 
     test('ecliptic-of-t0 ORs SE_SIDBIT_ECL_T0 (256)', () {
-      final g = AppliedGlobals.fromContext(
+      final g = appliedGlobalsFromContext(
         _ctx(ayanamsa: 1, projection: SiderealProjection.eclipticT0),
         null,
       );
@@ -54,7 +54,7 @@ void main() {
     });
 
     test('solar-system-plane ORs SE_SIDBIT_SSY_PLANE (512)', () {
-      final g = AppliedGlobals.fromContext(
+      final g = appliedGlobalsFromContext(
         _ctx(ayanamsa: 1, projection: SiderealProjection.solarSystemPlane),
         null,
       );
@@ -63,14 +63,14 @@ void main() {
 
     test('t0-is-UT only applies to the user-defined mode', () {
       // Non-user mode: USER_UT bit must not be set even if flag is true.
-      final nonUser = AppliedGlobals.fromContext(
+      final nonUser = appliedGlobalsFromContext(
         _ctx(ayanamsa: 1, userT0IsUt: true),
         null,
       );
       expect(nonUser.sidMode! & 1024, 0);
 
       // User-defined mode: USER_UT (1024) is set.
-      final user = AppliedGlobals.fromContext(
+      final user = appliedGlobalsFromContext(
         _ctx(
           ayanamsa: 255,
           userT0IsUt: true,
@@ -84,7 +84,7 @@ void main() {
     });
 
     test('tropical yields no sidMode regardless of projection', () {
-      final g = AppliedGlobals.fromContext(
+      final g = appliedGlobalsFromContext(
         const EffectiveContext(
           jdUt: 2460412.5,
           iflag: seFlgSwiEph,
@@ -133,7 +133,7 @@ void main() {
         expect(ectx.userAyanT0IsUt, isFalse);
 
         // And it reaches the engine as SE_SIDM_USER with no jdisut bit.
-        final g = AppliedGlobals.fromContext(ectx, null);
+        final g = appliedGlobalsFromContext(ectx, null);
         expect(g.sidMode! & 0xFF, 255);
         expect(g.sidMode! & 1024, 0);
         expect(g.userAyanT0, 2451545.0);
@@ -162,7 +162,7 @@ void main() {
 
     double sunLon(SiderealProjection p) {
       runner.apply(
-        AppliedGlobals.fromContext(_ctx(ayanamsa: 1, projection: p), null),
+        appliedGlobalsFromContext(_ctx(ayanamsa: 1, projection: p), null),
       );
       return runner.eph
           .calcUt(2460412.5, seSun, seFlgSpeed | seFlgSidereal)

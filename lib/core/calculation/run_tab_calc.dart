@@ -7,6 +7,7 @@ import 'package:swisseph_rs/swisseph_rs.dart' show SweException;
 import '../calc_context.dart';
 import '../context_provider.dart';
 import '../ephemeris/applied_globals.dart';
+import '../ephemeris/applied_globals_provider.dart';
 import '../ephemeris/ephemeris.dart';
 import '../ephemeris/runner.dart';
 import 'calc_outcome.dart';
