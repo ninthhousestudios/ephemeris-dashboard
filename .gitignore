@@ -18,6 +18,7 @@ migrate_working_dir/
 release/
 xcode-warnings/
 .codex
+scripts/deploy-web.sh
 
 # sutra: ignore workspace state, track committed config
 .sutra/*/

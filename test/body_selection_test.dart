@@ -99,11 +99,9 @@ void main() {
         final container = containerWith([erosFile]);
         await settle(container);
         container.read(bodySelectionProvider(selection).notifier).add(erosBody);
-        expect(
-          container.read(selectedAsteroidMpcProvider),
-          [erosMpc],
-          reason: 'selection ${selection.id} did not reach the engine config',
-        );
+        expect(container.read(selectedAsteroidMpcProvider), [
+          erosMpc,
+        ], reason: 'selection ${selection.id} did not reach the engine config');
       }
     });
 
