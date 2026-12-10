@@ -487,7 +487,7 @@ class _EphemerisManagerScreenState
                 ),
                 selected: !settings.useManaged,
                 onSelected: (_) async {
-                  final path = await FilePicker.platform.getDirectoryPath();
+                  final path = await FilePicker.getDirectoryPath();
                   if (path == null || !mounted) return;
                   ref.read(ephemerisDirectoryProvider.notifier).useCustom(path);
                 },
@@ -1104,12 +1104,12 @@ class _EphemerisManagerScreenState
   }
 
   Future<void> _handleDropIn(EpheFile f) async {
-    final picked = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['se1', 'eph'],
     );
-    if (picked == null || picked.files.isEmpty || !mounted) return;
-    final src = picked.files.single.path;
+    if (picked == null || !mounted) return;
+    final src = picked.path;
     if (src == null) return;
     final dir = ref.read(resolvedEphePathProvider);
     if (dir == null) return;

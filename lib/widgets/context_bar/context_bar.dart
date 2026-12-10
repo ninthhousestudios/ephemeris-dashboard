@@ -96,25 +96,14 @@ class _ContextBarState extends ConsumerState<ContextBar> {
 
   Future<void> _openChartWithPicker() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ChartIO.pickerExtensions,
-        withData: true,
       );
-      if (result == null || !mounted) return;
-      final file = result.files.single;
-      ChartData chart;
-      if (file.bytes != null) {
-        chart = ChartIO.readBytes(file.bytes!, file.name);
-      } else if (file.path != null) {
-        chart = ChartIO.read(file.path!);
-      } else {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not read file data')),
-        );
-        return;
-      }
+      if (file == null || !mounted) return;
+      // readAsBytes covers both web (in-memory) and native (path-backed) picks.
+      final chart = ChartIO.readBytes(await file.readAsBytes(), file.name);
+      if (!mounted) return;
       ref.read(contextBarProvider.notifier).loadFromChart(chart);
       if (mounted) {
         ScaffoldMessenger.of(

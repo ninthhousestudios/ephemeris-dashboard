@@ -160,8 +160,9 @@ class ExportService {
     String ext, {
     MimeType mime = MimeType.other,
   }) async {
-    // Linux: file_saver 0.3.1 leaves saveAs unimplemented and silently dumps to
-    // the Downloads directory. Route through file_selector's GTK save dialog.
+    // Linux: file_saver 0.3.1 left saveAs unimplemented and silently dumped to
+    // the Downloads directory, so we route through file_selector's GTK save
+    // dialog. file_saver 0.7 adds a native Linux saveAs (swe-dashboard/130).
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
       return saveViaDialog(bytes, stem, ext);
     }
@@ -176,14 +177,19 @@ class ExportService {
       if (path != null) return 'Saved $stem.$ext';
       return 'Save cancelled';
     } catch (_) {
-      // Fallback (web): auto-download.
-      await FileSaver.instance.saveFile(
-        name: stem,
-        bytes: bytes,
-        fileExtension: ext,
-        mimeType: mime,
-      );
-      return 'Downloaded $stem.$ext';
+      // Fallback (web): auto-download. Since file_saver 0.5, saveFile throws
+      // on failure (Android) instead of returning an error string as the path.
+      try {
+        await FileSaver.instance.saveFile(
+          name: stem,
+          bytes: bytes,
+          fileExtension: ext,
+          mimeType: mime,
+        );
+        return 'Downloaded $stem.$ext';
+      } catch (e) {
+        return 'Save failed: $e';
+      }
     }
   }
 
