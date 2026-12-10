@@ -20,6 +20,7 @@ pluginManagement {
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.0.1" apply false
+    // Not applied: pins the KGP that built-in Kotlin uses (AGP 9.0.1 bundles 2.2.10, below Flutter's minimum).
     id("org.jetbrains.kotlin.android") version "2.3.20" apply false
 }
 
