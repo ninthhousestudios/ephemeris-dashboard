@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Gradle 9 writes build/reports/problems under the android root (outside the relocated buildDirectory)
+/build/
