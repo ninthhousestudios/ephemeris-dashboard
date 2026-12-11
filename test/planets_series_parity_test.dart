@@ -37,8 +37,9 @@
 /// `sepl_18.se3` matches SE3 swetest on that file to ≤6e-8 in every column.
 ///
 /// Why not re-record from an SE3 swetest: SE3's C library only opens planet
-/// files as `sepl_*.se3` (it answers 1200–2400 CE from compiled-in data
-/// unless built with `-DSE3_NOBUILTIN`, and then fails on `assets/ephe`), and
+/// files as `sepl_*.se3` from `-edir`; finding none there it silently uses
+/// its compiled-in sepl_12/18 copy (1200–2400 CE), or, built with
+/// `-DSE3_NOBUILTIN`, fails. It never reads `assets/ephe`'s `.se1` planets, and
 /// patched to read `.se1` it mis-decodes them (NaN Moon, Sun off by 1e-3°). No
 /// independent SE3 oracle over this repo's `.se1` set exists, and recording
 /// from swisseph_rs itself would be circular. Recapture if one appears.
