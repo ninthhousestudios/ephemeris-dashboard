@@ -42,7 +42,8 @@
 /// `-DSE3_NOBUILTIN`, fails. It never reads `assets/ephe`'s `.se1` planets, and
 /// patched to read `.se1` it mis-decodes them (NaN Moon, Sun off by 1e-3°). No
 /// independent SE3 oracle over this repo's `.se1` set exists, and recording
-/// from swisseph_rs itself would be circular. Recapture if one appears.
+/// from swisseph_rs itself would be circular. The exact SE3 check lives in
+/// `planets_se3_parity_test.dart`, on a fetched `.se3` fixture instead.
 ///
 /// The `.se1` set matters: `assets/ephe`, an Astrodienst DE431 build and a
 /// local DE441 rebuild disagree with each other by up to ~5e-5° (Uranus). The

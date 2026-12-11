@@ -74,6 +74,15 @@ The Swiss Ephemeris supports three ephemeris modes:
 
 The app ships with Swiss Ephemeris data files on native platforms. On web, it uses Moshier mode automatically. If no .se1 files are found on a native platform, the ephemeris selector shows a warning and the source is pinned to Moshier. Otherwise there is no silent fallback: a Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date shows an error, and the file-in-use badge in the context bar turns to a warning.
 
+## Running the tests
+
+```bash
+tool/fetch_se3_fixture.sh   # once per clone: SE3 parity fixture (sha256-pinned, gitignored)
+flutter test
+```
+
+`test/planets_se3_parity_test.dart` checks the engine against stock Swiss Ephemeris 3 `swetest` on a shared `sepl_18.se3`. The file is fetched rather than committed, and the test fails (not skips) without it.
+
 ## License
 
 [AGPL-3.0](LICENSE) — required by the Swiss Ephemeris license terms.
