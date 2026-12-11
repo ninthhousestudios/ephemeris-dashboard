@@ -10,16 +10,14 @@
 - Heliacal events at high latitude (|lat| ≳ 66°) are reported as an error row by the SE3 engine
 - Android build toolchain: Gradle 9.1, AGP 9.0.1 with built-in Kotlin, Kotlin 2.3.20; file_picker 13, file_saver 0.7
 
-### Internal
-
-- Exact parity test against stock SE3 `swetest` on a shared `sepl_18.se3` fixture (fetched by `tool/fetch_se3_fixture.sh`, not committed)
-
-## [2.3.0] — 2026-12-06
-
 ### Fixed
 
 - **Stars whose name starts with a number:** Swiss Ephemeris reads a star name beginning with a digit (e.g. "62 Sgr") as a line number in the star catalogue, and silently returned a different star ("62 Sgr" gave 80 UMa). Picking such a star from star search now looks it up by its catalogue designation. Add Star no longer creates digit-led search names and declines such custom names with an explanation; the star stays searchable by its long form ("Sagittarii62") or HIP number
 - **True Sidereal:** 62 Sagittarii, the edge star closing Sagittarius, uses the same catalogue entry (`,cSgr`) as the rest of the Ephemeris Dashboard family. Positions are unchanged; sets saved earlier keep working
+
+### Internal
+
+- Exact parity test against stock SE3 `swetest` on a shared `sepl_18.se3` fixture (fetched by `tool/fetch_se3_fixture.sh`, not committed)
 
 ## [2.2.0] — 2026-09-13
 
