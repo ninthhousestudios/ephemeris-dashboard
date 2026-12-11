@@ -16,9 +16,32 @@
 /// latitude and distance speed, not longitude speed alone. Pinning all three is
 /// swe-dashboard/57 — the tabs already surface them, this proves the values.
 ///
-/// Reading that same directory, `swisseph_rs` reproduces swetest 2.10.03 to
-/// swetest's printed precision, so the tolerances below are just the reference
-/// values' rounding (yojana swe-dashboard/62).
+/// These are **SE2** reference values. The engine is now SE3 (swisseph_rs
+/// 0.5.0 = Swiss Ephemeris 3.00.01), which moves results by more than the
+/// 2.10 values' rounding, so the tolerances below are measured SE2→SE3 drift
+/// with headroom, not reference rounding (swe-dashboard/123). Max |SE3 − 2.10|
+/// over every value in this file, measured 2026-12-11:
+///
+/// | column      | drift          | worst at           |
+/// |-------------|----------------|--------------------|
+/// | longitude   | 3.7e-5°        | Moon, 03.01.2026   |
+/// | latitude    | 1.4e-6°        | Moon, 03.01.2026   |
+/// | distance    | 4.2e-8 AU      | Neptune            |
+/// | lon speed   | 3.1e-5°/day    | Moon               |
+/// | lat speed   | 1.6e-5°/day    | Sun, 30.12.2025    |
+/// | dist speed  | 6.0e-5 AU/day  | Pluto              |
+///
+/// The speed drift is SE3's changed speed computation, not a swisseph_rs
+/// defect: stock SE3 swetest shows the same shifts (e.g. Pluto distance speed
+/// 0.006732 → 0.006672 AU/day), and swisseph_rs reading SE3's own
+/// `sepl_18.se3` matches SE3 swetest on that file to ≤6e-8 in every column.
+///
+/// Why not re-record from an SE3 swetest: SE3's C library only opens planet
+/// files as `sepl_*.se3` (it answers 1200–2400 CE from compiled-in data
+/// unless built with `-DSE3_NOBUILTIN`, and then fails on `assets/ephe`), and
+/// patched to read `.se1` it mis-decodes them (NaN Moon, Sun off by 1e-3°). No
+/// independent SE3 oracle over this repo's `.se1` set exists, and recording
+/// from swisseph_rs itself would be circular. Recapture if one appears.
 ///
 /// The `.se1` set matters: `assets/ephe`, an Astrodienst DE431 build and a
 /// local DE441 rebuild disagree with each other by up to ~5e-5° (Uranus). The
@@ -46,12 +69,13 @@ import 'package:swe_dashboard/tabs/planets/planets_provider.dart';
 /// 1 Jan 2026, 00:00 UT.
 const double _jd20260101 = 2461041.5;
 
-/// Slack against the captured swetest output. Reading the same `assets/ephe`,
-/// `swisseph_rs` and swetest 2.10.03 agree to swetest's printed precision, so
-/// these are just the reference values' own rounding (7 dp on degrees, 9 dp on
-/// AU) with a little headroom.
-const double _degTol = 1e-6;
-const double _auTol = 1e-8;
+/// Slack against the captured swetest 2.10 output: the measured SE2→SE3
+/// drift per column (see the library doc) with headroom.
+const double _lonTol = 5e-5; // longitude and longitude speed
+const double _latTol = 3e-6;
+const double _latSpeedTol = 3e-5;
+const double _distTol = 1e-7;
+const double _distSpeedTol = 1e-4;
 
 /// Sun … Pluto, in swetest's `-p0123456789` order.
 const _bodies = [
@@ -202,24 +226,28 @@ void main() {
         expect(r.errorMessage, isNull, reason: where);
         expect(
           r.longitude,
-          closeTo(expected[0], _degTol),
+          closeTo(expected[0], _lonTol),
           reason: '$where lon',
         );
-        expect(r.latitude, closeTo(expected[1], _degTol), reason: '$where lat');
-        expect(r.distance, closeTo(expected[2], _auTol), reason: '$where dist');
+        expect(r.latitude, closeTo(expected[1], _latTol), reason: '$where lat');
+        expect(
+          r.distance,
+          closeTo(expected[2], _distTol),
+          reason: '$where dist',
+        );
         expect(
           r.speedLon,
-          closeTo(expected[3], _degTol),
+          closeTo(expected[3], _lonTol),
           reason: '$where lon speed',
         );
         expect(
           r.speedLat,
-          closeTo(expected[4], _degTol),
+          closeTo(expected[4], _latSpeedTol),
           reason: '$where lat speed',
         );
         expect(
           r.speedDist,
-          closeTo(expected[5], _auTol),
+          closeTo(expected[5], _distSpeedTol),
           reason: '$where dist speed',
         );
       }
@@ -270,32 +298,32 @@ void main() {
       final expected = _swetestSunBackward[i];
       expect(
         sun.longitude,
-        closeTo(expected[0], _degTol),
+        closeTo(expected[0], _lonTol),
         reason: 'step $i lon',
       );
       expect(
         sun.latitude,
-        closeTo(expected[1], _degTol),
+        closeTo(expected[1], _latTol),
         reason: 'step $i lat',
       );
       expect(
         sun.distance,
-        closeTo(expected[2], _auTol),
+        closeTo(expected[2], _distTol),
         reason: 'step $i dist',
       );
       expect(
         sun.speedLon,
-        closeTo(expected[3], _degTol),
+        closeTo(expected[3], _lonTol),
         reason: 'step $i lon speed',
       );
       expect(
         sun.speedLat,
-        closeTo(expected[4], _degTol),
+        closeTo(expected[4], _latSpeedTol),
         reason: 'step $i lat speed',
       );
       expect(
         sun.speedDist,
-        closeTo(expected[5], _auTol),
+        closeTo(expected[5], _distSpeedTol),
         reason: 'step $i dist speed',
       );
     }
@@ -314,7 +342,7 @@ void main() {
       expect(steps[i].$1.ut, closeTo(expectedJd, 1e-9), reason: 'step $i JD');
       expect(
         ok(steps[i]).single.longitude,
-        closeTo(expectedLon, _degTol),
+        closeTo(expectedLon, _lonTol),
         reason: 'step $i lon',
       );
     }

@@ -90,10 +90,14 @@ void main() {
       );
 
       runner.apply(globals);
+      // The ephe flag must match the Moshier config. This used to request
+      // SEFLG_SWIEPH and pass only because pre-SE3 engines silently fell back
+      // to Moshier; SE3 errors instead (swe-dashboard/123). App code cannot
+      // produce the mismatch — ephe bits come only from the Locked Flags.
       final traced = runner.eph.calcUt(
         2460412.5,
         seSun,
-        seFlgSwiEph | seFlgSpeed,
+        seFlgMosEph | seFlgSpeed,
       );
 
       final direct = RustEph();
@@ -101,7 +105,7 @@ void main() {
         final expected = direct.calcUt(
           2460412.5,
           seSun,
-          seFlgSwiEph | seFlgSpeed,
+          seFlgMosEph | seFlgSpeed,
         );
         expect(traced.longitude, equals(expected.longitude));
         expect(traced.latitude, equals(expected.latitude));
