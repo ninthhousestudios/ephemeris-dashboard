@@ -8,9 +8,11 @@ import 'scanner.dart';
 import 'types.dart';
 
 /// Return the [EpheFile] (if any) that would actually be read by
-/// the C library for a calculation at [jdUt] in [family]. Only files
+/// the engine for a calculation at [jdUt] in [family]. Only files
 /// whose status is [EpheFileStatus.installed] count — a corrupt file
-/// on disk won't actually be used, so we return null (→ "Moshier").
+/// on disk won't actually be used, so we return null. Null means a Swiss
+/// calculation at [jdUt] will error; there is no Moshier fallback
+/// (swe-dashboard/123).
 EpheFile? resolveActiveFile(
   EphemerisScan scan,
   double jdUt,

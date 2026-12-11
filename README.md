@@ -72,7 +72,7 @@ The Swiss Ephemeris supports three ephemeris modes:
 | **JPL DE431** | Highest | JPL ephemeris file |
 | **Moshier** | Good (0.1 arcsecond for modern dates) | None (built-in) |
 
-The app ships with Swiss Ephemeris data files on native platforms. On web, it uses Moshier mode automatically. If .se1 files are not found on a native platform, the ephemeris selector shows a warning and falls back to Moshier.
+The app ships with Swiss Ephemeris data files on native platforms. On web, it uses Moshier mode automatically. If no .se1 files are found on a native platform, the ephemeris selector shows a warning and the source is pinned to Moshier. Otherwise there is no silent fallback: a Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date shows an error, and the file-in-use badge in the context bar turns to a warning.
 
 ## License
 

@@ -49,8 +49,11 @@ class EpheBootstrap {
   });
 
   /// No ephemeris files anywhere and nothing broken — every probe simply
-  /// missed. The engine falls back to Moshier, by design rather than by
-  /// accident. Contrast [stagingFailed].
+  /// missed. The app then pins the Ephemeris Source to Moshier
+  /// (`ContextBarNotifier._hasEpheFiles`) — an explicit source choice, by
+  /// design rather than by accident. The engine itself never falls back: a
+  /// Swiss request without files errors (swe-dashboard/123). Contrast
+  /// [stagingFailed].
   const EpheBootstrap.none()
     : bundledPath = null,
       managedPath = null,
