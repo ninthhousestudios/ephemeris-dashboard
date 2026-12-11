@@ -1,5 +1,87 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Swiss Ephemeris 3 engine:** swisseph_rs 0.3.2 → 0.5.0 (Swiss Ephemeris 3.00.01). Results shift slightly from SE2: positions by up to ~0.13″ (Moon), and speeds more noticeably — SE3 changed its speed computation (e.g. Pluto distance speed by ~6e-5 AU/day). Pre-1962 `*Ut` results also move with the new default ΔT model (Stephenson et al. 2020), and Placidus cusp speeds, topocentric (WGS84), some ayanamsas, and eclipse / rise-set / node / heliacal details follow SE3
+- **No silent Moshier fallback:** A Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date now shows an error instead of quietly answering from Moshier, so the selected ephemeris source is always the one that produced the result. With no `.se1` files installed at all, the source is still pinned to Moshier, as before
+- **File-in-use badge warns:** The context-bar badge turns to a warning when no installed Swiss file covers the current date, or no JPL file is installed, and its tooltip says results will be errors
+- Heliacal events at high latitude (|lat| ≳ 66°) are reported as an error row by the SE3 engine
+- Android build toolchain: Gradle 9.1, AGP 9.0.1 with built-in Kotlin, Kotlin 2.3.20; file_picker 13, file_saver 0.7
+
+### Internal
+
+- Exact parity test against stock SE3 `swetest` on a shared `sepl_18.se3` fixture (fetched by `tool/fetch_se3_fixture.sh`, not committed)
+
+## [2.3.0] — 2026-12-06
+
+### Fixed
+
+- **Stars whose name starts with a number:** Swiss Ephemeris reads a star name beginning with a digit (e.g. "62 Sgr") as a line number in the star catalogue, and silently returned a different star ("62 Sgr" gave 80 UMa). Picking such a star from star search now looks it up by its catalogue designation. Add Star no longer creates digit-led search names and declines such custom names with an explanation; the star stays searchable by its long form ("Sagittarii62") or HIP number
+- **True Sidereal:** 62 Sagittarii, the edge star closing Sagittarius, uses the same catalogue entry (`,cSgr`) as the rest of the Ephemeris Dashboard family. Positions are unchanged; sets saved earlier keep working
+
+## [2.2.0] — 2026-09-13
+
+### Added
+
+- **City search:** Type a place name in the context bar to set the location, from a bundled GeoNames gazetteer (cities with population ≥ 5000); fills in coordinates and time zone
+- **UTC offset from the city's time zone:** Selecting a city links its IANA zone; the offset re-derives as the date changes, with a verify-this warning for dates where it may be wrong (pre-1970, LMT, DST gaps)
+- **Larger city atlases:** Optional downloadable tiers on desktop and mobile — population ≥ 1000 (~171k places) or ≥ 500 (~236k places). The largest installed tier replaces the bundled list; web stays on the bundle
+- **Relocation mode:** A "Keep instant" toggle holds the moment (JD) fixed when the city changes and re-derives the local clock — the relocation chart. Off by default: a city change keeps the wall-clock time and recomputes the moment
+- **Disc Top for Rise/Set:** An explicit option alongside Disc Center and Disc Bottom
+
+### Fixed
+
+- Crash when toggling relocation mode
+- Arrow-key navigation in the city search dropdown
+- Windows: "not in database" time zones on the bundled atlas (CRLF parsing)
+- Build 2.2.0+7 (2026-10-24): context bar picks its layout by measured fit rather than device width, fixing overflow on tablets; iOS deployment target raised to 15.0
+
+## [2.1.1] — 2026-08-23
+
+### Fixed
+
+- **Android connectivity:** Ephemeris file downloads, the JPL Horizons tab, and SIMBAD star search all failed to connect in release builds (missing INTERNET permission)
+
+## [2.1.0] — 2026-08-22
+
+### Added
+
+- **Sign names:** Longitudes name their zodiac sign, with tropical, Aditya, and Human Design (gate/line/color/tone/base) schemes
+- **True sidereal ayanamsa:** A 13-sign, constellation-based sidereal zodiac (Vondrák 2011 precession) with its own sign names and editable boundary-star sets
+- **Stars in the ephemeris manager:** Search SIMBAD by name and add stars to the fixed-star catalogue, with "did you mean?" suggestions
+- **JPL Horizons tab:** Query NASA/JPL Horizons for observer, vector, and orbital-element ephemerides and SPK files, with a parsed table view and CSV export
+- Planets: geocentric Earth shown as the anti-Sun point under the Human Design scheme
+- Dates: LMT/LAT wall-clock readings in the Local Time card
+- Crossings: backward search for Sun, Moon, and nodes
+- Windows installer (Inno Setup)
+
+### Fixed
+
+- Export: real save dialog on Linux; macOS saves no longer fail silently
+- Ephemeris manager scans on a background isolate, so the tab paints instantly
+- Desktop tab switches no longer wait 300 ms
+- Context time field resyncs after the time picker
+- New stars resolve immediately after being added
+
+## [2.0.0] — 2026-07-28
+
+### Changed
+
+- **Engine:** Rust-based swisseph_rs (engine 0.1.8, Dart package 0.2.9) replaces the C FFI swisseph package; engine configuration is per instance, not process-wide
+- **No Calculate button:** Results are live — changing the moment, the place, or any flag recomputes every figure on screen, across all sixteen calculation tabs
+
+### Added
+
+- **Series:** Repeat any calculation over a stepped range of moments (seconds through years), shown as a grid or table and exportable. Monthly and yearly steps walk the civil calendar instead of drifting
+- **Ephemeris file manager:** Browse, download, and manage Swiss Ephemeris `.se1` files for extended date ranges, and see which file a result came from
+- **Richer context:** Sidereal and tropical zodiacs with user-defined ayanamsas; geocentric, topocentric, heliocentric, and barycentric origins; house systems, calendars, time scales, and projections — with the flags they imply locked and managed for you
+- **Chart import:** Kala, Jagannatha Hora, Astrolog, Solar Fire, AAF, or plain JSON, CSV, or TOML — date, time, and place load straight into the context
+- **Export:** Copy or save results from any tab
+- **Display:** Light and dark themes, per-body selection, configurable coordinate formatting, and a layout that stays usable at any zoom level
+- Web: ephemeris files load progressively instead of blocking the first frame
+
 ## [1.0.0] — 2026-03-30
 
 Initial release. Cross-platform Swiss Ephemeris GUI via swisseph.dart.
