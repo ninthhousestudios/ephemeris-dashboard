@@ -23,11 +23,13 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:swe_dashboard/core/astro_models.dart';
 import 'package:swe_dashboard/core/calendar.dart';
 import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/context_state.dart';
 import 'package:swe_dashboard/core/ephemeris/runner.dart';
 import 'package:swe_dashboard/core/persistence.dart';
+import 'package:swe_dashboard/core/swe_constants.dart';
 import 'package:swe_dashboard/core/swe_utils.dart';
 import 'package:swe_dashboard/core/time_scale.dart';
 
@@ -59,6 +61,17 @@ const _custom = ContextBarState(
   projection: SiderealProjection.solarSystemPlane,
   epheSource: EpheSource.jpl,
   jplFilename: 'de440.eph',
+  astroModels: AstroModelSettings(
+    deltaT: DeltaTModel.stephensonMorrison2004,
+    precLongterm: PrecessionModel.owen1990,
+    precShortterm: PrecessionModel.iau2006,
+    nutation: NutationModel.iau2000A,
+    bias: BiasModel.none,
+    siderealTime: SiderealTimeModel.iersConv2010,
+    jplhoraMode: JplHoraMode.v2,
+    deltaTUserdefSeconds: 64.5,
+    tidalAcceleration: -25.8,
+  ),
 );
 
 /// A fresh store holding [s].

@@ -3,6 +3,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'astro_models.dart';
 import 'ayanamsa_catalog.dart';
 import 'context_provider.dart';
 import 'context_state.dart';
@@ -31,6 +32,7 @@ class EffectiveContext {
     this.projection = SiderealProjection.standard,
     required this.epheSource,
     this.jplFilename,
+    this.astroModels = const AstroModelSettings(),
   });
 
   final double jdUt;
@@ -53,6 +55,7 @@ class EffectiveContext {
   final SiderealProjection projection;
   final EpheSource epheSource;
   final String? jplFilename;
+  final AstroModelSettings astroModels;
 
   @override
   bool operator ==(Object other) =>
@@ -72,7 +75,8 @@ class EffectiveContext {
           userAyanT0IsUt == other.userAyanT0IsUt &&
           projection == other.projection &&
           epheSource == other.epheSource &&
-          jplFilename == other.jplFilename;
+          jplFilename == other.jplFilename &&
+          astroModels == other.astroModels;
 
   @override
   int get hashCode => Object.hash(
@@ -91,6 +95,7 @@ class EffectiveContext {
     projection,
     epheSource,
     jplFilename,
+    astroModels,
   );
 }
 
@@ -134,5 +139,6 @@ final effectiveContextProvider = Provider<EffectiveContext>((ref) {
     projection: ctx.projection,
     epheSource: ctx.epheSource,
     jplFilename: ctx.jplFilename,
+    astroModels: ctx.astroModels,
   );
 });

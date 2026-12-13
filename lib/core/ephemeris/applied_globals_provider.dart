@@ -37,6 +37,7 @@ AppliedGlobals appliedGlobalsFromContext(
     jplFile: ctx.epheSource == EpheSource.jpl ? ctx.jplFilename : null,
     asteroidNumbers: asteroidNumbers,
     planetMoonNumbers: planetMoonNumbers,
+    astroModels: ctx.astroModels,
   );
 }
 
@@ -75,17 +76,7 @@ final appliedGlobalsProvider = Provider<AppliedGlobals>((ref) {
             f.family == BodyFamily.jpl && f.status == EpheFileStatus.installed,
       );
       if (jplFiles.isNotEmpty) {
-        globals = AppliedGlobals(
-          ephePath: globals.ephePath,
-          epheSource: globals.epheSource,
-          sidMode: globals.sidMode,
-          userAyanT0: globals.userAyanT0,
-          userAyanValue: globals.userAyanValue,
-          topo: globals.topo,
-          jplFile: jplFiles.first.filename,
-          asteroidNumbers: globals.asteroidNumbers,
-          planetMoonNumbers: globals.planetMoonNumbers,
-        );
+        globals = globals.withJplFile(jplFiles.first.filename);
       }
     }
   }

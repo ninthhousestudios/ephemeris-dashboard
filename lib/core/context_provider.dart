@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ninth House Studios LLC
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'astro_models.dart';
 import 'ayanamsa_catalog.dart';
 import 'calendar.dart';
 import 'context_state.dart';
@@ -425,7 +426,19 @@ class ContextBarNotifier extends StateNotifier<ContextBarState> {
     _save();
   }
 
+  /// Replace the Astronomical Models. Change one with
+  /// `state.astroModels.copyWith(...)`, where null means Default.
+  void setAstroModels(AstroModelSettings models) {
+    state = state.copyWith(astroModels: models);
+    _save();
+  }
+
+  /// Return every Astronomical Model to Default.
+  void resetAstroModels() => setAstroModels(const AstroModelSettings());
+
   /// Load context from a parsed chart file.
+  ///
+  /// The Astronomical Models are left alone: no chart format carries them.
   void loadFromChart(ChartData chart) {
     final utcDt = chart.utcDateTime;
     final jd = _jdUtils.dateTimeToJd(utcDt);

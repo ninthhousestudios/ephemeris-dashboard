@@ -2,7 +2,15 @@
 // Copyright (C) 2026 Ninth House Studios LLC
 
 export 'package:swisseph_rs/swisseph_rs.dart'
-    show SweException, InvalidArgException;
+    show
+        SweException,
+        InvalidArgException,
+        DeltaTModel,
+        PrecessionModel,
+        NutationModel,
+        BiasModel,
+        SiderealTimeModel,
+        JplHoraMode;
 
 export 'ephemeris/result_types.dart';
 

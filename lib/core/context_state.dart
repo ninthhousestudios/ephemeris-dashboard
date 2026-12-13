@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'astro_models.dart';
 import 'calendar.dart';
 import 'pref_field.dart';
 import 'time_scale.dart';
@@ -34,6 +35,7 @@ class ContextBarState {
     this.projection = SiderealProjection.standard,
     this.epheSource = EpheSource.moshier,
     this.jplFilename,
+    this.astroModels = const AstroModelSettings(),
   });
 
   final double utcOffset; // hours
@@ -93,6 +95,10 @@ class ContextBarState {
   final String?
   jplFilename; // e.g. 'de440.eph'; only used when epheSource == jpl
 
+  /// Precession, nutation, ΔT and the other models the engine computes with.
+  /// Unset fields follow the swisseph_rs defaults.
+  final AstroModelSettings astroModels;
+
   ContextBarState copyWith({
     double? utcOffset,
     double? jdUt,
@@ -113,6 +119,7 @@ class ContextBarState {
     SiderealProjection? projection,
     EpheSource? epheSource,
     Object? jplFilename = _sentinel,
+    AstroModelSettings? astroModels,
   }) {
     return ContextBarState(
       utcOffset: utcOffset ?? this.utcOffset,
@@ -138,6 +145,7 @@ class ContextBarState {
       jplFilename: identical(jplFilename, _sentinel)
           ? this.jplFilename
           : jplFilename as String?,
+      astroModels: astroModels ?? this.astroModels,
     );
   }
 
@@ -163,7 +171,8 @@ class ContextBarState {
           userAyanId == other.userAyanId &&
           projection == other.projection &&
           epheSource == other.epheSource &&
-          jplFilename == other.jplFilename;
+          jplFilename == other.jplFilename &&
+          astroModels == other.astroModels;
 
   @override
   int get hashCode => Object.hash(
@@ -186,6 +195,7 @@ class ContextBarState {
     projection,
     epheSource,
     jplFilename,
+    astroModels,
   );
 }
 
@@ -317,6 +327,15 @@ final contextBarPrefFields = <PrefField<ContextBarState>>[
     getter: (s) => s.jplFilename,
     setter: (s, v) => s.copyWith(jplFilename: v),
     codec: stringPref,
+  ),
+  // Only pinned models are stored; with none pinned the key is erased, so the
+  // engine defaults keep applying across package upgrades.
+  _CtxPref<AstroModelSettings>(
+    key: 'ctx_astro_models',
+    getter: (s) =>
+        s.astroModels == const AstroModelSettings() ? null : s.astroModels,
+    setter: (s, v) => s.copyWith(astroModels: v),
+    codec: const AstroModelSettingsPrefCodec(),
   ),
 ];
 

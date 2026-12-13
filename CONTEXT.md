@@ -37,9 +37,19 @@ manual); selecting a city re-links. (`ContextBarState.timeZoneId`; resolver in
 _Avoid_: "timezone offset" as one thing — the zone is the link, the offset is the
 derived value.
 
+**Astronomical Models**:
+The theories the **Ephemeris** computes with — ΔT, precession (long- and
+short-term), nutation, frame bias, sidereal time, and the JPL Horizons
+approximation — plus a fixed ΔT override and the Moon's tidal acceleration. Part
+of the **Context**. Each is either *Default*, which follows the engine's current
+default and so can move when the engine is upgraded, or *pinned* to an explicit
+choice, which persists. Loading a **Chart** leaves them alone.
+(`AstroModelSettings` in code; null means Default.)
+_Avoid_: "unset" or "none" for Default — a model is always in use.
+
 **Applied Globals**:
 The engine configuration snapshot (ephemeris path, sidereal mode, topocentric
-position, JPL file) derived from the **Context** at calculation time. With
+position, JPL file, **Astronomical Models**) derived from the **Context** at calculation time. With
 `swisseph_rs` this is adapter-local (per-instance config on `RustEph`),
 not process-wide C state — the drift-across-await hazard is gone (ADR-0002).
 The `AppliedGlobals` value object is used for diffing: when it changes, the
@@ -120,8 +130,9 @@ The `charts_dart` library reads and writes this and seven other formats into one
 ## Relationships
 
 - A **Chart**, when loaded, sets the **Context**'s **Moment** and **Location**.
-- A **Context** comprises a **Moment**, a **Location**, and frame choices
-  (**Zodiac Reference**, **Origin**, **Ephemeris Source**).
+- A **Context** comprises a **Moment**, a **Location**, frame choices
+  (**Zodiac Reference**, **Origin**, **Ephemeris Source**), and the
+  **Astronomical Models**.
 - The **Context** determines the **Locked Flags** (pure function) and is set into the
   **Applied Globals** at calculation time.
 - A **Calculation** projects the **Context** + **Flags** into one **Result** per tab,

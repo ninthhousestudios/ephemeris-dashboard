@@ -3,6 +3,7 @@
 
 import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 
+import '../astro_models.dart';
 import '../context_state.dart';
 
 class AppliedGlobals {
@@ -16,6 +17,7 @@ class AppliedGlobals {
     required this.jplFile,
     this.asteroidNumbers = const [],
     this.planetMoonNumbers = const [],
+    this.astroModels = const AstroModelSettings(),
   });
 
   final String? ephePath;
@@ -27,6 +29,10 @@ class AppliedGlobals {
   final String? jplFile;
   final List<int> asteroidNumbers;
   final List<int> planetMoonNumbers;
+
+  /// Includes the ΔT override and tidal acceleration, which the engine takes
+  /// beside its model set rather than in it.
+  final AstroModelSettings astroModels;
 
   static const _sourceMap = {
     EpheSource.moshier: rs.EphemerisSource.moshier,
@@ -69,6 +75,9 @@ class AppliedGlobals {
               altitude: topo!.alt,
             )
           : null,
+      astroModels: astroModels.resolved,
+      deltaTUserdef: astroModels.deltaTUserdefDays,
+      tidalAcceleration: astroModels.tidalAcceleration,
       asteroidNumbers: asteroidNumbers,
       planetMoonNumbers: planetMoonNumbers,
     );
@@ -89,6 +98,22 @@ class AppliedGlobals {
       jplFile: jplFile,
       asteroidNumbers: asteroidNumbers,
       planetMoonNumbers: planetMoonNumbers,
+      astroModels: astroModels,
+    );
+  }
+
+  AppliedGlobals withJplFile(String newJplFile) {
+    return AppliedGlobals(
+      ephePath: ephePath,
+      epheSource: epheSource,
+      sidMode: sidMode,
+      userAyanT0: userAyanT0,
+      userAyanValue: userAyanValue,
+      topo: topo,
+      jplFile: newJplFile,
+      asteroidNumbers: asteroidNumbers,
+      planetMoonNumbers: planetMoonNumbers,
+      astroModels: astroModels,
     );
   }
 
@@ -104,7 +129,8 @@ class AppliedGlobals {
           topo == other.topo &&
           jplFile == other.jplFile &&
           _listEq(asteroidNumbers, other.asteroidNumbers) &&
-          _listEq(planetMoonNumbers, other.planetMoonNumbers);
+          _listEq(planetMoonNumbers, other.planetMoonNumbers) &&
+          astroModels == other.astroModels;
 
   @override
   int get hashCode => Object.hash(
@@ -117,6 +143,7 @@ class AppliedGlobals {
     jplFile,
     Object.hashAll(asteroidNumbers),
     Object.hashAll(planetMoonNumbers),
+    astroModels,
   );
 }
 
