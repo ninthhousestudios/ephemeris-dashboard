@@ -159,7 +159,13 @@ whether any calculation reads it (`enabled`), a hint (`reason`), and the model
 that runs for body positions at the Moment (`effective`).
 `astroModelRelevanceProvider` projects it from the Context. Its doc comment
 cites the engine branch behind each rule; recheck them on a `swisseph_rs`
-upgrade.
+upgrade. The UI is `AdvancedModelsButton`/`AdvancedModelsDialog` (context bar).
+
+`contextSweProvider` (`applied_globals_provider.dart`) is `SweUtils` on an
+engine configured for the current Context. A widget that shows a ΔT-dependent
+value outside a Calculation (the date, time and JD fields on TT) reads and
+listens to it instead of `sweProvider`, which holds whatever configuration the
+last Calculation applied (swe-dashboard/137).
 
 ## Body Selection (lib/core/body_selection.dart, lib/core/body_catalog.dart)
 
@@ -381,7 +387,8 @@ controller, focus node, and sync/commit logic.
 | `projection_selector.dart` | `ProjectionSelector` — sidereal projection plane (SE_SIDBIT_ECL_T0 / SSY_PLANE), disabled when tropical |
 | `ephe_source_selector.dart` | `EpheSourceSelector` — ephemeris source dropdown |
 | `file_in_use_indicator.dart` | `FileInUseIndicator` — loaded chart file badge |
-| `labeled_dropdown.dart` | `LabeledDropdown<T>` — reusable labeled dropdown layout |
+| `advanced_models_button.dart` | `AdvancedModelsButton` — opens the Astronomical Models panel; its label counts `pinnedNonDefault`. `AdvancedModelsDialog` — one picker per model (null = Default), gated and captioned by `astroModelRelevanceProvider`, plus reset. Choices apply at once (swe-dashboard/137) |
+| `labeled_dropdown.dart` | `LabeledDropdown<T>` — reusable labeled dropdown layout; `labelAbove` stacks it for long labels/values. T may be nullable, with null a real choice |
 
 ## City atlas (lib/core/atlas/)
 

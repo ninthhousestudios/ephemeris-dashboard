@@ -10,6 +10,7 @@ export 'package:swisseph_rs/swisseph_rs.dart'
         NutationModel,
         BiasModel,
         SiderealTimeModel,
+        JplHorMode,
         JplHoraMode;
 
 export 'ephemeris/result_types.dart';

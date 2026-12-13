@@ -271,6 +271,12 @@ extension SiderealTimeModelLabel on rs.SiderealTimeModel {
   };
 }
 
+extension JplHorModeLabel on rs.JplHorMode {
+  String get label => switch (this) {
+    rs.JplHorMode.longAgreement => 'Long agreement',
+  };
+}
+
 extension JplHoraModeLabel on rs.JplHoraMode {
   String get label => switch (this) {
     rs.JplHoraMode.v1 => 'Version 1',

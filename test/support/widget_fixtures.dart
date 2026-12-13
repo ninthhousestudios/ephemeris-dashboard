@@ -38,6 +38,7 @@ import 'package:swe_dashboard/tabs/planets/planets_tab.dart';
 import 'package:swe_dashboard/tabs/rise_set/rise_set_tab.dart';
 import 'package:swe_dashboard/tabs/stars/stars_tab.dart';
 import 'package:swe_dashboard/theme/app_themes.dart';
+import 'package:swe_dashboard/widgets/context_bar/advanced_models_button.dart';
 import 'package:swe_dashboard/widgets/context_bar/context_bar.dart';
 import 'package:swe_dashboard/widgets/flag_bar/flag_bar.dart';
 import 'package:swe_dashboard/widgets/result_card.dart';
@@ -193,6 +194,11 @@ typedef WidgetCase = ({String name, Widget widget, List<Override> overrides});
 final List<WidgetCase> allWidgetCases = [
   (name: 'app_shell', widget: const AppShell(), overrides: tabOverrides),
   (name: 'context_bar', widget: const ContextBar(), overrides: const []),
+  (
+    name: 'advanced_models_dialog',
+    widget: const AdvancedModelsDialog(),
+    overrides: const [],
+  ),
   (name: 'flag_bar', widget: const FlagBar(), overrides: const []),
   (name: 'result_card', widget: fakeResultCard(), overrides: const []),
   (

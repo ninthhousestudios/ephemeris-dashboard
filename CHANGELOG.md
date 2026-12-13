@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Astronomical models:** An Advanced button in the context bar's options opens pickers for the ΔT, precession (long- and short-term), nutation, frame bias, sidereal time and JPL Horizons approximation models. Each starts at "Default", which follows Swiss Ephemeris; a choice you make is remembered. The panel names the model actually in effect at the current date and says when a setting does not apply, and the button counts the models that are not at their default
+
 ### Changed
 
 - **Swiss Ephemeris 3 engine:** swisseph_rs 0.3.2 → 0.5.0 (Swiss Ephemeris 3.00.01). Results shift slightly from SE2: positions by up to ~0.13″ (Moon), and speeds more noticeably — SE3 changed its speed computation (e.g. Pluto distance speed by ~6e-5 AU/day). Pre-1962 `*Ut` results also move with the new default ΔT model (Stephenson et al. 2020), and Placidus cusp speeds, topocentric (WGS84), some ayanamsas, and eclipse / rise-set / node / heliacal details follow SE3

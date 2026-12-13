@@ -10,10 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/chart_io.dart';
 import '../../core/context_provider.dart';
 import '../../core/date_time_input.dart';
+import '../../core/ephemeris/applied_globals_provider.dart';
 import '../../core/jd_utils.dart';
-import '../../core/swe_utils_provider.dart';
 import '../../layout/responsive_layout.dart';
 import '../chart_file_dialog.dart';
+import 'advanced_models_button.dart';
 import 'anchor_jd_toggle.dart';
 import 'ayanamsa_selector.dart';
 import 'calendar_selector.dart';
@@ -143,7 +144,7 @@ class _ContextBarState extends ConsumerState<ContextBar> {
   Widget _buildMobileLayout() {
     final theme = Theme.of(context);
     final ctx = ref.watch(contextBarProvider);
-    final jdUtils = JdUtils(ref.read(sweProvider));
+    final jdUtils = JdUtils(ref.watch(contextSweProvider));
     final local = jdUtils.localCivilOf(
       ctx.jdUt,
       calendar: ctx.calendar,
@@ -322,7 +323,7 @@ class _ContextBarState extends ConsumerState<ContextBar> {
             children: [
               Expanded(child: SignNameSelector()),
               SizedBox(width: 8),
-              Expanded(child: SizedBox()),
+              Expanded(child: AdvancedModelsButton()),
             ],
           ),
         ],
@@ -479,7 +480,7 @@ class _ContextBarState extends ConsumerState<ContextBar> {
                     children: [
                       Expanded(child: SignNameSelector()),
                       SizedBox(width: _colGap),
-                      Expanded(child: SizedBox()),
+                      Expanded(child: AdvancedModelsButton()),
                       SizedBox(width: _colGap),
                       Expanded(child: SizedBox()),
                     ],
