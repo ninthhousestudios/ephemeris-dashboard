@@ -151,6 +151,16 @@ Richer result shapes among the search / multi-call tabs:
   surfaced by `SignNameSelector`, not repeated per card. Series steps reuse the
   Context-Moment binning (sub-degree precession drift over ordinary spans).
 
+## Astronomical Models (lib/core/astro_models.dart, astro_model_relevance.dart)
+
+`AstroModelSettings` holds the Context's model choices (null = Default).
+`astroModelRelevance` is a pure mirror of the engine's dispatch: per field,
+whether any calculation reads it (`enabled`), a hint (`reason`), and the model
+that runs for body positions at the Moment (`effective`).
+`astroModelRelevanceProvider` projects it from the Context. Its doc comment
+cites the engine branch behind each rule; recheck them on a `swisseph_rs`
+upgrade.
+
 ## Body Selection (lib/core/body_selection.dart, lib/core/body_catalog.dart)
 
 Which bodies each tab has selected, and the app's body vocabulary. Both live in
