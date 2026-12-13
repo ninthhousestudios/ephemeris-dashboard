@@ -504,14 +504,7 @@ class UserSignSetListPrefCodec extends PrefCodec<List<UserSignSet>> {
 
   @override
   List<UserSignSet>? read(SharedPreferences prefs, String key) {
-    final raw = prefs.getString(key);
-    if (raw == null) return null;
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      return null;
-    }
+    final decoded = readJsonPref(prefs, key);
     if (decoded is! List) return null;
     return [for (final e in decoded) ?UserSignSet.fromJson(e)];
   }
@@ -527,14 +520,7 @@ class SignNameSelectionPrefCodec extends PrefCodec<SignNameSelection> {
 
   @override
   SignNameSelection? read(SharedPreferences prefs, String key) {
-    final raw = prefs.getString(key);
-    if (raw == null) return null;
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      return null;
-    }
+    final decoded = readJsonPref(prefs, key);
     return SignNameSelection.fromJson(decoded);
   }
 }

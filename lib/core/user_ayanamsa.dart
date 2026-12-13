@@ -133,14 +133,7 @@ class UserAyanamsaListPrefCodec extends PrefCodec<List<UserAyanamsa>> {
 
   @override
   List<UserAyanamsa>? read(SharedPreferences prefs, String key) {
-    final raw = prefs.getString(key);
-    if (raw == null) return null;
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      return null; // Not JSON at all: treat as nothing stored.
-    }
+    final decoded = readJsonPref(prefs, key);
     if (decoded is! List) return null;
     return [for (final e in decoded) ?UserAyanamsa.fromJson(e)];
   }

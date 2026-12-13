@@ -152,13 +152,13 @@ class AstroModelSettings {
   static AstroModelSettings fromJson(
     Map<String, Object?> json,
   ) => AstroModelSettings(
-    deltaT: _byName(rs.DeltaTModel.values, json['deltaT']),
-    precLongterm: _byName(rs.PrecessionModel.values, json['precLongterm']),
-    precShortterm: _byName(rs.PrecessionModel.values, json['precShortterm']),
-    nutation: _byName(rs.NutationModel.values, json['nutation']),
-    bias: _byName(rs.BiasModel.values, json['bias']),
-    siderealTime: _byName(rs.SiderealTimeModel.values, json['siderealTime']),
-    jplhoraMode: _byName(rs.JplHoraMode.values, json['jplhoraMode']),
+    deltaT: enumByName(rs.DeltaTModel.values, json['deltaT']),
+    precLongterm: enumByName(rs.PrecessionModel.values, json['precLongterm']),
+    precShortterm: enumByName(rs.PrecessionModel.values, json['precShortterm']),
+    nutation: enumByName(rs.NutationModel.values, json['nutation']),
+    bias: enumByName(rs.BiasModel.values, json['bias']),
+    siderealTime: enumByName(rs.SiderealTimeModel.values, json['siderealTime']),
+    jplhoraMode: enumByName(rs.JplHoraMode.values, json['jplhoraMode']),
     deltaTUserdefSeconds: _finite(json['deltaTUserdefSeconds']),
     tidalAcceleration: _finite(json['tidalAcceleration']),
   );
@@ -191,13 +191,6 @@ class AstroModelSettings {
   );
 }
 
-E? _byName<E extends Enum>(List<E> values, Object? name) {
-  for (final value in values) {
-    if (value.name == name) return value;
-  }
-  return null;
-}
-
 double? _finite(Object? value) =>
     value is num && value.isFinite ? value.toDouble() : null;
 
@@ -211,14 +204,7 @@ class AstroModelSettingsPrefCodec extends PrefCodec<AstroModelSettings> {
 
   @override
   AstroModelSettings? read(SharedPreferences prefs, String key) {
-    final raw = prefs.getString(key);
-    if (raw == null) return null;
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      return null; // Not JSON at all: treat as nothing stored.
-    }
+    final decoded = readJsonPref(prefs, key);
     return decoded is Map<String, Object?>
         ? AstroModelSettings.fromJson(decoded)
         : null;

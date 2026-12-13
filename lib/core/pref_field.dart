@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// One persisted field of a state class: how to read it off the state, how to
@@ -121,6 +123,27 @@ class _StringPrefCodec extends PrefCodec<String> {
   String? read(SharedPreferences prefs, String key) => prefs.getString(key);
 }
 
+/// The member of [values] called [name], or null when nothing is (a name since
+/// renamed or removed, or a value that is not a name at all).
+E? enumByName<E extends Enum>(List<E> values, Object? name) {
+  for (final value in values) {
+    if (value.name == name) return value;
+  }
+  return null;
+}
+
+/// The decoded JSON stored under [key], or null when there is none or it is not
+/// JSON at all, which is treated as nothing stored.
+Object? readJsonPref(SharedPreferences prefs, String key) {
+  final raw = prefs.getString(key);
+  if (raw == null) return null;
+  try {
+    return jsonDecode(raw);
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Stored as the enum's [Enum.name], so the numbering may change freely; a name
 /// that no longer resolves reads as absent.
 class EnumPrefCodec<E extends Enum> extends PrefCodec<E> {
@@ -134,12 +157,7 @@ class EnumPrefCodec<E extends Enum> extends PrefCodec<E> {
 
   @override
   E? read(SharedPreferences prefs, String key) {
-    final name = prefs.getString(key);
-    if (name == null) return null;
-    for (final value in values) {
-      if (value.name == name) return value;
-    }
-    return null;
+    return enumByName(values, prefs.getString(key));
   }
 }
 
