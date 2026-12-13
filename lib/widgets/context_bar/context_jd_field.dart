@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 import '../../core/context_provider.dart';
 import '../../core/context_state.dart';
 import '../../core/date_time_input.dart';
+import '../../core/ephemeris/applied_globals_provider.dart';
 import '../../core/jd_utils.dart';
-import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
 import '../../core/time_scale.dart';
 
@@ -25,7 +25,7 @@ class _ContextJdFieldState extends ConsumerState<ContextJdField> {
   late final FocusNode _focusNode;
   bool _selfUpdate = false;
 
-  SweUtils get _swe => ref.read(sweProvider);
+  SweUtils get _swe => ref.read(contextSweProvider);
 
   @override
   void initState() {
@@ -108,6 +108,7 @@ class _ContextJdFieldState extends ConsumerState<ContextJdField> {
       }
       _sync();
     });
+    ref.listen(contextSweProvider, (_, _) => _sync());
     if (_controller.text.isEmpty) _sync();
 
     return labeledField(

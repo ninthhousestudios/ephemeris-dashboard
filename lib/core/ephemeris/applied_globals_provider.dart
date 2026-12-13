@@ -15,7 +15,9 @@ import '../context_state.dart';
 import '../ephe/dir_provider.dart';
 import '../ephe/scanner.dart';
 import '../ephe/types.dart';
+import '../swe_utils.dart';
 import 'applied_globals.dart';
+import 'runner.dart';
 
 AppliedGlobals appliedGlobalsFromContext(
   EffectiveContext ctx,
@@ -81,4 +83,24 @@ final appliedGlobalsProvider = Provider<AppliedGlobals>((ref) {
     }
   }
   return globals;
+});
+
+/// [SweUtils] on an engine configured for the current Context, for widgets that
+/// show a ΔT-dependent value (a TT date or Julian Day) outside any Calculation.
+///
+/// `sweProvider` reads whatever configuration the last Calculation left behind,
+/// so a ΔT model change would show the old ΔT until some tab recomputed. This
+/// yields a new instance whenever the configuration changes, so listening to it
+/// is also the cue to re-render. The Context itself is built on `sweProvider`
+/// and cannot use this one.
+final contextSweProvider = Provider<SweUtils>((ref) {
+  final runner = ref.watch(ephemerisRunnerProvider);
+  final globals = ref.watch(appliedGlobalsProvider);
+  try {
+    runner.apply(globals);
+  } on rs.SweException {
+    // swallow: every tab reports an engine that cannot be configured. The
+    // previous engine is still open, and the entry fields must keep working.
+  }
+  return SweUtils(runner);
 });

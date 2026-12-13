@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/context_provider.dart';
 import '../../core/context_state.dart';
 import '../../core/date_time_input.dart';
+import '../../core/ephemeris/applied_globals_provider.dart';
 import '../../core/jd_utils.dart';
-import '../../core/swe_utils_provider.dart';
 import '../../core/time_scale.dart';
 
 class ContextDateField extends ConsumerStatefulWidget {
@@ -24,7 +24,7 @@ class _ContextDateFieldState extends ConsumerState<ContextDateField> {
   late final FocusNode _focusNode;
   bool _selfUpdate = false;
 
-  JdUtils get _jdUtils => JdUtils(ref.read(sweProvider));
+  JdUtils get _jdUtils => JdUtils(ref.read(contextSweProvider));
 
   @override
   void initState() {
@@ -128,6 +128,7 @@ class _ContextDateFieldState extends ConsumerState<ContextDateField> {
       }
       _sync();
     });
+    ref.listen(contextSweProvider, (_, _) => _sync());
     if (_controller.text.isEmpty) _sync();
 
     // Date rarely differs between UT1 and TT, but a ΔT shift can cross midnight.
