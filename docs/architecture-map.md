@@ -243,6 +243,7 @@ probes.dart         ← EpheProbe taxonomy + nativeEpheProbes(PlatformFacts) —
 | `bootstrap.dart` | `EpheBootstrap`, `StagingFailure`, `epheBootstrapProvider`, `bootstrapEpheSource` | The result as a value: `bundledPath`, `managedPath`, `webFilenames`, `hasEpheFiles`, `failures`/`stagingFailed`. |
 | `simbad.dart` | `querySimbad`, `parseSimbadResponse`, `buildEntryLines`, `dedupEntries` | Add Stars: SIMBAD lookup (CDS, then the Harvard mirror; SIMBAD's own errors are final), label-based record parser, catalogue lines. Port of swisseph-rs `make_swe_stars`. |
 | `sefstars_file.dart` | `appendToSefstars`, `fixPrefixOrder`, `starNameKey` | Adds lines to `sefstars.txt`, reordering when needed so no name follows a longer name of another star. Our engine matches exactly and doesn't need this; C's legacy `swe_fixstar` on a shared directory does. |
+| `star_catalog_update.dart` | `mergeStarCatalog`, `updateStarCatalogFile`, `writeStarCatalog` | Updates the managed `sefstars.txt` on every native launch, keeping the user's stars: any line not in the bundled file or `assets/star_catalog/retired-lines.txt` is theirs, and theirs win a name clash. Change the bundled file only via `tool/update_star_catalog.dart`, which records dropped lines. A custom ephe directory or a symlinked file is never touched. |
 
 A **miss** and a **failure** are different things, and the value keeps them
 apart (swe-dashboard/90). A miss is how staging normally narrows down — most

@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../ephe_assets.dart';
 import 'bootstrap.dart';
 import 'probes.dart';
+import 'star_catalog_update.dart';
 import 'types.dart';
 
 /// Native half of the staging seam. See `bootstrap.dart`.
@@ -19,6 +20,10 @@ Future<EpheBootstrap> stageEpheSource() async {
     nativeEpheProbes(currentPlatformFacts()),
   );
   final managed = await _resolveManagedDir(bundled);
+  if (managed != null) {
+    final failure = await _updateStarCatalog(managed);
+    if (failure != null) failures.add(failure);
+  }
   for (final failure in failures) {
     debugPrint('[ephe] staging failure — $failure');
   }
@@ -186,6 +191,11 @@ Future<String?> _extractBundledAssets() async {
     await epheDir.create(recursive: true);
     final names = await listEpheAssets(fallback: bundledEpheFileNames());
     for (final name in names) {
+      // Holds the user's own stars; [_updateStarCatalog] merges it instead.
+      if (name == 'sefstars.txt' &&
+          File('${epheDir.path}/$name').existsSync()) {
+        continue;
+      }
       final data = await rootBundle.load('assets/ephe/$name');
       await File('${epheDir.path}/$name').writeAsBytes(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
@@ -196,6 +206,25 @@ Future<String?> _extractBundledAssets() async {
   }
 
   return epheDir.path;
+}
+
+/// Merge the bundled star catalogue into the managed copy, on every launch: it
+/// is a no-op once current, so it needs no version marker to go stale. On
+/// failure the installed file is left as it was.
+Future<StagingFailure?> _updateStarCatalog(String managed) async {
+  try {
+    updateStarCatalogFile(
+      managed,
+      bundled: await rootBundle.loadString(
+        'assets/ephe/sefstars.txt',
+        cache: false,
+      ),
+      retired: await rootBundle.loadString(retiredLinesAsset, cache: false),
+    );
+    return null;
+  } catch (e) {
+    return StagingFailure('star catalogue update', '$e');
+  }
 }
 
 /// Resolve `<appSupport>/ephe`, create it if needed, and seed it from

@@ -4,7 +4,8 @@
 import 'package:flutter/foundation.dart';
 
 /// Bump when the bundled ephemeris data changes — a mismatch against the
-/// `.version` file in the extraction target forces a re-extract.
+/// `.version` file in the extraction target forces a re-extract. Not needed for
+/// `sefstars.txt`, which is merged on every launch (`star_catalog_update.dart`).
 const String epheAssetVersion = '0.4.3';
 
 /// The platform facts the probe order depends on.

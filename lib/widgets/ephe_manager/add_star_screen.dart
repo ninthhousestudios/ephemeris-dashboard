@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ephe/dir_provider.dart';
 import '../../core/ephe/sefstars_file.dart';
 import '../../core/ephe/simbad.dart';
+import '../../core/ephe/star_catalog_update.dart';
 import '../../core/ephemeris/runner.dart';
 import '../../core/ephemeris/star_name.dart';
 import '../../tabs/stars/stars_provider.dart';
@@ -126,17 +127,8 @@ class _AddStarScreenState extends ConsumerState<AddStarScreen> {
         _snack('Every name is already in the catalogue.');
         return;
       }
-      // Adding a star can reorder the file, so it is rewritten whole — through
-      // a temp file, so a failed write can't truncate the catalogue.
-      final target = file.existsSync()
-          ? file.resolveSymbolicLinksSync()
-          : file.path;
-      File('$target.tmp')
-        ..writeAsStringSync(
-          appendToSefstars(existing, dedup.append),
-          flush: true,
-        )
-        ..renameSync(target);
+      // Adding a star can reorder the file, so it is rewritten whole.
+      writeStarCatalog(file, appendToSefstars(existing, dedup.append));
 
       // Two caches now disagree with the file on disk. The search fields read
       // sefstars.txt into starCatalogProvider, so reload it for the new names to
