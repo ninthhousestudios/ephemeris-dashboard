@@ -7,24 +7,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/astro_model_relevance.dart';
 import '../../core/astro_models.dart';
 import '../../core/context_provider.dart';
+import '../../core/flag_definitions.dart';
+import '../../core/flag_provider.dart';
 import '../../core/swe_constants.dart';
 import 'labeled_dropdown.dart';
 
+/// Whether the user has the Horizons flag set, in effect or not.
+final _horizonsApproxSet = flagBarProvider.select(
+  (s) => s.toggles.contains(horizonsApproxToggle.value),
+);
+
 /// Opens the Astronomical Models panel. Its label counts the models that differ
-/// from the package default, so a modified state shows on the only way in.
+/// from the package default, and the Horizons flag when it is set, so a modified
+/// state shows on the only way in.
 class AdvancedModelsButton extends ConsumerWidget {
   const AdvancedModelsButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pinned = ref
-        .watch(contextBarProvider.select((s) => s.astroModels))
-        .pinnedNonDefault;
+    final models = ref.watch(contextBarProvider.select((s) => s.astroModels));
+    final changed = [
+      for (final field in models.pinnedNonDefault) field.label,
+      if (ref.watch(_horizonsApproxSet)) horizonsApproxToggle.label,
+    ];
 
     return Tooltip(
-      message: pinned.isEmpty
+      message: changed.isEmpty
           ? 'Astronomical models (all at default)'
-          : 'Not at default:\n${pinned.map((f) => f.label).join('\n')}',
+          : 'Not at default:\n${changed.join('\n')}',
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -38,7 +48,7 @@ class AdvancedModelsButton extends ConsumerWidget {
           builder: (_) => const AdvancedModelsDialog(),
         ),
         child: Text(
-          pinned.isEmpty ? 'Advanced' : 'Advanced · ${pinned.length}',
+          changed.isEmpty ? 'Advanced' : 'Advanced · ${changed.length}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -57,6 +67,10 @@ class AdvancedModelsDialog extends ConsumerWidget {
     final models = ref.watch(contextBarProvider.select((s) => s.astroModels));
     final relevance = ref.watch(astroModelRelevanceProvider);
     final notifier = ref.read(contextBarProvider.notifier);
+    final horizonsApprox = ref.watch(_horizonsApproxSet);
+    void setHorizonsApprox(bool on) => ref
+        .read(flagBarProvider.notifier)
+        .setFlag(horizonsApproxToggle.value, on);
     final resolved = models.resolved;
     // What Default means, whatever is pinned now.
     final defaults = const AstroModelSettings().resolved;
@@ -163,6 +177,23 @@ class AdvancedModelsDialog extends ConsumerWidget {
                 onChanged: (m) =>
                     notifier.setAstroModels(models.copyWith(siderealTime: m)),
               ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: CheckboxListTile(
+                  value: horizonsApprox,
+                  onChanged: relevance.horizonsApprox.enabled
+                      ? (on) => setHorizonsApprox(on ?? false)
+                      : null,
+                  title: Text(horizonsApproxToggle.label),
+                  subtitle: Text(
+                    relevance.horizonsApprox.reason ??
+                        horizonsApproxToggle.tooltip,
+                  ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
               _ModelRow(
                 label: AstroModelField.jplhoraMode.label,
                 selected: models.jplhoraMode,
@@ -195,9 +226,12 @@ class AdvancedModelsDialog extends ConsumerWidget {
       ),
       actions: [
         TextButton(
-          onPressed: models == const AstroModelSettings()
+          onPressed: models == const AstroModelSettings() && !horizonsApprox
               ? null
-              : notifier.resetAstroModels,
+              : () {
+                  notifier.resetAstroModels();
+                  setHorizonsApprox(false);
+                },
           child: const Text('Reset to defaults'),
         ),
         TextButton(

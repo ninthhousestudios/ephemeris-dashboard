@@ -71,6 +71,9 @@ void main() {
     // but above the tolerance below — and a frame error either way.
     'ICRS': seFlgIcrs,
     'ICRS + Equatorial': seFlgIcrs | seFlgEquatorial,
+    // Inert on this file's Swiss source; horizons_approx_test.dart makes the
+    // same check on a JPL file, where the bit is live.
+    'JPL Horizons approximation': seFlgJplHorApprox,
   };
 
   // Bit-for-bit would be ideal, but these paths route through a second

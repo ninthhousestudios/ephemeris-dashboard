@@ -5,6 +5,7 @@
 ### Added
 
 - **Astronomical models:** An Advanced button in the context bar's options opens pickers for the ΔT, precession (long- and short-term), nutation, frame bias, sidereal time and JPL Horizons approximation models. Each starts at "Default", which follows Swiss Ephemeris; a choice you make is remembered. The panel names the model actually in effect at the current date and says when a setting does not apply, and the button counts the models that are not at their default
+- **JPL Horizons approximation:** A checkbox in the same panel brings body positions close to those of the JPL Horizons system. It needs the JPL ephemeris source and a tropical zodiac, and is grayed out with the reason otherwise
 
 ### Changed
 

@@ -177,6 +177,11 @@ void main() {
           for (final flag in [false, true]) {
             final r = _rel(source: source, sidereal: sidereal, horizons: flag);
             final on = flag && source == EpheSource.jpl && !sidereal;
+            expect(
+              r.horizonsApprox.enabled,
+              source == EpheSource.jpl && !sidereal,
+            );
+            expect(r.horizonsApprox.effective, on);
             expect(r.jplhoraMode.enabled, on);
             expect(r.jplhoraMode.effective, on ? JplHoraMode.v3 : null);
             expect(r.jplhoraMode.reason, on ? isNull : isNotNull);

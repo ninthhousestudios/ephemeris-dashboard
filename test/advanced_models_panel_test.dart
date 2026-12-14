@@ -9,9 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/astro_model_relevance.dart';
 import 'package:swe_dashboard/core/astro_models.dart';
+import 'package:swe_dashboard/core/calc_context.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/context_state.dart';
+import 'package:swe_dashboard/core/ephe/bootstrap.dart';
+import 'package:swe_dashboard/core/flag_state.dart';
+import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
 import 'package:swe_dashboard/tabs/planets/planets_provider.dart';
 import 'package:swe_dashboard/widgets/context_bar/advanced_models_button.dart';
@@ -265,7 +269,76 @@ void main() {
       );
       await open(tester);
       expect(enabled(tester, AstroModelField.jplhoraMode.label), isFalse);
-      expect(find.text('Needs the JPL ephemeris source.'), findsOneWidget);
+      // Under the flag's checkbox and under the model picker.
+      expect(find.text('Needs the JPL ephemeris source.'), findsNWidgets(2));
+    });
+
+    testWidgets('the Horizons flag follows its gate and keeps its value', (
+      tester,
+    ) async {
+      await pumpBar(
+        tester,
+        overrides: [
+          // Without ephemeris files the Context refuses the JPL source.
+          epheSeedProvider.overrideWithValue(
+            const EpheBootstrap(
+              bundledPath: 'assets/ephe',
+              managedPath: null,
+              webFilenames: [],
+            ),
+          ),
+        ],
+      );
+      CheckboxListTile box() =>
+          tester.widget<CheckboxListTile>(find.byType(CheckboxListTile));
+      int flag() =>
+          container.read(effectiveContextProvider).iflag & seFlgJplHorApprox;
+      bool modelEnabled() =>
+          container.read(astroModelRelevanceProvider).jplhoraMode.enabled;
+
+      notifier().setEpheSource(EpheSource.jpl);
+      await open(tester);
+      expect(box().value, isFalse);
+      expect(modelEnabled(), isFalse);
+
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      expect(box().value, isTrue);
+      expect(flag(), seFlgJplHorApprox);
+      expect(modelEnabled(), isTrue);
+      expect(enabled(tester, AstroModelField.jplhoraMode.label), isTrue);
+      expect(find.text('Advanced · 1'), findsOneWidget);
+      expect(
+        container
+            .read(persistenceProvider)
+            .restoreFlagBar(const FlagBarState())
+            .toggles,
+        contains(seFlgJplHorApprox),
+      );
+
+      for (final close in [
+        () => notifier().setZodiacRef(ZodiacRef.sidereal),
+        () {
+          notifier()
+            ..setZodiacRef(ZodiacRef.tropical)
+            ..setEpheSource(EpheSource.moshier);
+        },
+      ]) {
+        close();
+        await tester.pumpAndSettle();
+        expect(box().onChanged, isNull);
+        expect(box().value, isTrue);
+        expect(flag(), seFlgJplHorApprox);
+        expect(modelEnabled(), isFalse);
+      }
+
+      await tester.tap(find.text('Reset to defaults'));
+      await tester.pumpAndSettle();
+      expect(box().value, isFalse);
+      expect(flag(), 0);
+      expect(find.text('Advanced'), findsOneWidget);
     });
 
     testWidgets('JPL Horizons mode is read-only', (tester) async {

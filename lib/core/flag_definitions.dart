@@ -90,6 +90,19 @@ final positionCorrectionToggles = [
   ),
 ];
 
+/// A Toggle Flag shown in the Astronomical Models panel, not the flag bar: it
+/// is what puts the JPL Horizons approximation model into use.
+///
+/// It stays set while the Context rules it out (see
+/// `AstroModelRelevance.horizonsApprox`): the engine drops it there, so the
+/// choice survives a detour through another source or a sidereal zodiac.
+const horizonsApproxToggle = FlagDef(
+  label: 'Use JPL Horizons approximation',
+  value: seFlgJplHorApprox,
+  tooltip:
+      'Adjusts body positions to agree closely with the JPL Horizons system.',
+);
+
 /// Flags that are auto-locked by context bar settings.
 /// These should NOT appear as user toggles — they are managed automatically.
 const autoManagedFlags = {

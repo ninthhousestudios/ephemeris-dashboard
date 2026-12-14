@@ -42,9 +42,11 @@ typedef EffectivePrecession = ({
   PrecessionOrigin origin,
 });
 
-/// Per-field relevance of [AstroModelSettings].
+/// Per-field relevance of [AstroModelSettings], plus the one flag that gates a
+/// model.
 class AstroModelRelevance {
   const AstroModelRelevance({
+    required this.horizonsApprox,
     required this.deltaT,
     required this.precLongterm,
     required this.precShortterm,
@@ -56,6 +58,10 @@ class AstroModelRelevance {
     required this.deltaTUserdefSeconds,
     required this.tidalAcceleration,
   });
+
+  /// SEFLG_JPLHOR_APPROX. Enabled is whether the Context admits the flag;
+  /// effective is whether it is also set.
+  final ModelRelevance<bool> horizonsApprox;
 
   /// Effective null: the fixed ΔT replaces every model.
   final ModelRelevance<rs.DeltaTModel?> deltaT;
@@ -139,8 +145,12 @@ AstroModelRelevance astroModelRelevance({
 }) {
   final models = settings.resolved;
   final fixedDeltaT = settings.deltaTUserdefSeconds != null;
-  final horizons =
-      horizonsApprox && epheSource == EpheSource.jpl && !isSidereal;
+  final horizonsBlocked = isSidereal
+      ? 'Has no effect in a sidereal zodiac.'
+      : epheSource != EpheSource.jpl
+      ? 'Needs the JPL ephemeris source.'
+      : null;
+  final horizons = horizonsApprox && horizonsBlocked == null;
   final horizonsV2 = horizons && models.jplhoraMode == rs.JplHoraMode.v2;
   final horizonsV3 = horizons && models.jplhoraMode == rs.JplHoraMode.v3;
   final horizonsForced = horizonsV3 && jdTt <= _horizonsIau1980End;
@@ -165,6 +175,9 @@ AstroModelRelevance astroModelRelevance({
       (jdUt <= _siderealLongtermT0 || jdUt >= _siderealLongtermT1);
 
   return AstroModelRelevance(
+    horizonsApprox: horizonsBlocked == null
+        ? ModelRelevance(horizonsApprox)
+        : ModelRelevance.disabled(false, horizonsBlocked),
     deltaT: fixedDeltaT && longtermSidereal
         ? const ModelRelevance(
             null,
@@ -235,11 +248,11 @@ AstroModelRelevance astroModelRelevance({
     ),
     jplhoraMode: horizons
         ? ModelRelevance(models.jplhoraMode)
-        : ModelRelevance.disabled(null, switch (horizonsApprox) {
-            false => 'Needs the JPL Horizons approximation flag.',
-            true when isSidereal => 'Has no effect in a sidereal zodiac.',
-            true => 'Needs the JPL ephemeris source.',
-          }),
+        : ModelRelevance.disabled(
+            null,
+            horizonsBlocked ??
+                'Only used when the JPL Horizons approximation is on.',
+          ),
     jplhorMode: ModelRelevance.disabled(
       models.jplhorMode,
       'Only one mode exists, and the engine does not read it.',

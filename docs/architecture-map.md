@@ -161,6 +161,12 @@ that runs for body positions at the Moment (`effective`).
 cites the engine branch behind each rule; recheck them on a `swisseph_rs`
 upgrade. The UI is `AdvancedModelsButton`/`AdvancedModelsDialog` (context bar).
 
+The Horizons approximation model also needs SEFLG_JPLHOR_APPROX, a Toggle Flag
+(`horizonsApproxToggle`, kept in `FlagBarState.toggles`) whose checkbox sits in
+that panel. It stays set when the Context rules it out (not JPL, or sidereal);
+the engine ignores it there. `frameOfDateFlag` strips it, because removing the
+sidereal bit alone would switch it on (swe-dashboard/138).
+
 `contextSweProvider` (`applied_globals_provider.dart`) is `SweUtils` on an
 engine configured for the current Context. A widget that shows a ΔT-dependent
 value outside a Calculation (the date, time and JD fields on TT) reads and

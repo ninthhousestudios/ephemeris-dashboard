@@ -35,11 +35,17 @@ int tropicalEclipticFlag(int iflag) =>
 /// equinox of date. That is the same kind of mismatch as J2000 or NONUT, three
 /// orders of magnitude smaller. It is included because the mask's job is to be
 /// exhaustive — the size of the error is the caller's business, not the mask's.
+///
+/// SEFLG_JPLHOR_APPROX is the same kind of shift: it rotates right ascension by
+/// JPL Horizons' own frame offset (up to ~50 mas) and can force older
+/// precession and nutation, while sidereal time and houses never see it. It
+/// also has to go whenever the sidereal bit does: the engine ignores it in a
+/// sidereal frame, so stripping only SEFLG_SIDEREAL would switch it on.
 const int equinoxShiftMask =
-    seFlgSidereal | seFlgJ2000 | seFlgNoNut | seFlgIcrs;
+    seFlgSidereal | seFlgJ2000 | seFlgNoNut | seFlgIcrs | seFlgJplHorApprox;
 
 /// [tropicalEclipticFlag] plus the equinox of date: also strips every
-/// [equinoxShiftMask] bit (SEFLG_J2000, SEFLG_NONUT, SEFLG_ICRS).
+/// [equinoxShiftMask] bit.
 ///
 /// This is the input contract of everything that combines a body position with
 /// an Earth-orientation quantity of the Moment — `swe_azalt` with `SE_ECL2HOR`,
