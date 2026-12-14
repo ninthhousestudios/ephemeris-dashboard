@@ -71,12 +71,7 @@ class _SignSetDialogState extends ConsumerState<_SignSetDialog>
   }
 
   void _addNew() {
-    final names = [
-      for (var i = 0; i < 12; i++)
-        _nameCtrls[i].text.trim().isEmpty
-            ? zodiacNames[i]
-            : _nameCtrls[i].text.trim(),
-    ];
+    final names = _enteredNames(_nameCtrls);
     final name = _nameCtrl.text.trim();
     final id = ref
         .read(userSignSetsProvider.notifier)
@@ -228,10 +223,7 @@ class _ManageSetEditorState extends ConsumerState<_ManageSetEditor> {
 
   void _commit() {
     final name = _name.text.trim();
-    final names = [
-      for (var i = 0; i < 12; i++)
-        _names[i].text.trim().isEmpty ? zodiacNames[i] : _names[i].text.trim(),
-    ];
+    final names = _enteredNames(_names);
     ref
         .read(userSignSetsProvider.notifier)
         .update(
@@ -288,3 +280,13 @@ class _ManageSetEditorState extends ConsumerState<_ManageSetEditor> {
     );
   }
 }
+
+/// The 12 sign names in [controllers], a blank one falling back to its zodiac
+/// name.
+List<String> _enteredNames(List<TextEditingController> controllers) => [
+  for (final (i, controller) in controllers.indexed)
+    if (controller.text.trim() case final name when name.isNotEmpty)
+      name
+    else
+      zodiacNames[i],
+];
