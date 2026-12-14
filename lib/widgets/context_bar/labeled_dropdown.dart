@@ -28,12 +28,6 @@ class LabeledDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelText = Text(
-      '$label ',
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    );
     final dropdown = InputDecorator(
       decoration: const InputDecoration(
         isDense: true,
@@ -71,18 +65,34 @@ class LabeledDropdown<T> extends StatelessWidget {
         ),
       ),
     );
-    if (labelAbove) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [labelText, const SizedBox(height: 2), dropdown],
-      );
-    }
+    if (labelAbove) return LabelAbove(label: label, child: dropdown);
     return Row(
       children: [
-        labelText,
+        _labelText(context, label),
         Expanded(child: dropdown),
       ],
     );
   }
 }
+
+/// [child] under its own label line, styled like [LabeledDropdown]'s.
+class LabelAbove extends StatelessWidget {
+  const LabelAbove({required this.label, required this.child, super.key});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [_labelText(context, label), const SizedBox(height: 2), child],
+  );
+}
+
+Widget _labelText(BuildContext context, String label) => Text(
+  '$label ',
+  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+    color: Theme.of(context).colorScheme.onSurfaceVariant,
+  ),
+);

@@ -393,8 +393,8 @@ controller, focus node, and sync/commit logic.
 | `projection_selector.dart` | `ProjectionSelector` — sidereal projection plane (SE_SIDBIT_ECL_T0 / SSY_PLANE), disabled when tropical |
 | `ephe_source_selector.dart` | `EpheSourceSelector` — ephemeris source dropdown |
 | `file_in_use_indicator.dart` | `FileInUseIndicator` — loaded chart file badge |
-| `advanced_models_button.dart` | `AdvancedModelsButton` — opens the Astronomical Models panel; its label counts `pinnedNonDefault`. `AdvancedModelsDialog` — one picker per model (null = Default), gated and captioned by `astroModelRelevanceProvider`, plus reset. Choices apply at once (swe-dashboard/137) |
-| `labeled_dropdown.dart` | `LabeledDropdown<T>` — reusable labeled dropdown layout; `labelAbove` stacks it for long labels/values. T may be nullable, with null a real choice |
+| `advanced_models_button.dart` | `AdvancedModelsButton` — opens the Astronomical Models panel; its label counts `pinnedNonDefault`. `AdvancedModelsDialog` — one picker per model (null = Default) and a number field each for the ΔT override and tidal acceleration (empty = null; invalid text is reported inline and not applied), gated and captioned by `astroModelRelevanceProvider`, plus reset. Choices apply at once (swe-dashboard/137, /139) |
+| `labeled_dropdown.dart` | `LabeledDropdown<T>` — reusable labeled dropdown layout; `labelAbove` stacks it for long labels/values. T may be nullable, with null a real choice. `LabelAbove` is that stacked layout for any other input |
 
 ## City atlas (lib/core/atlas/)
 

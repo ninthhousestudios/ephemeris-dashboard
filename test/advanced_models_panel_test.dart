@@ -11,12 +11,15 @@ import 'package:swe_dashboard/core/astro_model_relevance.dart';
 import 'package:swe_dashboard/core/astro_models.dart';
 import 'package:swe_dashboard/core/calc_context.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
+import 'package:swe_dashboard/core/calculation/moment.dart';
 import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/context_state.dart';
 import 'package:swe_dashboard/core/ephe/bootstrap.dart';
+import 'package:swe_dashboard/core/ephemeris/runner.dart';
 import 'package:swe_dashboard/core/flag_state.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
+import 'package:swe_dashboard/tabs/dates/dates_provider.dart';
 import 'package:swe_dashboard/tabs/planets/planets_provider.dart';
 import 'package:swe_dashboard/widgets/context_bar/advanced_models_button.dart';
 import 'package:swe_dashboard/widgets/context_bar/context_bar.dart';
@@ -26,6 +29,9 @@ import 'support/widget_fixtures.dart';
 
 const _ancientJd = 1000000.5;
 const _j2000 = 2451545.0;
+
+const _overrideLabel = 'Delta T override (s)';
+const _tidalLabel = 'Tidal acceleration (″/cy²)';
 
 void main() {
   late ProviderContainer container;
@@ -92,6 +98,21 @@ void main() {
     await tester.tap(item);
     await tester.pumpAndSettle();
   }
+
+  Finder number(String label) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is LabelAbove && w.label == label),
+    matching: find.byType(TextField),
+  );
+
+  Future<void> enter(WidgetTester tester, String label, String text) async {
+    await tester.ensureVisible(number(label));
+    await tester.pumpAndSettle();
+    await tester.enterText(number(label), text);
+    await tester.pumpAndSettle();
+  }
+
+  String entered(WidgetTester tester, String label) =>
+      tester.widget<TextField>(number(label)).controller!.text;
 
   group('button', () {
     for (final (name, size) in const [
@@ -241,6 +262,106 @@ void main() {
     });
   });
 
+  group('numeric overrides', () {
+    for (final (label, text, expected) in const [
+      (_overrideLabel, '64.5', AstroModelSettings(deltaTUserdefSeconds: 64.5)),
+      (_tidalLabel, '-25.8', AstroModelSettings(tidalAcceleration: -25.8)),
+    ]) {
+      testWidgets('$label is written, persisted, counted and reset', (
+        tester,
+      ) async {
+        await pumpBar(tester);
+        AstroModelSettings saved() => container
+            .read(persistenceProvider)
+            .restoreContextBar(container.read(contextBarProvider))
+            .astroModels;
+        await open(tester);
+
+        await enter(tester, label, text);
+        expect(models(), expected);
+        expect(saved(), expected);
+        expect(find.text('Advanced · 1'), findsOneWidget);
+
+        await tester.tap(find.text('Reset to defaults'));
+        await tester.pumpAndSettle();
+        expect(models(), const AstroModelSettings());
+        expect(saved(), const AstroModelSettings());
+        expect(entered(tester, label), isEmpty);
+      });
+
+      testWidgets('$label rejects what is not a finite number', (tester) async {
+        await pumpBar(tester);
+        await open(tester);
+        await enter(tester, label, text);
+
+        for (final bad in const ['abc', '-', 'NaN', 'Infinity', '1e999']) {
+          await enter(tester, label, bad);
+          expect(models(), expected, reason: bad);
+          expect(entered(tester, label), bad);
+          expect(
+            find.text('Not a valid number. Still using $text.'),
+            findsOneWidget,
+            reason: bad,
+          );
+        }
+
+        await enter(tester, label, '');
+        expect(models(), const AstroModelSettings());
+        expect(find.textContaining('Not a valid number'), findsNothing);
+      });
+    }
+
+    testWidgets('an edit is not reformatted while typing', (tester) async {
+      await pumpBar(tester);
+      await open(tester);
+      await enter(tester, _overrideLabel, '64.');
+      expect(models().deltaTUserdefSeconds, 64);
+      expect(entered(tester, _overrideLabel), '64.');
+    });
+
+    testWidgets('a saved value is shown when the panel opens', (tester) async {
+      await pumpBar(tester);
+      notifier().setAstroModels(
+        const AstroModelSettings(tidalAcceleration: -25.8),
+      );
+      await open(tester);
+      expect(entered(tester, _tidalLabel), '-25.8');
+    });
+
+    testWidgets('the Dates tab reports the Delta T override', (tester) async {
+      await pumpBar(tester);
+      notifier().setJd(_ancientJd);
+      await open(tester);
+      DatesResult dates() => switch (container.read(datesResultProvider)) {
+        CalcOk(:final value) => value,
+        final other => fail('no dates result: $other'),
+      };
+      expect(dates().deltaT, isNot(closeTo(86400, 1)));
+
+      await enter(tester, _overrideLabel, '86400');
+      expect(dates().deltaT, closeTo(86400, 1e-6));
+      expect(dates().jdEt, closeTo(_ancientJd + 1, 1e-9));
+      // The shared engine is configured by the read above.
+      final eph = container.read(ephemerisRunnerProvider).eph;
+      expect(Moment.fromUt(_ancientJd, eph).et, closeTo(_ancientJd + 1, 1e-9));
+    });
+
+    testWidgets('the tidal acceleration changes an ancient Delta T', (
+      tester,
+    ) async {
+      await pumpBar(tester);
+      notifier().setJd(_ancientJd);
+      await open(tester);
+      double deltaT() => switch (container.read(datesResultProvider)) {
+        CalcOk(:final value) => value.deltaT,
+        final other => fail('no dates result: $other'),
+      };
+      final before = deltaT();
+      await enter(tester, _tidalLabel, '-23.8946');
+      expect(deltaT(), isNot(closeTo(before, 1)));
+    });
+  });
+
   group('relevance', () {
     testWidgets('Delta T is disabled under a fixed Delta T', (tester) async {
       await pumpBar(tester);
@@ -253,7 +374,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(enabled(tester, AstroModelField.deltaT.label), isFalse);
-      expect(find.text('Replaced by the fixed Delta T.'), findsOneWidget);
+      expect(tester.widget<TextField>(number(_tidalLabel)).enabled, isFalse);
+      // Under the model picker and under the tidal acceleration.
+      expect(find.text('Replaced by the fixed Delta T.'), findsNWidgets(2));
+      // The override itself stays editable, or it could not be cleared.
+      expect(tester.widget<TextField>(number(_overrideLabel)).enabled, isTrue);
+
+      await enter(tester, _overrideLabel, '');
+      expect(enabled(tester, AstroModelField.deltaT.label), isTrue);
+      expect(tester.widget<TextField>(number(_tidalLabel)).enabled, isTrue);
     });
 
     testWidgets('the Horizons approximation is disabled off the JPL source', (

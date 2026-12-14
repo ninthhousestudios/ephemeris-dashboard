@@ -57,7 +57,7 @@ class AdvancedModelsButton extends ConsumerWidget {
   }
 }
 
-/// One picker per Astronomical Model. Choices apply at once; there is nothing
+/// One picker per Astronomical Model, plus the two numeric overrides. Choices apply at once; there is nothing
 /// to confirm (ADR-0001).
 class AdvancedModelsDialog extends ConsumerWidget {
   const AdvancedModelsDialog({super.key});
@@ -100,6 +100,25 @@ class AdvancedModelsDialog extends ConsumerWidget {
                 ),
                 onChanged: (m) =>
                     notifier.setAstroModels(models.copyWith(deltaT: m)),
+              ),
+              _NumberRow(
+                label: '${AstroModelField.deltaTUserdefSeconds.label} (s)',
+                value: models.deltaTUserdefSeconds,
+                emptyHint: 'None (use the model)',
+                relevance: relevance.deltaTUserdefSeconds,
+                onChanged: (v) => notifier.setAstroModels(
+                  models.copyWith(deltaTUserdefSeconds: v),
+                ),
+              ),
+              _NumberRow(
+                label: '${AstroModelField.tidalAcceleration.label} (″/cy²)',
+                value: models.tidalAcceleration,
+                // swisseph_rs has no getter for the value it derives.
+                emptyHint: 'Auto (from ephemeris DE number)',
+                relevance: relevance.tidalAcceleration,
+                onChanged: (v) => notifier.setAstroModels(
+                  models.copyWith(tidalAcceleration: v),
+                ),
               ),
               _ModelRow(
                 label: AstroModelField.precLongterm.label,
@@ -259,8 +278,7 @@ String? _precessionInEffect(
   null => _differing(effective.model, chosen, (m) => m.label),
 };
 
-/// A model picker with, underneath, the model in effect when it is another one
-/// and the reason the setting is disabled or limited.
+/// A model picker and its captions.
 class _ModelRow<T extends Object> extends StatelessWidget {
   const _ModelRow({
     required this.label,
@@ -288,13 +306,152 @@ class _ModelRow<T extends Object> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final selected = this.selected;
-    final inEffect = this.inEffect;
-    final reason = relevance.reason;
+    return _CaptionedRow(
+      inEffect: inEffect,
+      reason: relevance.reason,
+      child: LabeledDropdown<T?>(
+        label: label,
+        labelAbove: true,
+        value: selected,
+        items: [
+          null,
+          ...choices,
+          // A restored preference can hold a model this picker does not
+          // offer; the dropdown asserts unless its value is an item.
+          if (selected != null && !choices.contains(selected)) selected,
+        ],
+        itemLabel: (m) =>
+            m == null ? 'Default ($defaultLabel)' : choiceLabel(m),
+        onChanged: relevance.enabled ? onChanged : null,
+      ),
+    );
+  }
+}
+
+/// An optional number and its caption. Each valid edit applies at once, so
+/// closing the panel cannot lose one; an invalid entry is reported under the
+/// field and leaves the setting as it was.
+class _NumberRow extends StatefulWidget {
+  const _NumberRow({
+    required this.label,
+    required this.value,
+    required this.emptyHint,
+    required this.relevance,
+    required this.onChanged,
+  });
+
+  final String label;
+
+  /// Null is an empty field.
+  final double? value;
+
+  /// What an empty field stands for.
+  final String emptyHint;
+  final ModelRelevance<Object?> relevance;
+  final ValueChanged<double?> onChanged;
+
+  @override
+  State<_NumberRow> createState() => _NumberRowState();
+}
+
+class _NumberRowState extends State<_NumberRow> {
+  late final _controller = TextEditingController(text: _format(widget.value));
+
+  static String _format(double? value) => value?.toString() ?? '';
+
+  static ({double? value, bool valid}) _parse(String text) {
+    if (text.trim().isEmpty) return (value: null, valid: true);
+    final value = double.tryParse(text);
+    return (value: value, valid: value != null && value.isFinite);
+  }
+
+  @override
+  void didUpdateWidget(_NumberRow old) {
+    super.didUpdateWidget(old);
+    if (widget.value == old.value) return;
+    // Keep the text when it already says this value: it is the user's own edit
+    // coming back, and "64." must not turn into "64.0" under the cursor.
+    final entry = _parse(_controller.text);
+    if (!entry.valid || entry.value != widget.value) {
+      _controller.text = _format(widget.value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onEdited(String text) {
+    // The error line is derived from the text, so every edit rebuilds.
+    setState(() {});
+    final entry = _parse(text);
+    if (entry.valid && entry.value != widget.value) {
+      widget.onChanged(entry.value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inUse = widget.value;
+    return _CaptionedRow(
+      reason: widget.relevance.reason,
+      child: LabelAbove(
+        label: widget.label,
+        child: TextField(
+          controller: _controller,
+          enabled: widget.relevance.enabled,
+          style: Theme.of(context).textTheme.bodySmall,
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+            signed: true,
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 6,
+            ),
+            border: const OutlineInputBorder(),
+            hintText: widget.emptyHint,
+            errorText: _parse(_controller.text).valid
+                ? null
+                : 'Not a valid number. Still using '
+                      '${inUse ?? widget.emptyHint}.',
+            errorMaxLines: 3,
+          ),
+          onChanged: _onEdited,
+        ),
+      ),
+    );
+  }
+}
+
+/// A setting with, underneath, the model in effect when it is another one and
+/// the reason the setting is disabled or limited.
+class _CaptionedRow extends StatelessWidget {
+  const _CaptionedRow({
+    required this.child,
+    required this.reason,
+    this.inEffect,
+  });
+
+  final Widget child;
+  final String? reason;
+  final String? inEffect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final captionStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final captions = [
+      if (inEffect case final model?) 'In effect: $model',
+      ?reason,
+    ];
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -302,30 +459,11 @@ class _ModelRow<T extends Object> extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          LabeledDropdown<T?>(
-            label: label,
-            labelAbove: true,
-            value: selected,
-            items: [
-              null,
-              ...choices,
-              // A restored preference can hold a model this picker does not
-              // offer; the dropdown asserts unless its value is an item.
-              if (selected != null && !choices.contains(selected)) selected,
-            ],
-            itemLabel: (m) =>
-                m == null ? 'Default ($defaultLabel)' : choiceLabel(m),
-            onChanged: relevance.enabled ? onChanged : null,
-          ),
-          if (inEffect != null)
+          child,
+          for (final caption in captions)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text('In effect: $inEffect', style: captionStyle),
-            ),
-          if (reason != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(reason, style: captionStyle),
+              child: Text(caption, style: captionStyle),
             ),
         ],
       ),
