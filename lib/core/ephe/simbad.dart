@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:async' show TimeoutException;
 import 'dart:convert' show LineSplitter;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ephemeris/star_name.dart';
+import 'sefstars_file.dart';
 
 /// Dart port of swisseph-rs' `make-swe-stars` binary: query SIMBAD for a fixed
 /// star, parse its ASCII record, and generate `sefstars.txt` catalog lines.
@@ -14,10 +16,18 @@ import '../ephemeris/star_name.dart';
 /// The catalog format is `search_key,nomenclature,ICRS,<astrometry…>,mag`. One
 /// star yields several lines that share the astrometry but differ in the first
 /// field (the search key): the nomenclature designation, the long form, the
-/// traditional name, the HIP id, and any user-supplied custom names. Every
+/// traditional names, the HIP id, and any user-supplied custom names. Every
 /// first field is independently searchable in the app's star search fields.
 
-const _simbadBase = 'https://simbad.cds.unistra.fr/simbad/sim-id';
+/// `sim-id` endpoints in the order tried: CDS, then its official Harvard
+/// mirror, which stays up while CDS serves only an HTML outage page.
+const simbadMirrors = [
+  'https://simbad.cds.unistra.fr/simbad/sim-id',
+  'https://simbad.harvard.edu/simbad/sim-id',
+];
+
+/// How long one mirror may take in total before the next is tried.
+const simbadTimeout = Duration(seconds: 30);
 
 /// Number of comma-separated fields a valid catalog data line must have.
 const expectedFieldCount = 14;
@@ -25,7 +35,7 @@ const expectedFieldCount = 14;
 /// A parsed SIMBAD record — the raw string fields that feed a catalog entry.
 class SimbadStar {
   const SimbadStar({
-    required this.tradName,
+    required this.names,
     required this.nomenName,
     required this.hipId,
     required this.raHour,
@@ -41,9 +51,16 @@ class SimbadStar {
     required this.magV,
   });
 
-  final String tradName;
+  /// Every `NAME ...` identifier, whole and in SIMBAD order ("North Star", not
+  /// "North"). For an object without any, the record's title line, which echoes
+  /// the query ("Messier 39").
+  final List<String> names;
+
+  /// Main identifier, compacted: `* alf UMi` → `alfUMi`.
   final String nomenName;
-  final String hipId;
+
+  /// `HIP nnnn`, or null when SIMBAD lists no Hipparcos identifier.
+  final String? hipId;
   final String raHour;
   final String raMinute;
   final String raSec;
@@ -54,6 +71,8 @@ class SimbadStar {
   final String pmde;
   final String radVel;
   final String parallax;
+
+  /// V magnitude; `0` when SIMBAD has none.
   final String magV;
 }
 
@@ -85,171 +104,192 @@ String? simbadErrorLine(String text) {
   return null;
 }
 
-String simbadUrl(String name) {
+String simbadUrl(String base, String name) {
   final encoded = name.replaceAll(' ', '+');
-  return '$_simbadBase?Ident=$encoded&NbIdent=1&Radius=2&Radius.unit=arcmin'
+  return '$base?Ident=$encoded&NbIdent=1&Radius=2&Radius.unit=arcmin'
       '&submit=submit%20id&output.format=ASCII';
 }
 
 /// Query SIMBAD for [name] and parse the ASCII record into a [SimbadStar].
+///
+/// Moves on to the next of [simbadMirrors] only when one is not answering as
+/// SIMBAD: a transport error (including an HTTP error status or a timeout) or
+/// a body that is not SIMBAD's. Anything SIMBAD itself says is final, so an
+/// unknown identifier is not retried.
 Future<SimbadStar> querySimbad(String name, Dio dio) async {
-  final Response<String> resp;
-  try {
-    resp = await dio.get<String>(
-      simbadUrl(name),
-      options: Options(responseType: ResponseType.plain),
-    );
-  } on DioException catch (e) {
-    throw SimbadException('Network error: ${e.message ?? e}');
+  final failures = <String>[];
+  for (final base in simbadMirrors) {
+    final host = Uri.parse(base).host;
+    final cancel = CancelToken();
+    final String body;
+    try {
+      final resp = await dio
+          .get<String>(
+            simbadUrl(base, name),
+            options: Options(responseType: ResponseType.plain),
+            cancelToken: cancel,
+          )
+          .timeout(simbadTimeout);
+      body = resp.data ?? '';
+    } on TimeoutException {
+      cancel.cancel();
+      failures.add('$host: no answer in ${simbadTimeout.inSeconds} s');
+      continue;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      failures.add(
+        '$host: ${status == null ? e.message ?? e.type.name : 'HTTP $status'}',
+      );
+      continue;
+    }
+    if (_isSimbadResponse(body)) return parseSimbadResponse(body);
+    failures.add('$host: ${_notSimbadMessage(body)}');
   }
-  final body = resp.data ?? '';
-  final error = simbadErrorLine(body);
-  if (error != null) {
-    throw SimbadNotFoundException(error);
-  }
-  final star = parseSimbadResponse(body);
-  if (star == null) {
-    throw SimbadException(
-      "Could not read the SIMBAD record for '$name' — its format was "
-      'unexpected.',
-    );
-  }
-  return star;
+  throw SimbadException('No SIMBAD server answered — ${failures.join('; ')}');
 }
 
-/// Parse a SIMBAD ASCII (`output.format=ASCII`) record. Returns null when the
-/// astrometric fields required for a catalog entry are absent (e.g. a
-/// not-found response or an object without full ICRS coordinates + proper
-/// motion + parallax). Faithful port of `parse_simbad_response`.
-SimbadStar? parseSimbadResponse(String text) {
+const _recordHeader = 'C.D.S.';
+
+String _firstLine(String text) => const LineSplitter()
+    .convert(text)
+    .map((l) => l.trim())
+    .firstWhere((l) => l.isNotEmpty, orElse: () => '');
+
+/// Whether [text] came from SIMBAD rather than, say, an HTML outage page. A
+/// record opens with the `C.D.S.` banner, but the unknown-identifier reply is a
+/// bare `!!` line without it.
+bool _isSimbadResponse(String text) {
+  final first = _firstLine(text);
+  return first.startsWith(_recordHeader) || first.startsWith('!!');
+}
+
+String _notSimbadMessage(String text) => _firstLine(text).startsWith('<')
+    ? 'returned an HTML page instead of a star record'
+    : 'returned something other than a star record';
+
+/// Parse a SIMBAD ASCII (`output.format=ASCII`) record. Every field is located
+/// by its label, never by line number. Throws [SimbadNotFoundException] for
+/// SIMBAD's own error reply, and [SimbadException] when [text] is not a SIMBAD
+/// record or lacks a field a catalog entry needs. Port of swisseph-rs'
+/// `make_swe_stars/simbad.rs`.
+SimbadStar parseSimbadResponse(String text) {
+  if (!_isSimbadResponse(text)) {
+    throw SimbadException('SIMBAD ${_notSimbadMessage(text)}');
+  }
+  final error = simbadErrorLine(text);
+  if (error != null) throw SimbadNotFoundException(error);
+
   final lines = const LineSplitter().convert(text);
+  final icrs = _labeledNumbers(lines, 'Coordinates(ICRS', 6);
+  final motion = _labeledNumbers(lines, 'Proper motions:', 2);
+  final parallax = _labeledNumbers(lines, 'Parallax:', 1);
+  final radVel = _labeledNumbers(lines, 'Radial Velocity:', 1);
+  const fluxV = 'Flux V';
+  final hasMagV = lines.any((l) => l.startsWith(fluxV));
 
-  String? magV;
-  var hipId = 'no hip id';
-  var tradName = '';
-  var nomenName = 'noMen';
-  String? raHour, raMinute, raSec;
-  String? decDegree, decMinute, decSec;
-  String? pmra, pmde, parallax, radVel;
-
-  for (var n = 0; n < lines.length; n++) {
-    final line = lines[n];
-    if (n > 28) {
-      final end = lines.length < 50 ? lines.length : 50;
-      for (var i = 28; i < end; i++) {
-        final tail = lines[i];
-        if (tail.contains('HIP')) {
-          final parts = _whitespaceTokens(tail);
-          for (var k = 0; k < parts.length; k++) {
-            if (parts[k] == 'HIP' && k + 1 < parts.length) {
-              hipId = 'HIP ${parts[k + 1]}';
-            }
-          }
-        }
-        if (tail.contains('NAME')) {
-          final parts = _whitespaceTokens(tail);
-          for (var k = 0; k < parts.length; k++) {
-            if (parts[k] == 'NAME' && k + 1 < parts.length) {
-              tradName = parts[k + 1];
-            }
-          }
-        }
-      }
-      break;
-    }
-    switch (n) {
-      case 2:
-        tradName = line;
-      case 5:
-        nomenName = _objectLineNomen(line) ?? nomenName;
-      case 7:
-        final icrs = line.split(' ');
-        if (icrs.length > 7) {
-          raHour = icrs[1];
-          raMinute = icrs[2];
-          raSec = icrs[3];
-          decDegree = icrs[5];
-          decMinute = icrs[6];
-          decSec = icrs[7];
-        }
-      case 11:
-        final pm = line.split(' ');
-        if (pm.length > 3) {
-          pmra = pm[2];
-          pmde = pm[3];
-        }
-      case 12:
-        final para = line.split(' ');
-        if (para.length > 1) parallax = para[1];
-      case 13:
-        final rv = line.split(' ');
-        if (rv.length > 2) radVel = rv[2];
-    }
-    if (line.contains('Flux V')) {
-      final flux = line.split(' ');
-      if (flux.length > 3) magV = flux[3];
-    }
-  }
-
-  if (raHour == null ||
-      raMinute == null ||
-      raSec == null ||
-      decDegree == null ||
-      decMinute == null ||
-      decSec == null ||
-      pmra == null ||
-      pmde == null ||
-      radVel == null ||
-      parallax == null) {
-    return null;
-  }
+  final idents = _identifiers(lines);
+  final names = _identsWithPrefix(idents, 'NAME ').toList();
+  final title = _titleLine(lines);
+  final hip = _identsWithPrefix(idents, 'HIP ').firstOrNull;
 
   return SimbadStar(
-    tradName: tradName,
-    nomenName: nomenName,
-    hipId: hipId,
-    raHour: raHour,
-    raMinute: raMinute,
-    raSec: raSec,
-    decDegree: decDegree,
-    decMinute: decMinute,
-    decSec: decSec,
-    pmra: pmra,
-    pmde: pmde,
-    radVel: radVel,
-    parallax: parallax,
-    magV: magV ?? '0',
+    names: names.isEmpty && title != null ? [title] : names,
+    nomenName: _mainId(lines),
+    hipId: hip == null ? null : 'HIP $hip',
+    raHour: icrs[0],
+    raMinute: icrs[1],
+    raSec: icrs[2],
+    decDegree: icrs[3],
+    decMinute: icrs[4],
+    decSec: icrs[5],
+    pmra: motion[0],
+    pmde: motion[1],
+    radVel: radVel.single,
+    parallax: parallax.single,
+    magV: hasMagV ? _labeledNumbers(lines, fluxV, 1).single : '0',
   );
 }
 
-List<String> _whitespaceTokens(String s) {
-  final trimmed = s.trim();
-  if (trimmed.isEmpty) return const [];
-  return trimmed.split(RegExp(r'\s+'));
+final _whitespace = RegExp(r'\s+');
+
+/// The first [count] values after the `:` on the line starting with [label],
+/// each required to be a number (SIMBAD writes `~` for unknown).
+List<String> _labeledNumbers(List<String> lines, String label, int count) {
+  final field = label.replaceAll(':', '');
+  final line = lines.where((l) => l.startsWith(label)).firstOrNull;
+  if (line == null) {
+    throw SimbadException("The SIMBAD record has no '$field' line.");
+  }
+  final values = line
+      .substring(line.indexOf(':') + 1)
+      .trim()
+      .split(_whitespace)
+      .take(count)
+      .toList();
+  if (values.length < count || values.any((v) => double.tryParse(v) == null)) {
+    throw SimbadException(
+      "The SIMBAD record has no usable '$field' value: '${line.trim()}'",
+    );
+  }
+  return values;
 }
 
 /// The compact nomenclature key from SIMBAD's
-/// `Object <MAIN_ID>  ---  <type>  ---  ...` line. The main identifier is the
-/// text before the first `---`. A leading SIMBAD star-type marker (`*`, `V*`,
-/// `**`, ...) is dropped, so a Bayer or variable star collapses to `alfTau` /
-/// `TCrB`; a catalogue object keeps its prefix, so `NGC 7092` becomes `NGC7092`
-/// — which [nomenToLongForm] expands and which the bare, ambiguous `7092`
-/// (what the original star-only `tokens[2] + tokens[3]` read here) did not.
-/// Returns null when the line carries no identifier, leaving the default.
-String? _objectLineNomen(String line) {
-  const marker = 'Object ';
-  final afterObject = line.startsWith(marker)
-      ? line.substring(marker.length)
-      : line;
-  final mainId = afterObject.split('---').first.trim();
-  if (mainId.isEmpty) return null;
-  final tokens = mainId.split(RegExp(r'\s+'));
-  // A leading '*'-bearing token (`*`, `V*`, `**`) is SIMBAD's star-type marker,
-  // not part of the designation; catalogue prefixes (NGC, M, IC, HD, ...) are.
-  final designation = tokens.first.contains('*') ? tokens.sublist(1) : tokens;
+/// `Object <MAIN_ID>  ---  <type>  ---  ...` line. A leading star-type marker
+/// (`*`, `V*`, `**`) is dropped, so a Bayer or variable star collapses to
+/// `alfTau` / `TCrB`; a catalogue object keeps its prefix, so `NGC 7092`
+/// becomes `NGC7092`, which [nomenToLongForm] expands.
+String _mainId(List<String> lines) {
+  const label = 'Object ';
+  final line = lines.where((l) => l.startsWith(label)).firstOrNull;
+  final tokens = (line ?? label)
+      .substring(label.length)
+      .split('  ---')
+      .first
+      .trim()
+      .split(_whitespace);
+  final designation = tokens.length > 1 && tokens.first.endsWith('*')
+      ? tokens.skip(1)
+      : tokens;
   final nomen = designation.join();
-  return nomen.isEmpty ? null : nomen;
+  if (nomen.isEmpty) {
+    throw const SimbadException('The SIMBAD record has no main identifier.');
+  }
+  return nomen;
 }
+
+/// The record's title: the line underlined with dashes.
+String? _titleLine(List<String> lines) {
+  final underline = lines.indexWhere(RegExp(r'^-+\s*$').hasMatch);
+  if (underline < 1) return null;
+  final title = lines[underline - 1].trim();
+  return title.isEmpty ? null : title;
+}
+
+/// The `Identifiers (n):` section up to the next blank line, split on runs of
+/// two or more spaces: SIMBAD pads identifiers into fixed columns, while one
+/// identifier's own words are single-spaced.
+List<String> _identifiers(List<String> lines) {
+  final start = lines.indexWhere((l) => l.startsWith('Identifiers ('));
+  if (start < 0) {
+    throw const SimbadException(
+      "The SIMBAD record has no 'Identifiers' section.",
+    );
+  }
+  return [
+    for (final line
+        in lines
+            .skip(start + 1)
+            .skipWhile((l) => l.trim().isEmpty)
+            .takeWhile((l) => l.trim().isNotEmpty))
+      for (final ident in line.split('  '))
+        if (ident.trim().isNotEmpty) ident.trim(),
+  ];
+}
+
+Iterable<String> _identsWithPrefix(List<String> idents, String prefix) => idents
+    .where((id) => id.startsWith(prefix))
+    .map((id) => id.substring(prefix.length).trim());
 
 /// Build the `sefstars.txt` lines for [star]. The first line is a `#0#` comment
 /// header; the rest are catalog data lines, one per search key. [extraNames]
@@ -259,7 +299,9 @@ String? _objectLineNomen(String line) {
 /// Search keys that start with a digit (a Flamsteed nomen like `62Sgr`, a
 /// SIMBAD name like `62 Sgr`) are dropped — see [isLineNumberStarName]. The
 /// star stays reachable by its nomenclature field (`,62Sgr`) and long form
-/// (`Sagittarii62`); the comment header still lists every identifier.
+/// (`Sagittarii62`); the comment header still lists every identifier. So are
+/// keys containing a comma, which would shift every field after them, and keys
+/// the engine cannot tell from an earlier one (see [starNameKey]).
 List<String> buildEntryLines(
   SimbadStar star, {
   List<String> extraNames = const [],
@@ -271,27 +313,19 @@ List<String> buildEntryLines(
       '${star.decDegree},${star.decMinute},${star.decSec},'
       '${star.pmra},${star.pmde},${star.radVel},${star.parallax},${star.magV}';
 
-  final extraIds = <String>[
-    for (final id in [star.tradName, star.hipId])
-      if (id.isNotEmpty && id != 'no hip id') id,
-  ];
-
-  final comment = StringBuffer('#0# $nomen, $longForm');
-  for (final id in extraIds) {
-    comment.write(', $id');
-  }
-  comment.write('\n');
-
-  final searchKeys = <String>[
-    nomen,
-    longForm,
-    ...extraIds,
-    for (final name in extraNames) name.trim(),
-  ];
+  final identifiers = [nomen, longForm, ...star.names, ?star.hipId];
+  final seen = <String>{};
   return <String>[
-    comment.toString(),
-    for (final key in searchKeys)
-      if (key.isNotEmpty && !isLineNumberStarName(key)) '$key,$dataFields\n',
+    '#0# ${identifiers.join(', ')}\n',
+    for (final key in [
+      ...identifiers,
+      for (final name in extraNames) name.trim(),
+    ])
+      if (key.isNotEmpty &&
+          !key.contains(',') &&
+          !isLineNumberStarName(key) &&
+          seen.add(starNameKey(key)))
+        '$key,$dataFields\n',
   ];
 }
 
@@ -316,14 +350,16 @@ typedef DedupResult = ({
 });
 
 /// Drop any data line in [entryLines] whose search key (first field) already
-/// appears in [existingContents]. The comment header is only emitted when at
+/// appears in [existingContents], compared as the engine does ([starNameKey]):
+/// a name differing only in case or spacing is never reached, since the first
+/// line wins. The comment header is only emitted when at
 /// least one data line survives.
 DedupResult dedupEntries(String existingContents, List<String> entryLines) {
   final existing = <String>{};
   for (final line in const LineSplitter().convert(existingContents)) {
-    if (line.isEmpty || line.startsWith('#')) continue;
-    final first = line.split(',').first.trim();
-    if (first.isNotEmpty) existing.add(first);
+    if (!isStarDataLine(line)) continue;
+    final key = starNameKey(line.split(',').first.trim());
+    if (key.isNotEmpty) existing.add(key);
   }
 
   final comments = <String>[];
@@ -336,10 +372,9 @@ DedupResult dedupEntries(String existingContents, List<String> entryLines) {
       continue;
     }
     final first = line.split(',').first.trim();
-    if (existing.contains(first)) {
+    if (!existing.add(starNameKey(first))) {
       skipped.add(first);
     } else {
-      existing.add(first);
       keptData.add(line);
       added.add(first);
     }

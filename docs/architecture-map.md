@@ -241,6 +241,8 @@ probes.dart         ← EpheProbe taxonomy + nativeEpheProbes(PlatformFacts) —
 | `staging_io.dart` | `stageEpheSource`, `isValidEpheDir`, `currentPlatformFacts` | Executes the plan. First probe yielding a dir with a `.se1` wins; then seeds `<appSupport>/ephe`. |
 | `staging_web.dart` | `stageEpheSource` | Loads WASM, pushes bundled assets into MEMFS at `/ephe`. No managed dir. |
 | `bootstrap.dart` | `EpheBootstrap`, `StagingFailure`, `epheBootstrapProvider`, `bootstrapEpheSource` | The result as a value: `bundledPath`, `managedPath`, `webFilenames`, `hasEpheFiles`, `failures`/`stagingFailed`. |
+| `simbad.dart` | `querySimbad`, `parseSimbadResponse`, `buildEntryLines`, `dedupEntries` | Add Stars: SIMBAD lookup (CDS, then the Harvard mirror; SIMBAD's own errors are final), label-based record parser, catalogue lines. Port of swisseph-rs `make_swe_stars`. |
+| `sefstars_file.dart` | `appendToSefstars`, `fixPrefixOrder`, `starNameKey` | Adds lines to `sefstars.txt`, reordering when needed so no name follows a longer name of another star. Our engine matches exactly and doesn't need this; C's legacy `swe_fixstar` on a shared directory does. |
 
 A **miss** and a **failure** are different things, and the value keeps them
 apart (swe-dashboard/90). A miss is how staging normally narrows down — most

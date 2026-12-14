@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:async';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/ephe/simbad.dart';
 import 'package:swe_dashboard/core/ephemeris/star_name.dart';
 
 const _star = SimbadStar(
-  tradName: 'Aldebaran',
+  names: ['Aldebaran'],
   nomenName: 'alfTau',
   hipId: 'HIP 21421',
   raHour: '04',
@@ -21,6 +25,46 @@ const _star = SimbadStar(
   parallax: '48.94',
   magV: '0.86',
 );
+
+String _fixture(String name) => File('test/fixtures/$name').readAsStringSync();
+
+/// Live captures from the simbad.harvard.edu mirror, 2026-12. Do not hand-edit.
+final _alfUmi = _fixture('simbad-alf-umi.txt');
+final _m39 = _fixture('simbad-messier-39.txt');
+final _notFound = _fixture('simbad-not-found.txt');
+
+const _outageHtml = '<!doctype html>\n<title>Page unavailable — CDS</title>';
+
+/// Answers each host from a fixed table, recording which hosts were tried.
+class _ScriptedAdapter implements HttpClientAdapter {
+  _ScriptedAdapter(this.responses);
+
+  final Map<String, ResponseBody Function()> responses;
+  final tried = <String>[];
+
+  /// Hosts that accept the request and never answer.
+  final hangs = <String>{};
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final host = options.uri.host;
+    tried.add(host);
+    if (hangs.contains(host)) return Completer<ResponseBody>().future;
+    final respond = responses[host];
+    if (respond == null) throw const SocketException('connection refused');
+    return respond();
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+Matcher _simbadError(String text) =>
+    isA<SimbadException>().having((e) => e.message, 'message', contains(text));
 
 void main() {
   group('nomenToLongForm', () {
@@ -108,7 +152,7 @@ void main() {
     // search keys (swe-dashboard/121).
     test('drops digit-led search keys, keeps the nomen in the data field', () {
       const flamsteed = SimbadStar(
-        tradName: '62 Sgr',
+        names: ['62 Sgr'],
         nomenName: '62Sgr',
         hipId: 'HIP 98688',
         raHour: '20',
@@ -146,90 +190,193 @@ void main() {
   });
 
   group('parseSimbadResponse', () {
-    // Real SIMBAD ASCII record for Messier 39, an open cluster whose primary
-    // identifier is NGC 7092. Its Object line is a two-token main id, which the
-    // original star-tuned `tokens[2] + tokens[3]` read as the bare, unexpandable
-    // "7092"; the fix keeps the "NGC" catalogue prefix.
-    const m39 =
-        'C.D.S.  -  SIMBAD4 rel 1.8  -  2026.08.21CEST18:02:47\n'
-        '\n'
-        'Messier 39\n'
-        '----------\n'
-        '\n'
-        'Object NGC 7092  ---  OpC  ---  OID=@70721   (@@9441,3)  ---  coobox=158\n'
-        '\n'
-        'Coordinates(ICRS,ep=J2000,eq=2000): 21 31 33.4  +48 14 49 (Opt ) E [~ ~ ] 2021A&A...647A..19T\n'
-        'Coordinates(FK4,ep=B1950,eq=1950): 21 29 44.9  +48 01 33\n'
-        'Coordinates(Gal,ep=J2000,eq=2000): 092.2459  -02.3508\n'
-        'hierarchy counts: #parents=0, #children=887, #siblings=0\n'
-        'Proper motions: -7.3569 -19.5993 [0.0256 0.0260 90] B 2018A&A...616A..10G\n'
-        'Parallax: 3.3373 [0.0024] B 2018A&A...616A..10G\n'
-        'Radial Velocity: -5.20 [0.2] A 2021A&A...647A..19T\n';
-
-    // Real Aldebaran record — the star path must be unchanged: its Object line
-    // `* alf Tau` has a leading '*' star-type marker that is dropped, leaving
-    // the Bayer designation "alfTau".
-    const aldebaran =
-        'C.D.S.  -  SIMBAD4 rel 1.8  -  2026.08.21CEST18:07:43\n'
-        '\n'
-        'Aldebaran\n'
-        '---------\n'
-        '\n'
-        'Object * alf Tau  ---  LP?  ---  OID=@719377   (@@19667,0)  ---  coobox=4875\n'
-        '\n'
-        'Coordinates(ICRS,ep=J2000,eq=2000): 04 35 55.23907  +16 30 33.4885 (Opt ) A [7.38 5.70 90] 2007A&A...474..653V\n'
-        'Coordinates(FK4,ep=B1950,eq=1950): 04 33 02.89523  +16 24 37.5805\n'
-        'Coordinates(Gal,ep=J2000,eq=2000): 180.97191142  -20.24829666\n'
-        'hierarchy counts: #parents=0, #children=1, #siblings=0\n'
-        'Proper motions: 63.45 -188.94 [0.84 0.65 0] A 2007A&A...474..653V\n'
-        'Parallax: 48.94 [0.77] A 2007A&A...474..653V\n'
-        'Radial Velocity: 54.398 [0.0008] A 2018A&A...616A...7S\n'
-        'Redshift: 0.000181 [0.000000] A 2018A&A...616A...7S\n'
-        'cz: 54.40 [0.00] A 2018A&A...616A...7S\n'
-        'Flux U : 4.32 [~] C 2002yCat.2237....0D\n'
-        'Flux B : 2.40 [~] C 2002yCat.2237....0D\n'
-        'Flux V : 0.86 [~] C 2002yCat.2237....0D\n';
-
-    test('bright star drops the star-type marker, keeping the Bayer key', () {
-      final star = parseSimbadResponse(aldebaran);
-      expect(star, isNotNull);
-      expect(star!.nomenName, 'alfTau');
-      expect(star.tradName, 'Aldebaran');
-      expect(star.magV, '0.86');
-      expect(star.raHour, '04');
-      expect(star.pmde, '-188.94');
+    test('keeps every NAME identifier whole', () {
+      final star = parseSimbadResponse(_alfUmi);
+      expect(star.names, ['Lodestar', 'Polaris', 'North Star']);
     });
 
-    test('deep-sky object keeps its catalogue prefix as nomen', () {
-      final star = parseSimbadResponse(m39);
-      expect(star, isNotNull);
-      expect(star!.nomenName, 'NGC7092');
-      expect(star.tradName, 'Messier 39');
-      // The astrometry is parsed off the same record.
-      expect(star.raHour, '21');
+    test('finds every field by label', () {
+      final star = parseSimbadResponse(_alfUmi);
+      expect(star.nomenName, 'alfUMi');
+      expect(star.hipId, 'HIP 11767');
+      expect(
+        [star.raHour, star.raMinute, star.raSec],
+        ['02', '31', '49.09456'],
+      );
+      expect(
+        [star.decDegree, star.decMinute, star.decSec],
+        ['+89', '15', '50.7923'],
+      );
+      expect([star.pmra, star.pmde], ['44.48', '-11.85']);
+      expect(star.parallax, '7.54');
+      expect(star.radVel, '-16.42');
+      expect(star.magV, '2.02');
+    });
+
+    test('shifted lines still parse', () {
+      final shifted = _alfUmi.replaceFirst('\n', '\nextra banner line\n');
+      expect(
+        buildEntryLines(parseSimbadResponse(shifted)),
+        buildEntryLines(parseSimbadResponse(_alfUmi)),
+      );
+    });
+
+    test('one catalog line per SIMBAD name', () {
+      final lines = buildEntryLines(parseSimbadResponse(_alfUmi));
+      expect(
+        [
+          for (final l in lines)
+            if (!l.startsWith('#')) l.split(',').first,
+        ],
+        [
+          'alfUMi',
+          'Alpha Ursae Minoris',
+          'Lodestar',
+          'Polaris',
+          'North Star',
+          'HIP 11767',
+        ],
+      );
+      expect(validateEntry(lines), isTrue);
+    });
+
+    // An open cluster: no star-type marker, no NAME or HIP identifier, no V
+    // magnitude. Its catalogue prefix must survive, and the title is its name.
+    test('deep-sky object keeps its catalogue prefix and title', () {
+      final star = parseSimbadResponse(_m39);
+      expect(star.nomenName, 'NGC7092');
+      expect(star.names, ['Messier 39']);
+      expect(star.hipId, isNull);
       expect(star.decDegree, '+48');
-      expect(star.pmra, '-7.3569');
-      expect(star.parallax, '3.3373');
-      expect(star.radVel, '-5.20');
-    });
-
-    test('nomen expands to a real long form and search keys', () {
-      final lines = buildEntryLines(parseSimbadResponse(m39)!);
+      expect(star.magV, '0');
+      final lines = buildEntryLines(star);
       expect(
         lines.first,
-        startsWith('#0# NGC7092, New General Catalogue 7092'),
+        '#0# NGC7092, New General Catalogue 7092, Messier 39\n',
       );
-      expect(lines.any((l) => l.startsWith('NGC7092,NGC7092,ICRS,')), isTrue);
       expect(
-        lines.any(
-          (l) => l.startsWith('New General Catalogue 7092,NGC7092,ICRS,'),
+        [for (final l in lines.skip(1)) l.split(',').first],
+        ['NGC7092', 'New General Catalogue 7092', 'Messier 39'],
+      );
+    });
+
+    test('main identifier markers', () {
+      String nomen(String id) => parseSimbadResponse(
+        _alfUmi.replaceFirst('Object * alf UMi', 'Object $id'),
+      ).nomenName;
+      expect(nomen('*  48 Lib'), '48Lib');
+      expect(nomen('V* T CrB'), 'TCrB');
+      expect(nomen('M  31'), 'M31');
+    });
+
+    test('an HTML page is an error', () {
+      expect(
+        () => parseSimbadResponse(_outageHtml),
+        throwsA(_simbadError('HTML')),
+      );
+    });
+
+    test('a SIMBAD error is not-found, with or without the banner', () {
+      for (final body in [_notFound, 'C.D.S.  -  SIMBAD4\n\n$_notFound']) {
+        expect(
+          () => parseSimbadResponse(body),
+          throwsA(isA<SimbadNotFoundException>()),
+        );
+      }
+    });
+
+    test('a missing or unknown field is an error', () {
+      expect(
+        () => parseSimbadResponse(_alfUmi.replaceFirst('Parallax:', 'X:')),
+        throwsA(_simbadError('Parallax')),
+      );
+      expect(
+        () => parseSimbadResponse(
+          _alfUmi.replaceFirst('Radial Velocity: -16.42', 'Radial Velocity: ~'),
         ),
-        isTrue,
+        throwsA(_simbadError('Radial Velocity')),
       );
+    });
+
+    test('names the catalogue format cannot hold are dropped', () {
+      final lines = buildEntryLines(_star, extraNames: ['A, B', 'ALDE BARAN']);
       expect(
-        lines.any((l) => l.startsWith('Messier 39,NGC7092,ICRS,')),
-        isTrue,
+        [for (final l in lines.skip(1)) l.split(',').first],
+        ['alfTau', 'Alpha Tauri', 'Aldebaran', 'HIP 21421'],
       );
+    });
+  });
+
+  group('querySimbad mirrors', () {
+    const cds = 'simbad.cds.unistra.fr';
+    const harvard = 'simbad.harvard.edu';
+
+    Future<(SimbadStar?, SimbadException?, List<String>)> query(
+      Map<String, ResponseBody Function()> responses,
+    ) async {
+      final adapter = _ScriptedAdapter(responses);
+      final dio = Dio()..httpClientAdapter = adapter;
+      try {
+        return (await querySimbad('alf UMi', dio), null, adapter.tried);
+      } on SimbadException catch (e) {
+        return (null, e, adapter.tried);
+      }
+    }
+
+    ResponseBody ok(String body) => ResponseBody.fromString(body, 200);
+
+    test('a healthy CDS is not bypassed', () async {
+      final (star, _, tried) = await query({cds: () => ok(_alfUmi)});
+      expect(star?.nomenName, 'alfUMi');
+      expect(tried, [cds]);
+    });
+
+    test('outage page, HTTP error and transport error all fall back', () async {
+      for (final failing in <Map<String, ResponseBody Function()>>[
+        {cds: () => ok(_outageHtml)},
+        {cds: () => ResponseBody.fromString(_outageHtml, 404)},
+        {},
+      ]) {
+        final (star, _, tried) = await query({
+          ...failing,
+          harvard: () => ok(_alfUmi),
+        });
+        expect(star?.nomenName, 'alfUMi');
+        expect(tried, [cds, harvard]);
+      }
+    });
+
+    test('not-found is final', () async {
+      final (_, error, tried) = await query({
+        cds: () => ok(_notFound),
+        harvard: () => ok(_alfUmi),
+      });
+      expect(error, isA<SimbadNotFoundException>());
+      expect(tried, [cds]);
+    });
+
+    testWidgets('a hung CDS falls back after the timeout', (tester) async {
+      final adapter = _ScriptedAdapter({harvard: () => ok(_alfUmi)})
+        ..hangs.add(cds);
+      final dio = Dio()..httpClientAdapter = adapter;
+      SimbadStar? star;
+      unawaited(querySimbad('alf UMi', dio).then((s) => star = s));
+      await tester.pump(simbadTimeout - const Duration(seconds: 1));
+      expect(adapter.tried, [cds]);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(adapter.tried, [cds, harvard]);
+      expect(star?.nomenName, 'alfUMi');
+    });
+
+    test('both down reports each', () async {
+      final (_, error, _) = await query({
+        cds: () => ok(_outageHtml),
+        harvard: () => ResponseBody.fromString('', 503),
+      });
+      expect(error, isNot(isA<SimbadNotFoundException>()));
+      expect(error, _simbadError('$cds: returned an HTML page'));
+      expect(error, _simbadError('$harvard: HTTP 503'));
     });
   });
 
@@ -246,6 +393,13 @@ void main() {
       expect(result.append.first, startsWith('#'));
     });
 
+    test('a name differing only in case or spacing is a duplicate', () {
+      const existing =
+          'alde baran,alfTau,ICRS,04,35,55,16,30,33,63,-189,54,48,0.86\n';
+      final result = dedupEntries(existing, buildEntryLines(_star));
+      expect(result.skipped, ['Aldebaran']);
+    });
+
     test('all-duplicate build yields empty append (no orphan comment)', () {
       final lines = buildEntryLines(_star);
       // Seed existing with every data line's key.
@@ -257,7 +411,7 @@ void main() {
   });
 
   test('simbadUrl encodes spaces and requests ASCII', () {
-    final url = simbadUrl('62 Sagittarii');
+    final url = simbadUrl(simbadMirrors.first, '62 Sagittarii');
     expect(url, contains('Ident=62+Sagittarii'));
     expect(url, contains('output.format=ASCII'));
   });

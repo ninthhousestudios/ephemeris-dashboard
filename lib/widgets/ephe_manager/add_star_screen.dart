@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ephe/dir_provider.dart';
+import '../../core/ephe/sefstars_file.dart';
 import '../../core/ephe/simbad.dart';
 import '../../core/ephemeris/runner.dart';
 import '../../core/ephemeris/star_name.dart';
@@ -90,6 +91,10 @@ class _AddStarScreenState extends ConsumerState<AddStarScreen> {
       );
       return;
     }
+    if (name.contains(',')) {
+      _snack('A name can\'t contain a comma: it separates catalogue fields.');
+      return;
+    }
     setState(() {
       _customNames.add(name);
       _customCtrl.clear();
@@ -121,15 +126,17 @@ class _AddStarScreenState extends ConsumerState<AddStarScreen> {
         _snack('Every name is already in the catalogue.');
         return;
       }
-      // Guard against gluing our first line onto a file that lacks a trailing
-      // newline (which would corrupt the last existing entry).
-      final prefix = existing.isNotEmpty && !existing.endsWith('\n')
-          ? '\n'
-          : '';
-      file.writeAsStringSync(
-        prefix + dedup.append.join(),
-        mode: FileMode.append,
-      );
+      // Adding a star can reorder the file, so it is rewritten whole — through
+      // a temp file, so a failed write can't truncate the catalogue.
+      final target = file.existsSync()
+          ? file.resolveSymbolicLinksSync()
+          : file.path;
+      File('$target.tmp')
+        ..writeAsStringSync(
+          appendToSefstars(existing, dedup.append),
+          flush: true,
+        )
+        ..renameSync(target);
 
       // Two caches now disagree with the file on disk. The search fields read
       // sefstars.txt into starCatalogProvider, so reload it for the new names to
@@ -259,8 +266,8 @@ class _AddStarScreenState extends ConsumerState<AddStarScreen> {
         const SizedBox(height: 8),
         _field('Nomenclature', star.nomenName),
         _field('Long form', nomenToLongForm(star.nomenName)),
-        if (star.tradName.isNotEmpty) _field('Traditional name', star.tradName),
-        if (star.hipId != 'no hip id') _field('HIP id', star.hipId),
+        if (star.names.isNotEmpty) _field('Names', star.names.join(', ')),
+        if (star.hipId case final hipId?) _field('HIP id', hipId),
         _field(
           'ICRS',
           'RA ${star.raHour} ${star.raMinute} ${star.raSec}  '
