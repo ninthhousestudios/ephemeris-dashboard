@@ -17,7 +17,7 @@ import 'staging_io.dart'
 ///
 /// The distinction is the whole point. A *miss* is how staging normally
 /// narrows down: most probes miss on any given platform, and a build that
-/// legitimately ships no `.se1` files misses every one of them. A *failure*
+/// legitimately ships no ephemeris files misses every one of them. A *failure*
 /// means something is broken — a corrupt package config, an asset that would
 /// not extract — and a silent Moshier fallback would hide it.
 @immutable
@@ -61,7 +61,7 @@ class EpheBootstrap {
       failures = const [];
 
   /// The staged read-only directory the app ships (native), or the MEMFS
-  /// root the `.se1` files were loaded into (web). Null when nothing was
+  /// root the ephemeris files were loaded into (web). Null when nothing was
   /// found, which is the Moshier-only case.
   final String? bundledPath;
 
@@ -79,7 +79,7 @@ class EpheBootstrap {
   /// every probe merely missed.
   final List<StagingFailure> failures;
 
-  /// Whether `.se1` files are available at all. When false the Context is
+  /// Whether ephemeris files are available at all. When false the Context is
   /// pinned to Moshier.
   ///
   /// False does *not* imply healthy: check [stagingFailed] to tell "this
@@ -98,7 +98,7 @@ class EpheBootstrap {
 /// instead of silently reporting "no ephemeris files".
 ///
 /// On native this is the final answer (a resolved directory). On web it is
-/// only "WASM is up, nothing loaded yet" — the 36 MB of `.se1` files then
+/// only "WASM is up, nothing loaded yet" — the 44 MB of ephemeris files then
 /// stream in via [progressiveEpheLoad], with [EpheBootstrapNotifier] folding
 /// each batch into [epheBootstrapProvider]'s state. Consumers watch the
 /// notifier, not this seed, so they see coverage grow.
@@ -126,12 +126,12 @@ class EpheBootstrapNotifier extends Notifier<EpheBootstrap> {
   }
 }
 
-/// Resolve or stage the ephemeris data files (`.se1` + `sefstars.txt`) into a
+/// Resolve or stage the ephemeris data files (`.se3` + `sefstars.txt`) into a
 /// directory the engine can read, and seed the writable managed directory
 /// from it. Call once from `main()` before `runApp`.
 ///
 /// - **Web:** loads the WASM module only (mandatory before the engine can be
-///   constructed); the `.se1` files stream in afterward via [progressiveEpheLoad]
+///   constructed); the ephemeris files stream in afterward via [progressiveEpheLoad]
 ///   so the first frame does not wait on them.
 /// - **Native:** walks the platform's probe plan (see `probes.dart`), then
 ///   seeds `<appSupport>/ephe` from whatever it found.

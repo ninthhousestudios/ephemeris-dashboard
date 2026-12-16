@@ -45,6 +45,37 @@ void main() {
       '/tmp/fake',
     );
 
+    test('an .se3 wins over the .se1 of its block, for all its bodies', () {
+      EpheFile file(String name, BodyFamily family, [EpheFileStatus? status]) =>
+          _file(
+            name: name,
+            family: family,
+            startJd: 2378496.5,
+            endJd: 2597640.5,
+            status: status ?? EpheFileStatus.installed,
+          );
+      EphemerisScan withSe3(EpheFileStatus status) => EphemerisScan(
+        [
+          file('sepl_18.se1', BodyFamily.planets),
+          file('semo_18.se1', BodyFamily.moon),
+          file('sepl_18.se3', BodyFamily.se3, status),
+        ],
+        DateTime(2026),
+        '/tmp/fake',
+      );
+      String? active(EphemerisScan s, BodyFamily f) =>
+          resolveActiveFile(s, 2460000, f)?.filename;
+
+      final good = withSe3(EpheFileStatus.installed);
+      expect(active(good, BodyFamily.planets), 'sepl_18.se3');
+      expect(active(good, BodyFamily.moon), 'sepl_18.se3');
+      expect(active(good, BodyFamily.mainAsteroids), 'sepl_18.se3');
+      expect(active(good, BodyFamily.jpl), isNull);
+
+      final corrupt = withSe3(EpheFileStatus.corrupt);
+      expect(active(corrupt, BodyFamily.moon), 'semo_18.se1');
+    });
+
     test('in-range JD returns the covering file', () {
       final f = resolveActiveFile(scan, 2460000, BodyFamily.planets);
       expect(f, isNotNull);

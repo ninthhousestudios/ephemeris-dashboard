@@ -82,11 +82,9 @@ void main() {
   test('a new epheFilesRevision makes the engine see new files', () {
     final dir = Directory.systemTemp.createTempSync('runner_test_');
     addTearDown(() => dir.deleteSync(recursive: true));
-    // The geocentric Sun also needs the Moon, for the Earth's own position.
     void install(String chunk) {
-      for (final name in ['sepl_$chunk.se1', 'semo_$chunk.se1']) {
-        File('assets/ephe/$name').copySync('${dir.path}/$name');
-      }
+      final name = 'sepl_$chunk.se3';
+      File('assets/ephe/$name').copySync('${dir.path}/$name');
     }
 
     install('18');
@@ -101,7 +99,7 @@ void main() {
       jplFile: null,
       epheFilesRevision: revision,
     );
-    // 1 Jan 1500, which only the 12 chunks cover.
+    // 1 Jan 1500, which only the 12 chunk covers.
     double sun() => runner.eph.calcUt(2268932.5, seSun, seFlgSwiEph).longitude;
 
     runner.apply(globals(0));

@@ -12,6 +12,7 @@ import 'types.dart';
 ///   * `seplmNN.se1`  — planets, BCE chunk [-NN*100, -NN*100 + 600)
 ///   * `semo_NN.se1` / `semomNN.se1` — moon (same numbering as planets)
 ///   * `seas_NN.se1` / `seasmNN.se1` — main asteroids
+///   * `sepl_NN.se3` / `seplmNN.se3` — all three of the above in one file
 ///   * `sepm9NNN.se1` — planetary moon / COB files (in `sat/` subdir)
 ///   * `seNNNNs.se1` / `seNNNN.se1` — per-asteroid files (MPC NNNNN);
 ///     live in `astX/` subdirs (X = MPC ~/ 1000).
@@ -84,20 +85,21 @@ EpheFile? parseEpheFilename(String filename, int sizeBytes) {
     );
   }
 
-  // SE files: (sepl|semo|seas)(_|m)NN.se1 — NN is 2 or 3 digits (step-of-6
-  // chunks from aloistr/swisseph/ephe: …,_48,_54,…,_96,_102,_108,…).
+  // SE files: (sepl|semo|seas)(_|m)NN.se1 or sepl(_|m)NN.se3 — NN is 2 or 3
+  // digits, in steps of 6: …,_48,_54,…,_96,_102,_108,…
   final seMatch = RegExp(
-    r'^(sepl|semo|seas)(_|m)(\d{2,3})\.se1$',
+    r'^(sepl|semo|seas)(_|m)(\d{2,3})\.(se1|se3)$',
   ).firstMatch(filename);
   if (seMatch != null) {
     final prefix = seMatch.group(1)!;
     final bceMarker = seMatch.group(2)!; // '_' = AD, 'm' = BCE
     final nn = int.parse(seMatch.group(3)!);
 
-    final family = switch (prefix) {
-      'sepl' => BodyFamily.planets,
-      'semo' => BodyFamily.moon,
-      'seas' => BodyFamily.mainAsteroids,
+    final family = switch ((prefix, seMatch.group(4)!)) {
+      ('sepl', 'se3') => BodyFamily.se3,
+      ('sepl', 'se1') => BodyFamily.planets,
+      ('semo', 'se1') => BodyFamily.moon,
+      ('seas', 'se1') => BodyFamily.mainAsteroids,
       _ => BodyFamily.unknown,
     };
 

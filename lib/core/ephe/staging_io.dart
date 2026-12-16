@@ -10,7 +10,10 @@ import 'package:path_provider/path_provider.dart';
 
 import '../ephe_assets.dart';
 import 'bootstrap.dart';
+import 'manifest.dart';
 import 'probes.dart';
+import 'retired_bundle.dart';
+import 'seeding.dart';
 import 'star_catalog_update.dart';
 import 'types.dart';
 
@@ -55,11 +58,12 @@ PlatformFacts currentPlatformFacts() => (
 );
 
 /// What executing one probe produced: a candidate directory, nothing, or a
-/// failure. `path == null && failure == null` is a plain miss.
+/// failure. `path == null && failure == null` is a plain miss; both set is a
+/// directory that is usable although the step broke.
 typedef _ProbeResult = ({String? path, StagingFailure? failure});
 
 /// Walk the plan and take the first probe that yields a directory holding at
-/// least one `.se1` file.
+/// least one `.se1` or `.se3` file.
 ///
 /// Returns the winning path (null when every probe missed — the Moshier
 /// case) alongside the failures collected on the way. Staging never aborts
@@ -76,10 +80,7 @@ Future<(String?, List<StagingFailure>)> runProbePlan(
   final failures = <StagingFailure>[];
   for (final probe in probes) {
     final (:path, :failure) = await _execute(probe);
-    if (failure != null) {
-      failures.add(failure);
-      continue;
-    }
+    if (failure != null) failures.add(failure);
     if (path != null && isValidEpheDir(path)) return (path, failures);
   }
   return (null, failures);
@@ -112,14 +113,19 @@ Future<_ProbeResult> _execute(EpheProbe probe) async {
       }
 
     case AssetExtractionProbe():
+      String? path;
       try {
-        return (path: await _extractBundledAssets(), failure: null);
+        final appDir = await getApplicationSupportDirectory();
+        path = '${appDir.path}/ephe';
+        await _extractBundledAssets(path);
+        return (path: path, failure: null);
       } catch (e) {
         // Extraction is the *only* staging strategy on mobile and macOS, so
         // a failure here is the reason the app has no ephemeris files. It
-        // must never read as "this build ships none".
+        // must never read as "this build ships none". What an earlier launch
+        // extracted is still good (an update can fail on a full disk).
         return (
-          path: null,
+          path: path,
           failure: StagingFailure(probe.name, 'asset extraction failed: $e'),
         );
       }
@@ -127,13 +133,13 @@ Future<_ProbeResult> _execute(EpheProbe probe) async {
 }
 
 /// A directory counts as an ephemeris directory when it holds at least one
-/// `.se1` file. Exposed so probe execution can be exercised against temp
+/// `.se1` or `.se3` file. Exposed so probe execution can be exercised against temp
 /// dirs in tests.
 bool isValidEpheDir(String path) {
   try {
     final dir = Directory(path);
     if (!dir.existsSync()) return false;
-    return dir.listSync().any((e) => e.path.endsWith('.se1'));
+    return dir.listSync().any((e) => isSwissEphBinary(e.path));
   } catch (_) {
     return false;
   }
@@ -175,38 +181,42 @@ String? _findPackageConfig() {
   return null;
 }
 
-/// Copy `assets/ephe/` into `<appSupport>/ephe`, skipping the copy when a
-/// matching `.version` marker says it is already current.
-Future<String?> _extractBundledAssets() async {
-  final appDir = await getApplicationSupportDirectory();
-  final epheDir = Directory('${appDir.path}/ephe');
-  final versionFile = File('${epheDir.path}/.version');
-
-  final needsExtract =
-      !isValidEpheDir(epheDir.path) ||
-      !versionFile.existsSync() ||
-      versionFile.readAsStringSync().trim() != epheAssetVersion;
-
-  if (needsExtract) {
-    await epheDir.create(recursive: true);
-    final names = await listEpheAssets(fallback: bundledEpheFileNames());
-    for (final name in names) {
-      // Holds the user's own stars; [_updateStarCatalog] merges it instead.
-      if (name == 'sefstars.txt' &&
-          File('${epheDir.path}/$name').existsSync()) {
-        continue;
-      }
+/// Add the files of `assets/ephe/` that [dir] lacks.
+Future<void> _extractBundledAssets(String dir) async {
+  await Directory(dir).create(recursive: true);
+  await seedEpheFiles(
+    dir,
+    await listEpheAssets(fallback: bundledEpheFileNames()),
+    write: (name, target) async {
       final data = await rootBundle.load('assets/ephe/$name');
-      await File('${epheDir.path}/$name').writeAsBytes(
+      await target.writeAsBytes(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
         flush: true,
       );
-    }
-    await versionFile.writeAsString(epheAssetVersion, flush: true);
-  }
-
-  return epheDir.path;
+    },
+    isAppFile: _isAppFile,
+  );
 }
+
+/// Whether a file with this hash came from the app: an earlier bundle, or a
+/// download it offers.
+Future<bool> _isAppFile(String sha256) async =>
+    retiredBundleHashes.contains(sha256) ||
+    (await _publishedHashes).contains(sha256);
+
+/// Read at most once per run, and only when some `.se1` needs identifying.
+final Future<Set<String>> _publishedHashes = () async {
+  try {
+    final manifest = EphemerisManifest.parse(
+      await rootBundle.loadString(kBundledManifestAsset, cache: false),
+    );
+    return {for (final e in manifest.entries) ?e.sha256};
+  } catch (e) {
+    debugPrint('[ephe] bundled manifest unreadable: $e');
+    // Downloads then count as the user's own, which only keeps them in use.
+    return const <String>{};
+  }
+}();
 
 /// Merge the bundled star catalogue into the managed copy, on every launch: it
 /// is a no-op once current, so it needs no version marker to go stale. On
@@ -227,8 +237,8 @@ Future<StagingFailure?> _updateStarCatalog(String managed) async {
   }
 }
 
-/// Resolve `<appSupport>/ephe`, create it if needed, and seed it from
-/// [bundled] the first time we see it empty.
+/// Resolve `<appSupport>/ephe`, create it if needed, and add the files of
+/// [bundled] it lacks.
 ///
 /// The managed dir has to be self-contained: the UI writes downloads into it,
 /// and a read-only bundled directory's contents can vanish with
@@ -242,7 +252,7 @@ Future<String?> _resolveManagedDir(String? bundled) async {
     // On mobile and macOS the asset-extraction probe already staged into
     // this exact directory, so there is nothing to seed.
     if (bundled != null && bundled != managed.path) {
-      _seedFrom(bundled, managed.path);
+      await _seedFrom(bundled, managed.path);
     }
     return managed.path;
   } catch (_) {
@@ -251,19 +261,23 @@ Future<String?> _resolveManagedDir(String? bundled) async {
   }
 }
 
-void _seedFrom(String src, String dst) {
+Future<void> _seedFrom(String src, String dst) async {
   final srcDir = Directory(src);
   if (!srcDir.existsSync()) return;
-  for (final entity in srcDir.listSync()) {
-    if (entity is! File) continue;
-    final name = entity.uri.pathSegments.last;
-    if (!isEpheArtifact(name)) continue;
-    final destFile = File('$dst/$name');
-    if (destFile.existsSync()) continue;
-    try {
-      entity.copySync(destFile.path);
-    } catch (_) {
-      // Best-effort: one failing file shouldn't abort boot.
-    }
+  final names = [
+    for (final entity in srcDir.listSync())
+      if (entity is File) entity.uri.pathSegments.last,
+  ];
+  try {
+    await seedEpheFiles(
+      dst,
+      names.where(isEpheArtifact),
+      write: (name, target) => File('$src/$name').copy(target.path),
+      isAppFile: _isAppFile,
+    );
+  } catch (e) {
+    // Best-effort: the directory is usable without, and the next launch
+    // tries again.
+    debugPrint('[ephe] seeding $dst from $src failed: $e');
   }
 }

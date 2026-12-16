@@ -227,7 +227,7 @@ own a selection core does not see, because there is nowhere else to declare one.
 
 ## Ephemeris Source bootstrap (`lib/core/ephe/`)
 
-Startup staging — where the `.se1` files come from — is its own module. It is
+Startup staging — where the ephemeris files come from — is its own module. It is
 the app's only conditional-import split, and it is *only* about staging: engine
 dispatch needs no split (ADR-0002).
 
@@ -240,8 +240,10 @@ probes.dart         ← EpheProbe taxonomy + nativeEpheProbes(PlatformFacts) —
 
 | File | Key symbols | Role |
 |------|-------------|------|
-| `probes.dart` | `EpheProbe` (sealed: `DirectoryProbe`, `PackageConfigProbe`, `AssetExtractionProbe`), `PlatformFacts`, `nativeEpheProbes`, `epheAssetVersion` | The *ordering policy*: which platform looks where, in what sequence. Pure function of `PlatformFacts`, so every platform's plan is asserted from one test process (`test/ephe/probes_test.dart`). |
-| `staging_io.dart` | `stageEpheSource`, `isValidEpheDir`, `currentPlatformFacts` | Executes the plan. First probe yielding a dir with a `.se1` wins; then seeds `<appSupport>/ephe`. |
+| `probes.dart` | `EpheProbe` (sealed: `DirectoryProbe`, `PackageConfigProbe`, `AssetExtractionProbe`), `PlatformFacts`, `nativeEpheProbes` | The *ordering policy*: which platform looks where, in what sequence. Pure function of `PlatformFacts`, so every platform's plan is asserted from one test process (`test/ephe/probes_test.dart`). |
+| `staging_io.dart` | `stageEpheSource`, `isValidEpheDir`, `currentPlatformFacts` | Executes the plan. First probe yielding a dir with a `.se1` or `.se3` wins; then seeds `<appSupport>/ephe`. |
+| `seeding.dart` | `seedEpheFiles` | Adds bundled files to the managed directory, on every launch. Never overwrites; adds an `.se3` only where every `.se1` of its block is the app's own (hash in `retired_bundle.dart` or the bundled manifest), because the engine ignores a block's `.se1` once it has an `.se3` (swe-dashboard/127). |
+| `se3_blocks.dart` | `se1ChunkFamilies`, `se3ByBlock`, `se1Blocks` | That precedence rule, for the scanner's files: used by the file-in-use badge and the manager's "older files" section. |
 | `staging_web.dart` | `stageEpheSource` | Loads WASM, pushes bundled assets into MEMFS at `/ephe`. No managed dir. |
 | `bootstrap.dart` | `EpheBootstrap`, `StagingFailure`, `epheBootstrapProvider`, `bootstrapEpheSource` | The result as a value: `bundledPath`, `managedPath`, `webFilenames`, `hasEpheFiles`, `failures`/`stagingFailed`. |
 | `simbad.dart` | `querySimbad`, `parseSimbadResponse`, `buildEntryLines`, `dedupEntries` | Add Stars: SIMBAD lookup (CDS, then the Harvard mirror; SIMBAD's own errors are final), label-based record parser, catalogue lines. Port of swisseph-rs `make_swe_stars`. |
@@ -259,7 +261,7 @@ app release; a new file *format* does, and older versions skip its family.
 |------|-------------|------|
 | `manifest.dart` | `EphemerisManifest` (`parse`, `entryFor`, `asteroidEntryFor`), `kManifestSchema` | Pure parser and the trust boundary: an entry is admitted only with an https URL, a sha256, a filename the parser assigns to the claimed family, and the one subdir that family lives in. Bad entries are skipped, a bad manifest is rejected. |
 | `manifest_provider.dart` | `ManifestSource`, `ManifestNotifier`, `ephemerisManifestProvider` | Saved or bundled manifest (`assets/ephe_manifest/`), then the published one; highest `revision` wins. The first read goes online, so only the manager screen reads it. Writes nothing but `<appSupport>/ephe_manifest.json`. |
-| `outdated.dart` | `findOutdatedFiles`, `outdatedFilesProvider` | Installed `.se1` files that differ from the manifest's: shown as "Update available", replaced only when the user asks. |
+| `outdated.dart` | `findOutdatedFiles`, `outdatedFilesProvider` | Installed files that differ from the manifest's: shown as "Update available", replaced only when the user asks. |
 | `catalog.dart` | `CatalogEntry`, `planetaryMoonGroups`, `cometSeed` | One downloadable file, plus the body lists the tabs use. |
 | `jpl_header.dart` | `readJplSpan` | Date range of an installed `.eph`, from the file itself. |
 
@@ -272,7 +274,7 @@ Refresh the bundled snapshot before a release with
 
 A **miss** and a **failure** are different things, and the value keeps them
 apart (swe-dashboard/90). A miss is how staging normally narrows down — most
-probes miss on any platform, and a build that legitimately ships no `.se1`
+probes miss on any platform, and a build that legitimately ships no ephemeris
 files misses every one. A failure means something broke: a corrupt package
 config, an asset that would not extract. Each probe classifies its own errors
 in `_execute`, because only the probe knows which is which; a blanket catch

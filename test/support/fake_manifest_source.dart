@@ -34,14 +34,14 @@ class FakeManifestSource implements ManifestSource {
 String manifestText(int revision, {List<Object?> files = const []}) =>
     jsonEncode({'schema': 1, 'revision': revision, 'files': files});
 
-/// A planets entry for [filename].
+/// An `.se3` or planets entry for [filename].
 Map<String, Object?> manifestEntry(
   String filename, {
   int sizeBytes = 10,
   String? sha256,
 }) => {
   'filename': filename,
-  'family': 'planets',
+  'family': filename.endsWith('.se3') ? 'se3' : 'planets',
   'url': 'https://example.org/$filename',
   'sizeBytes': sizeBytes,
   'sha256': sha256 ?? 'a' * 64,

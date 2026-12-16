@@ -34,7 +34,7 @@ Future<EphemerisScan> scanEphemerisDirectory(
     return _scanWebMemfs(dir, webFilenames);
   }
   // The desktop scan is all synchronous IO (`listSync`, per-file `lengthSync`,
-  // and `_probeSeFile` opening every SE1 file to read its magic bytes). Run it
+  // and `_probeSeFile` opening every SE file to read its magic bytes). Run it
   // on a background isolate so watching the provider — i.e. opening the
   // Ephemeris Manager tab — never blocks the UI frame. `EphemerisScan` and
   // `EpheFile` are plain immutable data, sendable across the isolate boundary;
@@ -81,8 +81,9 @@ void _scanOneDir(
     final name = p.basename(entity.path);
     final size = entity.lengthSync();
 
-    if (name.endsWith('.se1.part') || name.endsWith('.eph.part')) {
-      final baseName = name.substring(0, name.length - '.part'.length);
+    final baseName = p.basenameWithoutExtension(name);
+    if (name.endsWith('.part') &&
+        (isSwissEphBinary(baseName) || baseName.endsWith('.eph'))) {
       // An interrupted *update*: the installed file is still whole and in use,
       // so list that and not a partial. Updating again resumes this one.
       if (File(p.join(directory.path, baseName)).existsSync()) continue;
@@ -122,11 +123,11 @@ void _scanOneDir(
   }
 }
 
-/// SE1 files begin with the ASCII magic `SWISSEPH`.
-const _se1Magic = [0x53, 0x57, 0x49, 0x53, 0x53, 0x45, 0x50, 0x48]; // SWISSEPH
+/// SE files begin with the ASCII magic `SWISSEPH`.
+const _seMagic = [0x53, 0x57, 0x49, 0x53, 0x53, 0x45, 0x50, 0x48]; // SWISSEPH
 
 EpheFile _probeSeFile(String rootDir, EpheFile parsed) {
-  if (parsed.filename.endsWith('.se1')) {
+  if (isSwissEphBinary(parsed.filename)) {
     final filePath = p.join(rootDir, parsed.relativePath);
     try {
       final file = File(filePath);
@@ -147,8 +148,8 @@ EpheFile _probeSeFile(String rootDir, EpheFile parsed) {
 }
 
 bool _matchesMagic(List<int> header) {
-  for (var i = 0; i < _se1Magic.length; i++) {
-    if (header[i] != _se1Magic[i]) return false;
+  for (var i = 0; i < _seMagic.length; i++) {
+    if (header[i] != _seMagic[i]) return false;
   }
   return true;
 }
@@ -189,7 +190,10 @@ Set<EpheSource> availableEpheSources(EphemerisScan scan) {
     (f) => f.status == EpheFileStatus.installed,
   );
   if (installed.any(
-    (f) => f.family == BodyFamily.planets || f.family == BodyFamily.moon,
+    (f) =>
+        f.family == BodyFamily.se3 ||
+        f.family == BodyFamily.planets ||
+        f.family == BodyFamily.moon,
   )) {
     sources.add(EpheSource.swissEph);
   }

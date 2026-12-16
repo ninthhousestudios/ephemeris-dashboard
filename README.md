@@ -22,7 +22,7 @@ Every calculation the Swiss Ephemeris library can do, exposed through a tabbed i
 - **4 themes** — Light, Dark, Cosmic, Forest with persistent preference.
 - **Browser-style zoom** — Ctrl+=/- with responsive scaling.
 - **Responsive layout** — Desktop, tablet, and mobile breakpoints.
-- **Moshier fallback** — Works without .se1 ephemeris files using the built-in analytical ephemeris.
+- **Moshier fallback** — Works without ephemeris files using the built-in analytical ephemeris.
 
 ## Installation
 
@@ -68,20 +68,19 @@ The Swiss Ephemeris supports three ephemeris modes:
 
 | Mode | Accuracy | Files needed |
 |------|----------|-------------|
-| **Swiss Ephemeris** | Highest (sub-arcsecond) | `.se1` data files |
+| **Swiss Ephemeris** | Highest (sub-arcsecond) | `.se3` (or older `.se1`) data files |
 | **JPL DE431** | Highest | JPL ephemeris file |
 | **Moshier** | Good (0.1 arcsecond for modern dates) | None (built-in) |
 
-The app ships with Swiss Ephemeris data files on native platforms. On web, it uses Moshier mode automatically. If no .se1 files are found on a native platform, the ephemeris selector shows a warning and the source is pinned to Moshier. Otherwise there is no silent fallback: a Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date shows an error, and the file-in-use badge in the context bar turns to a warning.
+The app ships with Swiss Ephemeris data files on native platforms. On web, it uses Moshier mode automatically. If no data files are found on a native platform, the ephemeris selector shows a warning and the source is pinned to Moshier. Otherwise there is no silent fallback: a Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date shows an error, and the file-in-use badge in the context bar turns to a warning.
 
 ## Running the tests
 
 ```bash
-tool/fetch_se3_fixture.sh   # once per clone: SE3 parity fixture (sha256-pinned, gitignored)
 flutter test
 ```
 
-`test/planets_se3_parity_test.dart` checks the engine against stock Swiss Ephemeris 3 `swetest` on a shared `sepl_18.se3`. The file is fetched rather than committed, and the test fails (not skips) without it.
+`test/planets_series_parity_test.dart` checks the engine against stock Swiss Ephemeris 3 `swetest` on the `sepl_18.se3` the app ships.
 
 ## License
 

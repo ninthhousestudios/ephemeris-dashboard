@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../calc_context.dart';
 import 'scanner.dart';
+import 'se3_blocks.dart';
 import 'types.dart';
 
 /// Return the [EpheFile] (if any) that would actually be read by
@@ -12,18 +13,25 @@ import 'types.dart';
 /// whose status is [EpheFileStatus.installed] count — a corrupt file
 /// on disk won't actually be used, so we return null. Null means a Swiss
 /// calculation at [jdUt] will error; there is no Moshier fallback
-/// (swe-dashboard/123).
+/// (swe-dashboard/123). An `.se3` wins over the `.se1` chunks of its block.
 EpheFile? resolveActiveFile(
   EphemerisScan scan,
   double jdUt,
   BodyFamily family,
 ) {
-  for (final f in scan.files) {
-    if (f.family != family) continue;
-    if (f.status != EpheFileStatus.installed) continue;
-    if (jdUt >= f.startJd && jdUt < f.endJd) return f;
+  EpheFile? covering(BodyFamily family) {
+    for (final f in scan.files) {
+      if (f.family != family) continue;
+      if (f.status != EpheFileStatus.installed) continue;
+      if (jdUt >= f.startJd && jdUt < f.endJd) return f;
+    }
+    return null;
   }
-  return null;
+
+  return (se1ChunkFamilies.contains(family)
+          ? covering(BodyFamily.se3)
+          : null) ??
+      covering(family);
 }
 
 /// Family-keyed Riverpod provider. Watches the current JD + latest scan.

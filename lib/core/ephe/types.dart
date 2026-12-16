@@ -9,7 +9,12 @@ const Object _sentinel = Object();
 /// Shared by the directory scanner and the managed-directory seeder so the
 /// two cannot drift on what counts as an ephemeris file.
 bool isEpheArtifact(String name) =>
-    name.endsWith('.se1') || name.endsWith('.eph') || name == 'sefstars.txt';
+    isSwissEphBinary(name) || name.endsWith('.eph') || name == 'sefstars.txt';
+
+/// Whether [name] is a Swiss Ephemeris binary, in either format (`.se1` from
+/// SE2, `.se3` from SE3). The two share one layout and one magic.
+bool isSwissEphBinary(String name) =>
+    name.endsWith('.se1') || name.endsWith('.se3');
 
 /// Types for the ephemeris file manager.
 ///
@@ -23,6 +28,12 @@ bool isEpheArtifact(String name) =>
 /// The filename-derived range is verified against `getCurrentFileData`
 /// during a scan (B4); a mismatch marks the file `corrupt`.
 enum BodyFamily {
+  /// SE3 chunks (`sepl_NN.se3`): planets, Moon and main asteroids in one file.
+  /// The name is also the manifest's, so it must stay `se3`.
+  se3,
+
+  /// [planets], [moon] and [mainAsteroids] are the SE2 chunks (`.se1`), which
+  /// an [se3] file of the same block replaces. See `se3_blocks.dart`.
   planets,
   moon,
   mainAsteroids,

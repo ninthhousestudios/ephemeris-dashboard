@@ -7,7 +7,7 @@ import 'dart:io';
 enum EpheFileRejection { missing, tooSmall, looksLikeHtml }
 
 /// Cheap sanity check for a file on disk that claims to be a Swiss
-/// Ephemeris (.se1) or JPL (.eph) binary. Catches the two failure modes
+/// Ephemeris (.se1, .se3) or JPL (.eph) binary. Catches the two failure modes
 /// we actually see in the wild:
 ///
 /// 1. Truncated transfers — anything below [minBytes] can't be a real

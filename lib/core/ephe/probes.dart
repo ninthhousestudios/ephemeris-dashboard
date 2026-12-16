@@ -3,11 +3,6 @@
 
 import 'package:flutter/foundation.dart';
 
-/// Bump when the bundled ephemeris data changes — a mismatch against the
-/// `.version` file in the extraction target forces a re-extract. Not needed for
-/// `sefstars.txt`, which is merged on every launch (`star_catalog_update.dart`).
-const String epheAssetVersion = '0.4.3';
-
 /// The platform facts the probe order depends on.
 ///
 /// Passed in rather than read from `Platform` directly so [nativeEpheProbes]
@@ -28,7 +23,8 @@ typedef PlatformFacts = ({
 });
 
 /// One strategy for locating a readable ephemeris directory, tried in order
-/// until one yields a directory that holds at least one `.se1` file.
+/// until one yields a directory that holds at least one `.se1` or `.se3`
+/// file.
 ///
 /// Splitting the strategies into types keeps the *ordering* (which platform
 /// tries what, and in what sequence) separable from the *execution* (which
@@ -76,7 +72,7 @@ final class PackageConfigProbe extends EpheProbe {
 /// ever appears last: it always succeeds when assets are present.
 ///
 /// Used on mobile, and on macOS because a signed app bundle cannot carry
-/// loose `.se1` files past codesign.
+/// loose ephemeris files past codesign.
 final class AssetExtractionProbe extends EpheProbe {
   const AssetExtractionProbe() : super('extract bundled assets to app support');
 
@@ -95,7 +91,7 @@ final class AssetExtractionProbe extends EpheProbe {
 /// the first probe that yields a valid directory.
 List<EpheProbe> nativeEpheProbes(PlatformFacts facts) => [
   // Release bundle: ephe/ shipped next to the executable. macOS is excluded
-  // — it extracts to app support instead so the .se1 files live outside the
+  // — it extracts to app support instead so the files live outside the
   // signed bundle.
   if (!facts.isMacOS) ...[
     DirectoryProbe('release bundle (CMake)', '${facts.exeDir}/data/ephe'),

@@ -17,6 +17,7 @@ import 'types.dart';
 /// a JPL file's name fixes its contents (builds differ only in packaging), and
 /// `sefstars.txt` holds the user's own stars.
 const _regenerated = {
+  BodyFamily.se3,
   BodyFamily.planets,
   BodyFamily.moon,
   BodyFamily.mainAsteroids,

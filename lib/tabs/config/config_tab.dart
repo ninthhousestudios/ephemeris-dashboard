@@ -337,7 +337,7 @@ class ConfigTab extends ConsumerWidget {
                   _bullet(
                     theme,
                     'Ephemeris file manager. Browse, download, and manage '
-                    'Swiss Ephemeris data files (.se1) for extended date '
+                    'Swiss Ephemeris data files (.se3) for extended date '
                     'ranges and precision, and see which file a result '
                     'actually came from.',
                   ),

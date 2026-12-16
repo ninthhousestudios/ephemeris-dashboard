@@ -8,14 +8,17 @@
 - **JPL Horizons approximation:** A checkbox in the same panel brings body positions close to those of the JPL Horizons system. It needs the JPL ephemeris source and a tropical zodiac, and is grayed out with the reason otherwise
 - **ΔT override and tidal acceleration:** Two optional number fields in the same panel. A ΔT in seconds replaces the ΔT model; a tidal acceleration in ″/cy² adjusts the model's ΔT. Left empty, Swiss Ephemeris decides, as before
 - **Ephemeris file updates:** The Ephemeris Manager marks installed files that have a newer published version and can replace them, one at a time or in bulk. Nothing is replaced unless you ask
+- **Swiss Ephemeris 3 files (.se3):** The Ephemeris Manager lists and downloads them. Each holds the planets, the Moon and the main asteroids for 600 years; they cover years -12999 to 16997. The older .se1 files are in a collapsed section at the bottom of the page, which can also delete the ones no longer used
 - More Swiss Ephemeris files to download, covering years -13000 to 17000 (main asteroids -7800 to 8400)
 
 ### Changed
 
+- **The app now ships .se3 files** instead of .se1, for the same years (-5400 to 5400). An update adds them next to the .se1 files the app installed before, which it then no longer reads. Years for which you have .se1 files of your own are left alone, and the manager recommends the .se3 there
+- App updates no longer overwrite ephemeris files you downloaded or imported (Android, iOS, macOS)
 - **Download list from the web:** The manager fetches its list of downloadable files when you open it, so files can be added or fixed without an app update. Offline it uses the last known list. Downloads are checked against a SHA-256, except numbered asteroids beyond the named ones, for which none is published
-- Downloaded Swiss Ephemeris files are now the 2026 generation based on JPL DE441. The bundled files are still the earlier one, so they show as updatable
+- Downloaded Swiss Ephemeris files are now the 2026 generation based on JPL DE441.
 - **Swiss Ephemeris 3 engine:** swisseph_rs 0.3.2 → 0.5.0 (Swiss Ephemeris 3.00.01). Results shift slightly from SE2: positions by up to ~0.13″ (Moon), and speeds more noticeably — SE3 changed its speed computation (e.g. Pluto distance speed by ~6e-5 AU/day). Pre-1962 `*Ut` results also move with the new default ΔT model (Stephenson et al. 2020), and Placidus cusp speeds, topocentric (WGS84), some ayanamsas, and eclipse / rise-set / node / heliacal details follow SE3
-- **No silent Moshier fallback:** A Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date now shows an error instead of quietly answering from Moshier, so the selected ephemeris source is always the one that produced the result. With no `.se1` files installed at all, the source is still pinned to Moshier, as before
+- **No silent Moshier fallback:** A Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date now shows an error instead of quietly answering from Moshier, so the selected ephemeris source is always the one that produced the result. With no Swiss Ephemeris files installed at all, the source is still pinned to Moshier, as before
 - **File-in-use badge warns:** The context-bar badge turns to a warning when no installed Swiss file covers the current date, or no JPL file is installed, and its tooltip says results will be errors
 - Heliacal events at high latitude (|lat| ≳ 66°) are reported as an error row by the SE3 engine
 - Android build toolchain: Gradle 9.1, AGP 9.0.1 with built-in Kotlin, Kotlin 2.3.20; file_picker 13, file_saver 0.7
@@ -23,6 +26,7 @@
 ### Fixed
 
 - DE440 downloads again; its old address was gone
+- Downloaded ephemeris files can be deleted again on Android, iOS and macOS
 - Downloaded or deleted ephemeris files take effect at once, instead of after the next settings change or restart
 - JPL files show the date range the file really covers (DE406e: -5410 to 5409)
 - Swiss Ephemeris files before year 0 were listed as starting a year late, so year -600 and similar dates wrongly showed "No Swiss file"
@@ -32,7 +36,7 @@
 
 ### Internal
 
-- Exact parity test against stock SE3 `swetest` on a shared `sepl_18.se3` fixture (fetched by `tool/fetch_se3_fixture.sh`, not committed)
+- Exact parity test against stock SE3 `swetest` on the shipped `sepl_18.se3`
 
 ## [2.2.0] — 2026-09-13
 

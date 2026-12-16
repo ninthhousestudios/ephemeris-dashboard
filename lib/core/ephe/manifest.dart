@@ -11,6 +11,10 @@ import 'types.dart';
 /// rejected whole, and the app keeps the newest one it can read.
 const int kManifestSchema = 1;
 
+/// Snapshot of the published manifest as of this build: the first-run and
+/// offline fallback. Refresh with `tool/update_manifest_snapshot.sh`.
+const String kBundledManifestAsset = 'assets/ephe_manifest/manifest.json';
+
 /// The downloadable ephemeris files, as published by
 /// github.com/ninthhousestudios/ephemeris-data (format: that repo's README).
 ///
@@ -96,7 +100,7 @@ class EphemerisManifest {
   }
 
   /// The download for asteroid [mpcNumber]. Null for MPC 1–4, which have no
-  /// file of their own (they are in the `seas_*.se1` chunks), for comet
+  /// file of their own (they are in the `.se3` and `seas_*.se1` chunks), for comet
   /// numbers, which the asteroid host does not carry, and when the manifest
   /// has no usable URL template.
   CatalogEntry? asteroidEntryFor(int mpcNumber) {

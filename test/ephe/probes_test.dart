@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/ephe/bootstrap.dart';
 import 'package:swe_dashboard/core/ephe/probes.dart';
 import 'package:swe_dashboard/core/ephe/staging_io.dart';
+import 'package:swe_dashboard/core/ephe/types.dart';
 
 PlatformFacts _facts({
   bool macOS = false,
@@ -274,6 +275,12 @@ void main() {
     test('accepts a directory holding at least one .se1', () {
       File('${tmp.path}/sepl_18.se1').writeAsStringSync('x');
       expect(isValidEpheDir(tmp.path), isTrue);
+    });
+
+    test('accepts a directory holding only .se3 files', () {
+      File('${tmp.path}/sepl_18.se3').writeAsStringSync('x');
+      expect(isValidEpheDir(tmp.path), isTrue);
+      expect(isEpheArtifact('sepl_18.se3'), isTrue);
     });
 
     test('rejects a path that is a file, not a directory', () {

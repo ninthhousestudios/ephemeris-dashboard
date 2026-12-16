@@ -16,10 +16,6 @@ import 'manifest.dart';
 const String kManifestUrl =
     'https://github.com/ninthhousestudios/ephemeris-data/releases/latest/download/manifest.json';
 
-/// Snapshot of the published manifest as of this build: the first-run and
-/// offline fallback. Refresh with `tool/update_manifest_snapshot.sh`.
-const String kBundledManifestAsset = 'assets/ephe_manifest/manifest.json';
-
 /// Where manifests come from and where the last good one is kept. The seam
 /// tests replace.
 abstract interface class ManifestSource {

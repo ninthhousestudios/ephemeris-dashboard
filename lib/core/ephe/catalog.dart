@@ -43,7 +43,7 @@ class CatalogEntry {
 
   /// Lower this ephemeris entry onto the dataset-agnostic transfer unit the
   /// downloader consumes. The [BodyFamily] stays here: when no [sha256] is
-  /// pinned, a `.se1`/`.eph` payload is sniffed, with the size floor dropped
+  /// pinned, an `.se1`/`.se3`/`.eph` payload is sniffed, with the size floor dropped
   /// for numbered asteroids (legitimately tiny for faint bodies).
   DownloadSpec toDownloadSpec() => DownloadSpec(
     url: url,
@@ -51,7 +51,7 @@ class CatalogEntry {
     subdir: subdir,
     sizeBytes: sizeBytes,
     sha256: sha256,
-    sniffEphePayload: filename.endsWith('.se1') || filename.endsWith('.eph'),
+    sniffEphePayload: isSwissEphBinary(filename) || filename.endsWith('.eph'),
     minSniffBytes: family == BodyFamily.numberedAsteroid ? 0 : 16 * 1024,
   );
 }

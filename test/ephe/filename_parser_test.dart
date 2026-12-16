@@ -38,6 +38,21 @@ void main() {
       }
     });
 
+    test('.se3 chunks, with 2 and 3 digits, AD and BCE', () {
+      void check(String name, int start, int end) {
+        final f = parseEpheFilename(name, 1)!;
+        expect(f.family, BodyFamily.se3, reason: name);
+        expect((f.startYear, f.endYear), (start, end), reason: name);
+      }
+
+      check('sepl_18.se3', 1800, 2400);
+      check('sepl_168.se3', 16800, 17400);
+      check('seplm06.se3', -600, 0);
+      check('seplm132.se3', -13200, -12600);
+      // The format has no Moon or asteroid files of its own.
+      expect(parseEpheFilename('semo_18.se3', 1)!.family, BodyFamily.unknown);
+    });
+
     test('Moon chunk semo_18.se1', () {
       final f = parseEpheFilename('semo_18.se1', 1000)!;
       expect(f.family, BodyFamily.moon);

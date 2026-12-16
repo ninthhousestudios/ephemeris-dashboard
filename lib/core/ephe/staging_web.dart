@@ -13,14 +13,14 @@ import 'types.dart';
 /// Web half of the staging seam. See `bootstrap.dart`.
 ///
 /// There is no filesystem, so "staging" means loading the WASM module and
-/// pushing the bundled `.se1`/`sefstars.txt` bytes into Emscripten's MEMFS
+/// pushing the bundled `.se3`/`sefstars.txt` bytes into Emscripten's MEMFS
 /// at `/ephe`. No managed directory exists on web.
 ///
 /// The split between [stageEpheSource] and [progressiveEpheLoad] is what keeps
-/// the first frame from waiting on 36 MB of ephemeris data. [stageEpheSource]
+/// the first frame from waiting on 44 MB of ephemeris data. [stageEpheSource]
 /// does only the mandatory part — `initializeWasm`, without which the engine
 /// cannot be constructed at all — and returns immediately with nothing loaded
-/// (Moshier). [progressiveEpheLoad] then streams the `.se1` files in one at a
+/// (Moshier). [progressiveEpheLoad] then streams the ephemeris files in one at a
 /// time, nearest-to-today first, so the app is interactive in ~a WASM download
 /// and Swiss Ephemeris for the current era lights up moments later.
 Future<EpheBootstrap> stageEpheSource() async {
@@ -35,10 +35,10 @@ Future<EpheBootstrap> stageEpheSource() async {
 /// available sources) recomputes as coverage expands.
 ///
 /// Files load in [_byLoadPriority] order — the fixed-star catalog first, then
-/// `.se1` chunks by proximity of their date range to today — so the era a demo
+/// `.se3` chunks by proximity of their date range to today — so the era a demo
 /// user is most likely to look at is available before the deep-past/future
-/// chunks finish. Emissions are coalesced (see below) so a full 55-file load
-/// does not restart the scan 55 times.
+/// chunks finish. Emissions are coalesced (see below) so a full 19-file load
+/// does not restart the scan 19 times.
 Stream<EpheBootstrap> progressiveEpheLoad() async* {
   final names = await listEpheAssets();
   if (names.isEmpty) return;
@@ -69,7 +69,7 @@ Stream<EpheBootstrap> progressiveEpheLoad() async* {
 }
 
 /// Order bundled ephemeris files by how likely a user is to need them, nearest
-/// first: the fixed-star catalog, then `.se1` chunks by the distance of their
+/// first: the fixed-star catalog, then `.se3` chunks by the distance of their
 /// year range from today (0 when today falls inside the range).
 List<String> _byLoadPriority(List<String> names) {
   // Kept in sync with the app's demo focus rather than wired to DateTime.now()

@@ -22,7 +22,8 @@ import '../../core/ephe/scanner.dart';
 import '../../core/ephe/types.dart';
 import '../../core/ephe/validation.dart';
 import '../../core/persistence.dart';
-import '../../core/ephe/bootstrap.dart';
+import '../../core/ephe/se3_blocks.dart';
+import '../../core/ephe_assets.dart';
 import 'file_row.dart';
 import 'license_notice.dart';
 
@@ -80,7 +81,7 @@ class _EphemerisManagerScreenState
 
   Widget _buildWithManifest(ManifestState manifestState) {
     final manifest = manifestState.manifest;
-    final outdated = ref.watch(outdatedFilesProvider).value ?? const {};
+    final differing = ref.watch(outdatedFilesProvider).value ?? const {};
     final scanAsync = ref.watch(ephemerisScanProvider);
     final settings = ref.watch(ephemerisDirectoryProvider);
     final resolved = ref.watch(resolvedEphePathProvider);
@@ -89,6 +90,24 @@ class _EphemerisManagerScreenState
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Scan failed: $e')),
       data: (scan) {
+        final se3 = se3ByBlock(scan.files);
+        final oldFiles = _collect(
+          scan,
+          manifest,
+          offered: (c) => se1ChunkFamilies.contains(c.family),
+          installed: (f) => se1ChunkFamilies.contains(f.family),
+          compare: _byYear,
+        );
+        final unused = [
+          for (final f in oldFiles)
+            if (f.status == EpheFileStatus.installed &&
+                se3.containsKey(f.startYear))
+              f,
+        ];
+        // Updating a file the engine does not read would be pointless.
+        final outdated = differing.difference({
+          for (final f in unused) f.filename,
+        });
         final seFiles = _collect(
           scan,
           manifest,
@@ -97,6 +116,7 @@ class _EphemerisManagerScreenState
               _swissFamilies.contains(f.family) ||
               (f.family == BodyFamily.unknown &&
                   f.status == EpheFileStatus.partial),
+          compare: _byYear,
         );
         final jplFiles = _collect(
           scan,
@@ -131,11 +151,12 @@ class _EphemerisManagerScreenState
           ...astFiles,
           ...satFiles,
           ...cometFiles,
+          ...oldFiles,
         ];
         // Drop stale selection IDs (files that no longer exist in the view).
         _selected.retainAll(allFiles.map((f) => f.filename).toSet());
         List<Widget> rows(List<EpheFile> files) => [
-          for (final f in files) _rowFor(f, manifest, outdated),
+          for (final f in files) _rowFor(f, scan, manifest, outdated),
         ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,10 +164,19 @@ class _EphemerisManagerScreenState
             _buildAtlasSection(resolved),
             const Divider(height: 1),
             if (_selected.isNotEmpty)
-              _buildSelectionToolbar(allFiles, manifest, outdated),
+              _buildSelectionToolbar(allFiles, scan, manifest, outdated),
             _buildDirectoryHeader(settings, resolved ?? '', manifestState),
             const Divider(height: 1),
             _sectionHeader('Swiss Ephemeris', seFiles, outdated),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Each .se3 file holds the planets, the Moon and the main '
+                'asteroids for 600 years. Recommended over the older .se1 '
+                'files, which are listed at the bottom of this page.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
             ...rows(seFiles),
             const Divider(height: 1),
             _sectionHeader('JPL', jplFiles, outdated),
@@ -167,10 +197,94 @@ class _EphemerisManagerScreenState
               _sectionHeader('Comets', cometFiles, outdated),
               ...rows(cometFiles),
             ],
+            const Divider(height: 1),
+            _buildOldFilesSection(
+              oldFiles,
+              unused,
+              outdated,
+              rows,
+              isCustomDir: !settings.useManaged,
+            ),
           ],
         );
       },
     );
+  }
+
+  /// The `.se1` chunks, which the `.se3` files replace: out of the way, but
+  /// reachable, since they work and a directory may hold the user's own.
+  Widget _buildOldFilesSection(
+    List<EpheFile> files,
+    List<EpheFile> unused,
+    Set<String> outdated,
+    List<Widget> Function(List<EpheFile>) rows, {
+    required bool isCustomDir,
+  }) {
+    final installed = files
+        .where((f) => f.status == EpheFileStatus.installed)
+        .toList();
+    return ExpansionTile(
+      title: const Text('Older Swiss Ephemeris files (.se1)'),
+      subtitle: Text(
+        installed.isEmpty
+            ? 'Replaced by the .se3 files. None installed.'
+            : '${installed.length} installed (${_totalMb(installed)})'
+                  '${unused.isEmpty ? '' : ', ${unused.length} no longer used'}',
+      ),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (unused.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                const Text(
+                  'An installed .se3 file covers the same years, so these '
+                  'are not read.',
+                  style: TextStyle(fontSize: 12),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _handleBulkDelete(
+                    unused,
+                    note: isCustomDir
+                        ? 'This is a custom directory. Other programs that '
+                              'use it may still need these files.'
+                        : null,
+                  ),
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                  label: Text(
+                    'Delete ${unused.length} unused (${_totalMb(unused)})',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        _sectionHeader('Planets, Moon, main asteroids', files, outdated),
+        ...rows(files),
+      ],
+    );
+  }
+
+  static String _totalMb(List<EpheFile> files) {
+    final bytes = files.fold(0, (sum, f) => sum + f.sizeBytes);
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// What to say about [f] when its years exist in the other format too.
+  String? _formatNote(EpheFile f, EphemerisScan scan) {
+    if (se1ChunkFamilies.contains(f.family)) {
+      final by = se3ByBlock(scan.files)[blockOf(f)];
+      return by == null ? null : 'Not used: ${by.filename} covers these years';
+    }
+    if (f.family == BodyFamily.se3 &&
+        f.status == EpheFileStatus.missing &&
+        se1Blocks(scan.files).contains(blockOf(f))) {
+      return 'Recommended: replaces your .se1 files for these years';
+    }
+    return null;
   }
 
   // --- City atlas (GeoNames) -------------------------------------------
@@ -397,6 +511,7 @@ class _EphemerisManagerScreenState
 
   Widget _buildSelectionToolbar(
     List<EpheFile> allFiles,
+    EphemerisScan scan,
     EphemerisManifest manifest,
     Set<String> outdated,
   ) {
@@ -407,7 +522,7 @@ class _EphemerisManagerScreenState
     final deletable = selectedFiles
         .where(
           (f) =>
-              !_isBundledFile(f.filename) &&
+              !_isProtected(f, scan) &&
               (statusOf(f) == EpheFileStatus.installed ||
                   statusOf(f) == EpheFileStatus.corrupt ||
                   statusOf(f) == EpheFileStatus.partial),
@@ -662,14 +777,18 @@ class _EphemerisManagerScreenState
     );
   }
 
-  static const _swissFamilies = {
-    BodyFamily.planets,
-    BodyFamily.moon,
-    BodyFamily.mainAsteroids,
-    BodyFamily.fixedStars,
-  };
+  static const _swissFamilies = {BodyFamily.se3, BodyFamily.fixedStars};
 
   static bool _isComet(int? mpc) => mpc != null && isCometNumber(mpc);
+
+  /// The star catalogue, which has no years, then the chunks chronologically.
+  static int _byYear(EpheFile a, EpheFile b) {
+    int rank(EpheFile f) => f.family == BodyFamily.fixedStars ? 0 : 1;
+    final byRank = rank(a).compareTo(rank(b));
+    if (byRank != 0) return byRank;
+    final byYear = a.startYear.compareTo(b.startYear);
+    return byYear != 0 ? byYear : a.filename.compareTo(b.filename);
+  }
 
   static int _byMpcNumber(EpheFile a, EpheFile b) =>
       (a.mpcNumber ?? 0).compareTo(b.mpcNumber ?? 0);
@@ -851,11 +970,15 @@ class _EphemerisManagerScreenState
     await _handleBulkDownload(files);
   }
 
-  bool _isBundledFile(String filename) {
-    final bundled = ref.read(epheBootstrapProvider).bundledPath;
-    if (bundled == null) return false;
-    return File('$bundled/$filename').existsSync();
-  }
+  /// Whether deleting [f] is not offered: the app ships it, so the next launch
+  /// would put it back. An `.se3` next to `.se1` files of the same years can go
+  /// all the same, since that is how a user returns to their own `.se1`.
+  bool _isProtected(EpheFile f, EphemerisScan scan) =>
+      _bundled.contains(f.filename) &&
+      !(f.family == BodyFamily.se3 &&
+          se1Blocks(scan.files).contains(f.startYear));
+
+  static final _bundled = bundledEpheFileNames();
 
   EphemerisManifest? get _manifest =>
       ref.read(ephemerisManifestProvider).value?.manifest;
@@ -867,7 +990,12 @@ class _EphemerisManagerScreenState
     ref.invalidate(ephemerisScanProvider);
   }
 
-  Widget _rowFor(EpheFile f, EphemerisManifest manifest, Set<String> outdated) {
+  Widget _rowFor(
+    EpheFile f,
+    EphemerisScan scan,
+    EphemerisManifest manifest,
+    Set<String> outdated,
+  ) {
     final liveStatus = _liveStatus[f.filename] ?? f.status;
     final liveProgress = _progress[f.filename];
     final effective = f.copyWith(
@@ -876,7 +1004,7 @@ class _EphemerisManagerScreenState
     );
     final selectable = effective.status != EpheFileStatus.downloading;
     final isPartial = effective.status == EpheFileStatus.partial;
-    final isBundled = _isBundledFile(f.filename);
+    final isProtected = _isProtected(f, scan);
     final mpc = f.mpcNumber;
     return EpheFileRow(
       file: effective,
@@ -884,13 +1012,14 @@ class _EphemerisManagerScreenState
       displayName:
           manifest.entryFor(f.filename)?.displayName ??
           (mpc == null ? null : BodyCatalog.namedComets[mpc]),
+      note: _formatNote(f, scan),
       onUpdate:
           effective.status == EpheFileStatus.installed &&
               outdated.contains(f.filename)
           ? () => _handleDownload(effective)
           : null,
       onDelete:
-          !isBundled &&
+          !isProtected &&
               (effective.status == EpheFileStatus.installed ||
                   effective.status == EpheFileStatus.corrupt ||
                   isPartial)
@@ -918,12 +1047,14 @@ class _EphemerisManagerScreenState
     );
   }
 
-  Future<void> _handleBulkDelete(List<EpheFile> files) async {
+  Future<void> _handleBulkDelete(List<EpheFile> files, {String? note}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text('Delete ${files.length} file(s)?'),
         content: Text(
+          '${note == null ? '' : '$note\n\n'}'
           'This will remove these files from disk:\n\n'
           '${files.map((f) => '• ${f.filename}').join('\n')}',
         ),
@@ -1155,7 +1286,8 @@ class _EphemerisManagerScreenState
   Future<void> _handleDropIn(EpheFile f) async {
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: ['se1', 'eph'],
+      // Only its own format: the copy takes the name of [f].
+      allowedExtensions: [f.filename.split('.').last],
     );
     if (picked == null || !mounted) return;
     final src = picked.path;

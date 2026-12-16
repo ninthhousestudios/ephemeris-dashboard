@@ -14,6 +14,7 @@ class EpheFileRow extends StatelessWidget {
     required this.onDropIn,
     required this.onCancel,
     this.displayName,
+    this.note,
     this.onUpdate,
     this.selected = false,
     this.onSelectedChanged,
@@ -27,6 +28,9 @@ class EpheFileRow extends StatelessWidget {
 
   /// What the body is called, when the file is for one body.
   final String? displayName;
+
+  /// How this file relates to the other format of the same years.
+  final String? note;
 
   /// Replaces an installed file with the published one. Non-null exactly when
   /// the two differ, which is also what shows the notice.
@@ -72,6 +76,14 @@ class EpheFileRow extends StatelessWidget {
               'Update available',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.primary,
+              ),
+            ),
+          if (note case final note?)
+            Text(
+              note,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontStyle: FontStyle.italic,
               ),
             ),
           if (file.status == EpheFileStatus.downloading &&

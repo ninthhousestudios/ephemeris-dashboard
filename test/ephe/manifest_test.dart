@@ -4,11 +4,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/body_catalog.dart';
 import 'package:swe_dashboard/core/ephe/catalog.dart';
 import 'package:swe_dashboard/core/ephe/manifest.dart';
-import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
+import 'package:swe_dashboard/core/ephe_assets.dart';
 import 'package:swe_dashboard/core/ephe/types.dart';
 
 final _hash = 'a' * 64;
@@ -64,8 +65,8 @@ void main() {
       'with a malformed sha256': {'sha256': 'A' * 64},
       'without a size': {'sizeBytes': null},
       'of a family this version does not know': {
-        'family': 'se3',
-        'filename': 'sepl_54.se3',
+        'family': 'se4',
+        'filename': 'sepl_54.se4',
       },
       'of family unknown': {'family': 'unknown', 'filename': 'readme.txt'},
     };
@@ -138,8 +139,20 @@ void main() {
       File(kBundledManifestAsset).readAsStringSync(),
     );
 
-    test('only formats this version does not read are skipped', () {
-      expect(m.skipped, everyElement(contains('unknown family se3')));
+    test('is read whole', () => expect(m.skipped, isEmpty));
+
+    test('offers every .se3 this app ships, as shipped', () {
+      for (final name in bundledEpheFileNames()) {
+        if (!name.endsWith('.se3')) continue;
+        final e = m.entryFor(name);
+        expect(e?.family, BodyFamily.se3);
+        final bytes = File('assets/ephe/$name').readAsBytesSync();
+        expect(sha256.convert(bytes).toString(), e!.sha256, reason: name);
+      }
+      expect({
+        for (final f in Directory('assets/ephe').listSync())
+          f.uri.pathSegments.last,
+      }, bundledEpheFileNames());
     });
 
     test('offers every moon and named asteroid the app has a chip for', () {

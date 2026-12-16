@@ -184,13 +184,17 @@ final heliacalResultOverride = heliacalResultProvider.overrideWith(
 );
 
 /// The Ephemeris Manager with an out-of-date, an unlisted, an interrupted and
-/// a missing file, and a failed check for new ones.
+/// missing files, an `.se1` whose `.se3` is installed (60) and one whose is not
+/// (18), and a failed check for new ones.
 final epheManagerOverrides = [
   manifestSourceProvider.overrideWithValue(
     FakeManifestSource(
       bundledText: manifestText(
         1,
-        files: [manifestEntry('sepl_18.se1'), manifestEntry('sepl_54.se1')],
+        files: [
+          for (final n in ['18', '54', '60']) manifestEntry('sepl_$n.se1'),
+          for (final n in ['18', '54']) manifestEntry('sepl_$n.se3'),
+        ],
       ),
     ),
   ),
@@ -199,6 +203,8 @@ final epheManagerOverrides = [
       [
         parseEpheFilename('sepl_18.se1', 484065)!,
         parseEpheFilename('seplm102.se1', 484065)!,
+        parseEpheFilename('sepl_60.se1', 484065)!,
+        parseEpheFilename('sepl_60.se3', 10)!,
         parseEpheFilename(
           'se00433s.se1',
           9999,
