@@ -18,6 +18,7 @@ class AppliedGlobals {
     this.asteroidNumbers = const [],
     this.planetMoonNumbers = const [],
     this.astroModels = const AstroModelSettings(),
+    this.epheFilesRevision = 0,
   });
 
   final String? ephePath;
@@ -33,6 +34,10 @@ class AppliedGlobals {
   /// Includes the ΔT override and tidal acceleration, which the engine takes
   /// beside its model set rather than in it.
   final AstroModelSettings astroModels;
+
+  /// Not engine configuration: a change means the files behind [ephePath]
+  /// changed, so an engine built before it must be rebuilt.
+  final int epheFilesRevision;
 
   static const _sourceMap = {
     EpheSource.moshier: rs.EphemerisSource.moshier,
@@ -99,6 +104,7 @@ class AppliedGlobals {
       asteroidNumbers: asteroidNumbers,
       planetMoonNumbers: planetMoonNumbers,
       astroModels: astroModels,
+      epheFilesRevision: epheFilesRevision,
     );
   }
 
@@ -114,6 +120,7 @@ class AppliedGlobals {
       asteroidNumbers: asteroidNumbers,
       planetMoonNumbers: planetMoonNumbers,
       astroModels: astroModels,
+      epheFilesRevision: epheFilesRevision,
     );
   }
 
@@ -130,7 +137,8 @@ class AppliedGlobals {
           jplFile == other.jplFile &&
           _listEq(asteroidNumbers, other.asteroidNumbers) &&
           _listEq(planetMoonNumbers, other.planetMoonNumbers) &&
-          astroModels == other.astroModels;
+          astroModels == other.astroModels &&
+          epheFilesRevision == other.epheFilesRevision;
 
   @override
   int get hashCode => Object.hash(
@@ -144,6 +152,7 @@ class AppliedGlobals {
     Object.hashAll(asteroidNumbers),
     Object.hashAll(planetMoonNumbers),
     astroModels,
+    epheFilesRevision,
   );
 }
 

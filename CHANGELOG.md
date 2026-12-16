@@ -7,9 +7,13 @@
 - **Astronomical models:** An Advanced button in the context bar's options opens pickers for the ΔT, precession (long- and short-term), nutation, frame bias, sidereal time and JPL Horizons approximation models. Each starts at "Default", which follows Swiss Ephemeris; a choice you make is remembered. The panel names the model actually in effect at the current date and says when a setting does not apply, and the button counts the models that are not at their default
 - **JPL Horizons approximation:** A checkbox in the same panel brings body positions close to those of the JPL Horizons system. It needs the JPL ephemeris source and a tropical zodiac, and is grayed out with the reason otherwise
 - **ΔT override and tidal acceleration:** Two optional number fields in the same panel. A ΔT in seconds replaces the ΔT model; a tidal acceleration in ″/cy² adjusts the model's ΔT. Left empty, Swiss Ephemeris decides, as before
+- **Ephemeris file updates:** The Ephemeris Manager marks installed files that have a newer published version and can replace them, one at a time or in bulk. Nothing is replaced unless you ask
+- More Swiss Ephemeris files to download, covering years -13000 to 17000 (main asteroids -7800 to 8400)
 
 ### Changed
 
+- **Download list from the web:** The manager fetches its list of downloadable files when you open it, so files can be added or fixed without an app update. Offline it uses the last known list. Downloads are checked against a SHA-256, except numbered asteroids beyond the named ones, for which none is published
+- Downloaded Swiss Ephemeris files are now the 2026 generation based on JPL DE441. The bundled files are still the earlier one, so they show as updatable
 - **Swiss Ephemeris 3 engine:** swisseph_rs 0.3.2 → 0.5.0 (Swiss Ephemeris 3.00.01). Results shift slightly from SE2: positions by up to ~0.13″ (Moon), and speeds more noticeably — SE3 changed its speed computation (e.g. Pluto distance speed by ~6e-5 AU/day). Pre-1962 `*Ut` results also move with the new default ΔT model (Stephenson et al. 2020), and Placidus cusp speeds, topocentric (WGS84), some ayanamsas, and eclipse / rise-set / node / heliacal details follow SE3
 - **No silent Moshier fallback:** A Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date now shows an error instead of quietly answering from Moshier, so the selected ephemeris source is always the one that produced the result. With no `.se1` files installed at all, the source is still pinned to Moshier, as before
 - **File-in-use badge warns:** The context-bar badge turns to a warning when no installed Swiss file covers the current date, or no JPL file is installed, and its tooltip says results will be errors
@@ -18,6 +22,11 @@
 
 ### Fixed
 
+- DE440 downloads again; its old address was gone
+- Downloaded or deleted ephemeris files take effect at once, instead of after the next settings change or restart
+- JPL files show the date range the file really covers (DE406e: -5410 to 5409)
+- Swiss Ephemeris files before year 0 were listed as starting a year late, so year -600 and similar dates wrongly showed "No Swiss file"
+- Comet files are no longer offered: their host removed them
 - **Stars whose name starts with a number:** Swiss Ephemeris reads a star name beginning with a digit (e.g. "62 Sgr") as a line number in the star catalogue, and silently returned a different star ("62 Sgr" gave 80 UMa). Picking such a star from star search now looks it up by its catalogue designation. Add Star no longer creates digit-led search names and declines such custom names with an explanation; the star stays searchable by its long form ("Sagittarii62") or HIP number
 - **True Sidereal:** 62 Sagittarii, the edge star closing Sagittarius, uses the same catalogue entry (`,cSgr`) as the rest of the Ephemeris Dashboard family. Positions are unchanged; sets saved earlier keep working
 

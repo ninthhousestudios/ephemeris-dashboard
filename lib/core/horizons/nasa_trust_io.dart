@@ -1,6 +1,7 @@
 // Native (dart:io) trust patch for NASA JPL Horizons. See nasa_trust_stub.dart
-// for the web no-op. Wired in only through horizons_client.dart's conditional
-// import; nothing else should import this directly.
+// for the web no-op. Wired in only through conditional imports, for the two
+// clients that talk to ssd.jpl.nasa.gov: horizons_client.dart and
+// ../ephe/downloader.dart.
 
 import 'dart:convert';
 import 'dart:io';

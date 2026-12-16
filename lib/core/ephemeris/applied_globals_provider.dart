@@ -24,6 +24,7 @@ AppliedGlobals appliedGlobalsFromContext(
   String? ephePath, {
   List<int> asteroidNumbers = const [],
   List<int> planetMoonNumbers = const [],
+  int epheFilesRevision = 0,
 }) {
   return AppliedGlobals(
     ephePath: ephePath,
@@ -40,6 +41,7 @@ AppliedGlobals appliedGlobalsFromContext(
     asteroidNumbers: asteroidNumbers,
     planetMoonNumbers: planetMoonNumbers,
     astroModels: ctx.astroModels,
+    epheFilesRevision: epheFilesRevision,
   );
 }
 
@@ -66,6 +68,7 @@ final appliedGlobalsProvider = Provider<AppliedGlobals>((ref) {
     ephePath,
     asteroidNumbers: asteroidMpcs,
     planetMoonNumbers: moonIds,
+    epheFilesRevision: ref.watch(epheFilesRevisionProvider),
   );
   if (globals.epheSource == EpheSource.jpl && globals.jplFile == null) {
     // swallow: the scan is only a fallback for picking an installed JPL file;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
 import 'package:swe_dashboard/core/ephemeris/runner.dart';
@@ -75,6 +77,42 @@ void main() {
     test('eph returns RustEph', () {
       expect(runner.eph, isA<RustEph>());
     });
+  });
+
+  test('a new epheFilesRevision makes the engine see new files', () {
+    final dir = Directory.systemTemp.createTempSync('runner_test_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    // The geocentric Sun also needs the Moon, for the Earth's own position.
+    void install(String chunk) {
+      for (final name in ['sepl_$chunk.se1', 'semo_$chunk.se1']) {
+        File('assets/ephe/$name').copySync('${dir.path}/$name');
+      }
+    }
+
+    install('18');
+
+    AppliedGlobals globals(int revision) => AppliedGlobals(
+      ephePath: dir.path,
+      epheSource: EpheSource.swissEph,
+      sidMode: null,
+      userAyanT0: 0,
+      userAyanValue: 0,
+      topo: null,
+      jplFile: null,
+      epheFilesRevision: revision,
+    );
+    // 1 Jan 1500, which only the 12 chunks cover.
+    double sun() => runner.eph.calcUt(2268932.5, seSun, seFlgSwiEph).longitude;
+
+    runner.apply(globals(0));
+    expect(sun, throwsA(anything));
+
+    install('12');
+    runner.apply(globals(0));
+    expect(sun, throwsA(anything), reason: 'files are listed at creation');
+
+    runner.apply(globals(1));
+    expect(sun(), inInclusiveRange(0, 360));
   });
 
   group('integration: calc values', () {

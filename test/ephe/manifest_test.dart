@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Ninth House Studios LLC
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swe_dashboard/core/body_catalog.dart';
+import 'package:swe_dashboard/core/ephe/catalog.dart';
+import 'package:swe_dashboard/core/ephe/manifest.dart';
+import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
+import 'package:swe_dashboard/core/ephe/types.dart';
+
+final _hash = 'a' * 64;
+
+Map<String, Object?> _entry([Map<String, Object?> changes = const {}]) => {
+  'filename': 'sepl_54.se1',
+  'family': 'planets',
+  'url': 'https://example.org/sepl_54.se1',
+  'sizeBytes': 10,
+  'sha256': _hash,
+  'startYear': 5400,
+  'endYear': 6000,
+  ...changes,
+};
+
+EphemerisManifest _parse(
+  List<Object?> files, {
+  Object? schema = kManifestSchema,
+  String template = 'https://example.org/{subdir}/{filename}',
+}) => EphemerisManifest.parse(
+  jsonEncode({
+    'schema': schema,
+    'revision': 7,
+    'asteroidUrlTemplate': template,
+    'files': files,
+  }),
+);
+
+void main() {
+  test('reads an entry', () {
+    final m = _parse([_entry()]);
+    expect(m.revision, 7);
+    expect(m.skipped, isEmpty);
+    final e = m.entryFor('sepl_54.se1')!;
+    expect(e.family, BodyFamily.planets);
+    expect((e.startYear, e.endYear), (5400, 6000));
+    expect(e.toDownloadSpec().sha256, _hash);
+  });
+
+  group('skips an entry', () {
+    final bad = <String, Map<String, Object?>>{
+      'with an http url': {'url': 'http://example.org/sepl_54.se1'},
+      'with a file url': {'url': 'file:///etc/passwd'},
+      'with credentials in the url': {'url': 'https://example.org@evil.test/x'},
+      'with an option-like url': {'url': '--config=/tmp/x'},
+      'that climbs out of the directory': {'filename': '../sepl_54.se1'},
+      'with an absolute filename': {'filename': '/tmp/sepl_54.se1'},
+      'that is not an ephemeris filename': {'filename': '.version'},
+      'whose filename is of another family': {'family': 'moon'},
+      'with a subdir climbing out': {'subdir': '../..'},
+      'with an unexpected subdir': {'subdir': 'atlas'},
+      'without a sha256': {'sha256': null},
+      'with a malformed sha256': {'sha256': 'A' * 64},
+      'without a size': {'sizeBytes': null},
+      'of a family this version does not know': {
+        'family': 'se3',
+        'filename': 'sepl_54.se3',
+      },
+      'of family unknown': {'family': 'unknown', 'filename': 'readme.txt'},
+    };
+    for (final MapEntry(key: name, value: changes) in bad.entries) {
+      test(name, () {
+        final good = _entry({'filename': 'sepl_60.se1'});
+        final m = _parse([_entry(changes), good]);
+        expect(m.skipped, hasLength(1));
+        expect(m.entries.map((e) => e.filename), ['sepl_60.se1']);
+      });
+    }
+
+    test('that repeats a filename', () {
+      final m = _parse([
+        _entry(),
+        _entry({'url': 'https://elsewhere.org/x'}),
+      ]);
+      expect(m.entries.single.url, 'https://example.org/sepl_54.se1');
+      expect(m.skipped, hasLength(1));
+    });
+  });
+
+  test('rejects another schema and text that is no manifest', () {
+    expect(() => _parse([], schema: 2), throwsFormatException);
+    expect(
+      () => EphemerisManifest.parse('<html></html>'),
+      throwsFormatException,
+    );
+    expect(() => EphemerisManifest.parse('[]'), throwsFormatException);
+  });
+
+  group('asteroids beyond the list', () {
+    test('come from the url template, without a hash', () {
+      final m = _parse([]);
+      final e = m.entryFor('s136199s.se1')!;
+      expect(e.url, 'https://example.org/ast136/s136199s.se1');
+      expect(e.subdir, 'ast136');
+      expect(e.sha256, isNull);
+      expect(m.asteroidEntryFor(4), isNull);
+    });
+
+    test('a listed one wins over the template', () {
+      final m = _parse([
+        _entry({
+          'filename': 'se00433s.se1',
+          'family': 'numberedAsteroid',
+          'subdir': 'ast0',
+          'url': 'https://example.org/eros',
+        }),
+      ]);
+      expect(m.asteroidEntryFor(433)!.url, 'https://example.org/eros');
+    });
+
+    test('are not offered through an unsafe template', () {
+      for (final t in [
+        'http://example.org/{subdir}/{filename}',
+        'https://x.org',
+      ]) {
+        expect(_parse([], template: t).asteroidEntryFor(433), isNull);
+      }
+    });
+
+    test('comets have no host', () {
+      expect(_parse([]).entryFor(asteroidFilenameFor(999044)), isNull);
+    });
+  });
+
+  group('bundled snapshot', () {
+    final m = EphemerisManifest.parse(
+      File(kBundledManifestAsset).readAsStringSync(),
+    );
+
+    test('only formats this version does not read are skipped', () {
+      expect(m.skipped, everyElement(contains('unknown family se3')));
+    });
+
+    test('offers every moon and named asteroid the app has a chip for', () {
+      for (final group in planetaryMoonGroups) {
+        for (final moon in group.moons) {
+          final e = m.entryFor('sepm${moon.bodyId}.se1');
+          expect(e?.displayName, moon.name);
+        }
+      }
+      for (final mpc in BodyCatalog.namedAsteroids.keys) {
+        // 1–4 are in the seas chunks, not in files of their own.
+        if (mpc < 5) continue;
+        expect(m.asteroidEntryFor(mpc)?.sha256, isNotNull, reason: '$mpc');
+      }
+    });
+
+    test('offers all bundled chunks and the JPL files', () {
+      for (final f in Directory('assets/ephe').listSync()) {
+        final name = f.uri.pathSegments.last;
+        expect(m.entryFor(name), isNotNull, reason: name);
+      }
+      expect(
+        m.ofFamily(BodyFamily.jpl).map((e) => e.filename),
+        containsAll(['de200.eph', 'de406e.eph', 'de440.eph', 'de441.eph']),
+      );
+    });
+  });
+}

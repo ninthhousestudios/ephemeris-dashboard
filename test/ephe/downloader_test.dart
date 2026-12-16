@@ -87,20 +87,21 @@ void main() {
     expect(events.last.received, payload.length);
   });
 
-  test('verifies MD5 and fails on mismatch', () async {
+  test('verifies SHA-256, keeping the installed file on mismatch', () async {
     final payload = List<int>.generate(2048, (i) => i & 0xFF);
-    // Serve mangled bytes so the MD5 won't match the catalog's claim.
+    // Serve mangled bytes so the hash won't match the catalog's claim.
     final (url, stop) = await _serve(payload, mangleAt: 0);
     addTearDown(stop);
 
-    final expectedMd5 = md5.convert(payload).toString();
+    final installed = File('${tmp.path}/payload.bin')..writeAsStringSync('old');
+    final expected = sha256.convert(payload).toString();
     final dl = EphemerisDownloader(Dio());
     final entry = CatalogEntry(
       filename: 'payload.bin',
       family: BodyFamily.unknown,
       url: url,
       sizeBytes: payload.length,
-      md5: expectedMd5,
+      sha256: expected,
     );
 
     await expectLater(() async {
@@ -109,9 +110,28 @@ void main() {
         destDir: tmp.path,
       )) {}
     }, throwsA(isA<DownloadFailed>()));
-    // On MD5 failure, the .part file must be cleaned up.
+    // On failure, the .part file must be cleaned up.
     expect(File('${tmp.path}/payload.bin.part').existsSync(), isFalse);
-    expect(File('${tmp.path}/payload.bin').existsSync(), isFalse);
+    expect(installed.readAsStringSync(), 'old');
+  });
+
+  test('replaces an installed file once the new one is verified', () async {
+    final payload = List<int>.generate(2048, (i) => i & 0xFF);
+    final (url, stop) = await _serve(payload);
+    addTearDown(stop);
+    final installed = File('${tmp.path}/payload.bin')..writeAsStringSync('old');
+    final entry = CatalogEntry(
+      filename: 'payload.bin',
+      family: BodyFamily.unknown,
+      url: url,
+      sizeBytes: payload.length,
+      sha256: sha256.convert(payload).toString(),
+    );
+    await EphemerisDownloader(
+      Dio(),
+    ).download(spec: entry.toDownloadSpec(), destDir: tmp.path).drain<void>();
+    expect(installed.readAsBytesSync(), payload);
+    expect(tmp.listSync(), hasLength(1));
   });
 
   test('resumes from an existing .part via Range', () async {

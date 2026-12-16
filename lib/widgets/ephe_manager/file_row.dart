@@ -3,7 +3,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../../core/ephe/catalog.dart';
 import '../../core/ephe/types.dart';
 
 class EpheFileRow extends StatelessWidget {
@@ -14,6 +13,8 @@ class EpheFileRow extends StatelessWidget {
     required this.onDownload,
     required this.onDropIn,
     required this.onCancel,
+    this.displayName,
+    this.onUpdate,
     this.selected = false,
     this.onSelectedChanged,
   });
@@ -23,6 +24,13 @@ class EpheFileRow extends StatelessWidget {
   final VoidCallback? onDownload;
   final VoidCallback? onDropIn;
   final VoidCallback? onCancel;
+
+  /// What the body is called, when the file is for one body.
+  final String? displayName;
+
+  /// Replaces an installed file with the published one. Non-null exactly when
+  /// the two differ, which is also what shows the notice.
+  final VoidCallback? onUpdate;
   final bool selected;
   final ValueChanged<bool?>? onSelectedChanged;
 
@@ -55,10 +63,17 @@ class EpheFileRow extends StatelessWidget {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-          Text(_label(file), style: theme.textTheme.bodyMedium),
+          Text(_label(file, displayName), style: theme.textTheme.bodyMedium),
           Text(range, style: theme.textTheme.bodySmall),
           Text(sizeMB, style: theme.textTheme.bodySmall),
           statusChip,
+          if (onUpdate != null && file.status == EpheFileStatus.installed)
+            Text(
+              'Update available',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
           if (file.status == EpheFileStatus.downloading &&
               file.downloadProgress != null)
             SizedBox(
@@ -75,6 +90,12 @@ class EpheFileRow extends StatelessWidget {
     switch (file.status) {
       case EpheFileStatus.installed:
         return [
+          if (onUpdate != null)
+            FilledButton.tonalIcon(
+              onPressed: onUpdate,
+              icon: const Icon(Icons.update, size: 16),
+              label: const Text('Update'),
+            ),
           TextButton.icon(
             onPressed: onDelete,
             icon: const Icon(Icons.delete_outline, size: 16),
@@ -131,17 +152,13 @@ class EpheFileRow extends StatelessWidget {
   }
 }
 
-String _label(EpheFile f) {
+String _label(EpheFile f, String? displayName) {
   if (f.family == BodyFamily.numberedAsteroid) {
-    final entry = catalogEntryFor(f.filename);
-    if (entry?.displayName != null) return entry!.displayName!;
+    if (displayName != null) return displayName;
     if (f.mpcNumber != null) return '#${f.mpcNumber}  (${f.filename})';
   }
-  if (f.family == BodyFamily.satellite) {
-    final entry = catalogEntryFor(f.filename);
-    if (entry?.displayName != null) {
-      return '${entry!.displayName!}  (${f.filename})';
-    }
+  if (f.family == BodyFamily.satellite && displayName != null) {
+    return '$displayName  (${f.filename})';
   }
   return f.filename;
 }

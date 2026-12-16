@@ -9,9 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import '../context_state.dart';
 import 'bootstrap.dart';
-import 'catalog.dart';
 import 'dir_provider.dart';
 import 'filename_parser.dart';
+import 'jpl_header.dart';
 import 'types.dart';
 
 class EphemerisScan {
@@ -83,6 +83,9 @@ void _scanOneDir(
 
     if (name.endsWith('.se1.part') || name.endsWith('.eph.part')) {
       final baseName = name.substring(0, name.length - '.part'.length);
+      // An interrupted *update*: the installed file is still whole and in use,
+      // so list that and not a partial. Updating again resumes this one.
+      if (File(p.join(directory.path, baseName)).existsSync()) continue;
       final parsed =
           parseEpheFilename(baseName, size) ??
           EpheFile(
@@ -112,7 +115,7 @@ void _scanOneDir(
     final parsedWithSubdir = parsed.copyWith(subdir: relSubdir);
 
     if (parsed.family == BodyFamily.jpl) {
-      entries.add(_enrichJplFromCatalog(parsedWithSubdir));
+      entries.add(_probeJplFile(rootDir, parsedWithSubdir));
     } else {
       entries.add(_probeSeFile(rootDir, parsedWithSubdir));
     }
@@ -150,23 +153,24 @@ bool _matchesMagic(List<int> header) {
   return true;
 }
 
-/// Fill in [startJd]/[endJd]/[startYear]/[endYear] for a JPL file from
-/// the known catalog. Scanner can't probe JPL files (no SE equivalent of
-/// `getCurrentFileData` for JPL chunks), so we rely on the catalog
-/// entry's declared range. If the file isn't in the catalog, leave the
-/// range at zero — `resolveActiveFile` simply won't match it.
-EpheFile _enrichJplFromCatalog(EpheFile parsed) {
-  final entry = catalogEntryFor(parsed.filename);
-  if (entry == null || entry.startYear == 0 && entry.endYear == 0) {
-    return parsed;
-  }
+/// Fill in the date range of a JPL file from the file's own header. When that
+/// cannot be read the range stays at zero, so `resolveActiveFile` never
+/// matches the file.
+EpheFile _probeJplFile(String rootDir, EpheFile parsed) {
+  final span = readJplSpan(File(p.join(rootDir, parsed.relativePath)));
+  if (span == null) return parsed;
   return parsed.copyWith(
-    startJd: gregorianYearStartJd(entry.startYear),
-    endJd: gregorianYearStartJd(entry.endYear),
-    startYear: entry.startYear,
-    endYear: entry.endYear,
+    startJd: span.startJd,
+    endJd: span.endJd,
+    startYear: gregorianYearOf(span.startJd),
+    endYear: gregorianYearOf(span.endJd),
   );
 }
+
+/// Bumped when the files in the ephemeris directory change under the running
+/// app. The engine lists and maps its files when it is created, so a new,
+/// replaced or deleted one reaches Calculations only through a new engine.
+final epheFilesRevisionProvider = StateProvider<int>((ref) => 0);
 
 final ephemerisScanProvider = FutureProvider<EphemerisScan>((ref) async {
   final path = ref.watch(resolvedEphePathProvider);

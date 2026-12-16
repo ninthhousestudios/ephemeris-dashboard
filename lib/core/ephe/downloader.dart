@@ -10,6 +10,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../horizons/nasa_trust_stub.dart'
+    if (dart.library.io) '../horizons/nasa_trust_io.dart';
 import 'download_spec.dart';
 import 'validation.dart';
 
@@ -20,7 +22,7 @@ class DownloadProgress {
   double get fraction => total <= 0 ? 0 : received / total;
 }
 
-/// Thrown after retries exhaust or an MD5 verification fails.
+/// Thrown after retries exhaust or a checksum does not match.
 class DownloadFailed implements Exception {
   const DownloadFailed(this.message);
   final String message;
@@ -55,7 +57,7 @@ class EphemerisDownloader {
   bool? _curlAvailable;
 
   /// Download [entry] into [destDir]. Emits progress, resumes partial
-  /// downloads via HTTP Range, verifies MD5 (when provided), and retries
+  /// downloads via HTTP Range, verifies the checksum (when provided), and retries
   /// network errors. Uses curl when available; falls back to dio.
   Stream<DownloadProgress> download({
     required DownloadSpec spec,
@@ -162,6 +164,8 @@ class EphemerisDownloader {
       '3',
       '--retry-delay',
       '1',
+      // An https download must not be redirected to plain http.
+      if (spec.url.startsWith('https://')) ...['--proto-redir', '=https'],
       '-o',
       partPath,
       spec.url,
@@ -292,8 +296,9 @@ class EphemerisDownloader {
     }
   }
 
-  /// Verify MD5 (if the catalog provides one) or sniff for HTML-error-page
-  /// payloads, then rename `.part` → final and emit the 100% tick.
+  /// Verify the checksum (if the spec has one) or sniff for HTML-error-page
+  /// payloads, then rename `.part` → final and emit the 100% tick. A file
+  /// already at [finalPath] is replaced only once its successor has passed.
   Future<void> _finalize({
     required DownloadSpec spec,
     required String partPath,
@@ -301,12 +306,18 @@ class EphemerisDownloader {
     required StreamController<DownloadProgress> controller,
   }) async {
     final partFileHandle = File(partPath);
-    if (spec.md5 != null) {
+    final pinned = switch (spec) {
+      DownloadSpec(:final sha256?) => (name: 'SHA-256', hash: sha256),
+      DownloadSpec(:final md5?) => (name: 'MD5', hash: md5),
+      _ => null,
+    };
+    if (pinned != null) {
       // Stream the hash so we don't load a multi-GB JPL file into RAM.
-      final digest = await md5.bind(partFileHandle.openRead()).last;
-      if (digest.toString() != spec.md5) {
+      final algorithm = spec.sha256 != null ? sha256 : md5;
+      final digest = await algorithm.bind(partFileHandle.openRead()).last;
+      if (digest.toString() != pinned.hash) {
         partFileHandle.deleteSync();
-        throw const DownloadFailed('MD5 mismatch.');
+        throw DownloadFailed('${pinned.name} mismatch.');
       }
     } else if (spec.sniffEphePayload) {
       // No hash to pin — at least sanity-check that we didn't write an
@@ -326,9 +337,35 @@ class EphemerisDownloader {
       }
     }
 
-    partFileHandle.renameSync(finalPath);
+    _replace(partFileHandle, finalPath);
     final finalSize = File(finalPath).lengthSync();
     controller.add(DownloadProgress(finalSize, finalSize));
+  }
+
+  /// Move [part] to [finalPath], over any existing file.
+  static void _replace(File part, String finalPath) {
+    try {
+      part.renameSync(finalPath);
+    } on FileSystemException {
+      // Windows will not replace a file the engine has memory-mapped, but it
+      // will rename one. Move the old file aside, and back if that fails too.
+      final existing = File(finalPath);
+      if (!existing.existsSync()) rethrow;
+      final aside = existing.renameSync('$finalPath.old');
+      try {
+        part.renameSync(finalPath);
+      } on FileSystemException {
+        aside.renameSync(finalPath);
+        rethrow;
+      }
+      try {
+        aside.deleteSync();
+      } on FileSystemException catch (e) {
+        // Still mapped. The scanner ignores `.old`, and the next update of
+        // this file overwrites it.
+        debugPrint('[ephe] could not remove ${aside.path}: $e');
+      }
+    }
   }
 }
 
@@ -340,6 +377,7 @@ final downloaderProvider = Provider<EphemerisDownloader>((ref) {
       sendTimeout: const Duration(minutes: 10),
     ),
   );
+  applyNasaTrust(dio); // de440 and de441 come from JPL itself
   ref.onDispose(dio.close);
   return EphemerisDownloader(dio);
 });

@@ -16,9 +16,9 @@ bool isEpheArtifact(String name) =>
 /// BCE year convention: we use the astronomical proleptic Gregorian
 /// calendar where year 0 = 1 BCE, year -1 = 2 BCE, etc. Parser emits
 /// startYear/endYear on this scale. For Swiss Ephemeris BCE chunks
-/// named `seplmNN.se1`, NN counts 100-year offsets behind year 1 CE:
-///   seplm06 → [-599, 0)   (i.e. 600 BCE through 1 BCE)
-///   seplm12 → [-1199, -600)
+/// named `seplmNN.se1`, NN counts centuries before year 0:
+///   seplm06 → [-600, 0)   (i.e. 601 BCE through 2 BCE)
+///   seplm12 → [-1200, -600)
 ///   … and so on in 600-year steps.
 /// The filename-derived range is verified against `getCurrentFileData`
 /// during a scan (B4); a mismatch marks the file `corrupt`.

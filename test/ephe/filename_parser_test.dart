@@ -15,11 +15,27 @@ void main() {
       expect(f.startJd, lessThan(f.endJd));
     });
 
-    test('BCE planets chunk seplm06.se1 → -599–0 (600 BCE–1 BCE)', () {
+    test('BCE planets chunk seplm06.se1 → years -600 to 0', () {
       final f = parseEpheFilename('seplm06.se1', 1300000)!;
       expect(f.family, BodyFamily.planets);
-      expect(f.startYear, -599);
+      expect(f.startYear, -600);
       expect(f.endYear, 0);
+    });
+
+    test('BCE chunks meet without a gap, three-digit ones included', () {
+      EpheFile f(String name) => parseEpheFilename(name, 1)!;
+      expect(f('seplm12.se1').endJd, f('seplm06.se1').startJd);
+      expect(f('seplm06.se1').endJd, f('sepl_00.se1').startJd);
+      expect(f('seplm102.se1').family, BodyFamily.planets);
+      expect(f('seplm102.se1').startYear, -10200);
+      expect(f('seplm102.se1').endJd, f('seplm96.se1').startJd);
+    });
+
+    test('gregorianYearOf inverts gregorianYearStartJd', () {
+      for (final y in [-13000, -401, -400, -1, 0, 1, 1600, 1900, 2026, 17000]) {
+        expect(gregorianYearOf(gregorianYearStartJd(y)), y);
+        expect(gregorianYearOf(gregorianYearStartJd(y) - 1), y - 1);
+      }
     });
 
     test('Moon chunk semo_18.se1', () {

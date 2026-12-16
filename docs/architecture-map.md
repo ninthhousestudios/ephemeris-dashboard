@@ -3,7 +3,10 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-09-12 (swe-dashboard/112: the Context UTC offset is now a
+Last updated: 2026-12-16 (swe-dashboard/141: the download list is a published
+manifest, not code. See "Download manifest" below).
+
+Earlier (swe-dashboard/112: the Context UTC offset is now a
 *derived* projection of a linked IANA time zone — `ContextBarState.timeZoneId`
 + `lib/core/timezone_offset.dart` resolver + `contextTzStatusProvider`. See
 "Context subsystem" and "Derived UTC offset" below).
@@ -219,7 +222,7 @@ own a selection core does not see, because there is nowhere else to declare one.
 | `star_name.dart` | `checkStarName`, `isLineNumberStarName`, `starLookupTerm` | Digit-led star names: SE reads them as sefstars.txt line numbers and silently returns another star. `checkStarName` rejects them at the seam (`InvalidArgException`); `starLookupTerm` picks `,nomen` for a digit-led trad name (swe-dashboard/122). |
 | `fake_ephemeris.dart` | `FakeEphemeris` | Test adapter. `implements Ephemeris`. Optional `on*` callbacks per method. |
 | `runner.dart` | `EphemerisRunner`, `ephemerisRunnerProvider` | Owns the RustEph singleton (exposed as `eph`). `apply(globals)` diffs AppliedGlobals, calls `reconfigure` if changed. |
-| `applied_globals.dart` | `AppliedGlobals` | Equatable value object: ephePath, sidMode, topo, jplFile, astroModels. `toEphemerisConfig()` builds `rs.EphemerisConfig` (ΔT override seconds → days). `withSidMode()` for per-mode overrides, `withJplFile()` for the scan fallback. Pure config leaf — must not import `calc_context`. |
+| `applied_globals.dart` | `AppliedGlobals` | Equatable value object: ephePath, sidMode, topo, jplFile, astroModels, epheFilesRevision. `toEphemerisConfig()` builds `rs.EphemerisConfig` (ΔT override seconds → days). `withSidMode()` for per-mode overrides, `withJplFile()` for the scan fallback. Pure config leaf — must not import `calc_context`. |
 | `applied_globals_provider.dart` | `appliedGlobalsProvider`, `appliedGlobalsFromContext` | Wiring layer: derives AppliedGlobals from EffectiveContext (sid-mode bit packing, topo, JPL-file fallback from the scan). The only file bridging context→engine config, which keeps `lib/core` imports acyclic (swe-dashboard/114). |
 
 ## Ephemeris Source bootstrap (`lib/core/ephe/`)
@@ -244,6 +247,28 @@ probes.dart         ← EpheProbe taxonomy + nativeEpheProbes(PlatformFacts) —
 | `simbad.dart` | `querySimbad`, `parseSimbadResponse`, `buildEntryLines`, `dedupEntries` | Add Stars: SIMBAD lookup (CDS, then the Harvard mirror; SIMBAD's own errors are final), label-based record parser, catalogue lines. Port of swisseph-rs `make_swe_stars`. |
 | `sefstars_file.dart` | `appendToSefstars`, `fixPrefixOrder`, `starNameKey` | Adds lines to `sefstars.txt`, reordering when needed so no name follows a longer name of another star. Our engine matches exactly and doesn't need this; C's legacy `swe_fixstar` on a shared directory does. |
 | `star_catalog_update.dart` | `mergeStarCatalog`, `updateStarCatalogFile`, `writeStarCatalog` | Updates the managed `sefstars.txt` on every native launch, keeping the user's stars: any line not in the bundled file or `assets/star_catalog/retired-lines.txt` is theirs, and theirs win a name clash. Change the bundled file only via `tool/update_star_catalog.dart`, which records dropped lines. A custom ephe directory or a symlinked file is never touched. |
+
+### Download manifest (swe-dashboard/141)
+
+What the Ephemeris Manager offers for download is data published by
+`ninthhousestudios/ephemeris-data` (its README has the format and how to
+publish), not a list in this app. Adding, moving or withdrawing a file needs no
+app release; a new file *format* does, and older versions skip its family.
+
+| File | Key symbols | Role |
+|------|-------------|------|
+| `manifest.dart` | `EphemerisManifest` (`parse`, `entryFor`, `asteroidEntryFor`), `kManifestSchema` | Pure parser and the trust boundary: an entry is admitted only with an https URL, a sha256, a filename the parser assigns to the claimed family, and the one subdir that family lives in. Bad entries are skipped, a bad manifest is rejected. |
+| `manifest_provider.dart` | `ManifestSource`, `ManifestNotifier`, `ephemerisManifestProvider` | Saved or bundled manifest (`assets/ephe_manifest/`), then the published one; highest `revision` wins. The first read goes online, so only the manager screen reads it. Writes nothing but `<appSupport>/ephe_manifest.json`. |
+| `outdated.dart` | `findOutdatedFiles`, `outdatedFilesProvider` | Installed `.se1` files that differ from the manifest's: shown as "Update available", replaced only when the user asks. |
+| `catalog.dart` | `CatalogEntry`, `planetaryMoonGroups`, `cometSeed` | One downloadable file, plus the body lists the tabs use. |
+| `jpl_header.dart` | `readJplSpan` | Date range of an installed `.eph`, from the file itself. |
+
+`epheFilesRevisionProvider` (`scanner.dart`) is bumped when files change under
+the running app. It is part of `AppliedGlobals`, because the engine opens its
+files when it is created and otherwise never sees a new or replaced one.
+
+Refresh the bundled snapshot before a release with
+`tool/update_manifest_snapshot.sh`.
 
 A **miss** and a **failure** are different things, and the value keeps them
 apart (swe-dashboard/90). A miss is how staging normally narrows down — most

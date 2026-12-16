@@ -36,6 +36,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/ephe/
+    - assets/ephe_manifest/
     - assets/star_catalog/
     - assets/atlas/
 

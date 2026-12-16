@@ -9,7 +9,7 @@ import 'types.dart';
 ///
 /// Recognized:
 ///   * `sepl_NN.se1`  — planets, AD chunk [NN*100, NN*100 + 600)
-///   * `seplmNN.se1`  — planets, BCE chunk [-(NN*100 - 1), -(NN*100 - 1) + 599]
+///   * `seplmNN.se1`  — planets, BCE chunk [-NN*100, -NN*100 + 600)
 ///   * `semo_NN.se1` / `semomNN.se1` — moon (same numbering as planets)
 ///   * `seas_NN.se1` / `seasmNN.se1` — main asteroids
 ///   * `sepm9NNN.se1` — planetary moon / COB files (in `sat/` subdir)
@@ -94,22 +94,6 @@ EpheFile? parseEpheFilename(String filename, int sizeBytes) {
     final bceMarker = seMatch.group(2)!; // '_' = AD, 'm' = BCE
     final nn = int.parse(seMatch.group(3)!);
 
-    // The BCE offset math -(nn*100 - 1) is only verified for 2-digit nn in
-    // aloistr/swisseph. A 3-digit BCE chunk is a filename we've never seen
-    // — punt to `unknown` rather than emit a fabricated range.
-    if (bceMarker == 'm' && nn >= 100) {
-      return EpheFile(
-        filename: filename,
-        family: BodyFamily.unknown,
-        startJd: 0,
-        endJd: 0,
-        startYear: 0,
-        endYear: 0,
-        sizeBytes: sizeBytes,
-        status: EpheFileStatus.installed,
-      );
-    }
-
     final family = switch (prefix) {
       'sepl' => BodyFamily.planets,
       'semo' => BodyFamily.moon,
@@ -119,7 +103,7 @@ EpheFile? parseEpheFilename(String filename, int sizeBytes) {
 
     final (int startYear, int endYear) = bceMarker == '_'
         ? (nn * 100, nn * 100 + 600)
-        : (-(nn * 100 - 1), -(nn * 100 - 1) + 599);
+        : (-nn * 100, -nn * 100 + 600);
 
     final startJd = gregorianYearStartJd(startYear);
     final endJd = gregorianYearStartJd(endYear);
@@ -163,4 +147,14 @@ double gregorianYearStartJd(int year) {
       day + (153 * m + 2) ~/ 5 + 365 * y + y ~/ 4 - y ~/ 100 + y ~/ 400 - 32045;
   // Midnight UT = JD noon - 0.5.
   return jdn - 0.5;
+}
+
+/// Proleptic Gregorian year (astronomical numbering) containing [jd]. The
+/// inverse of [gregorianYearStartJd].
+int gregorianYearOf(double jd) {
+  // The mean-year estimate is never off by more than one.
+  final year = ((jd - gregorianYearStartJd(0)) / 365.2425).floor();
+  if (jd < gregorianYearStartJd(year)) return year - 1;
+  if (jd >= gregorianYearStartJd(year + 1)) return year + 1;
+  return year;
 }

@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Ninth House Studios LLC
+
+import 'dart:convert';
+
+import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
+
+/// In-memory [ManifestSource]. With no [fetchText] it is offline.
+class FakeManifestSource implements ManifestSource {
+  FakeManifestSource({
+    required this.bundledText,
+    this.cachedText,
+    this.fetchText,
+  });
+
+  final String bundledText;
+  final String? fetchText;
+  String? cachedText;
+
+  @override
+  Future<String> bundled() async => bundledText;
+
+  @override
+  Future<String?> cached() async => cachedText;
+
+  @override
+  Future<void> save(String manifest) async => cachedText = manifest;
+
+  @override
+  Future<String> fetch() async =>
+      fetchText ?? (throw const FormatException('offline'));
+}
+
+String manifestText(int revision, {List<Object?> files = const []}) =>
+    jsonEncode({'schema': 1, 'revision': revision, 'files': files});
+
+/// A planets entry for [filename].
+Map<String, Object?> manifestEntry(
+  String filename, {
+  int sizeBytes = 10,
+  String? sha256,
+}) => {
+  'filename': filename,
+  'family': 'planets',
+  'url': 'https://example.org/$filename',
+  'sizeBytes': sizeBytes,
+  'sha256': sha256 ?? 'a' * 64,
+};

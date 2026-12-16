@@ -13,6 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:swe_dashboard/core/ephe/bootstrap.dart';
+import 'package:swe_dashboard/core/ephe/filename_parser.dart';
+import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
+import 'package:swe_dashboard/core/ephe/scanner.dart';
+import 'package:swe_dashboard/core/ephe/types.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/display_format.dart';
 import 'package:swe_dashboard/core/persistence.dart';
@@ -40,8 +44,11 @@ import 'package:swe_dashboard/tabs/stars/stars_tab.dart';
 import 'package:swe_dashboard/theme/app_themes.dart';
 import 'package:swe_dashboard/widgets/context_bar/advanced_models_button.dart';
 import 'package:swe_dashboard/widgets/context_bar/context_bar.dart';
+import 'package:swe_dashboard/widgets/ephe_manager/ephe_manager_screen.dart';
 import 'package:swe_dashboard/widgets/flag_bar/flag_bar.dart';
 import 'package:swe_dashboard/widgets/result_card.dart';
+
+import 'fake_manifest_source.dart';
 
 // ── Viewport sizes ──
 
@@ -176,6 +183,33 @@ final heliacalResultOverride = heliacalResultProvider.overrideWith(
   (ref) => const CalcOk(fakeHeliacalResults),
 );
 
+/// The Ephemeris Manager with an out-of-date, an unlisted, an interrupted and
+/// a missing file, and a failed check for new ones.
+final epheManagerOverrides = [
+  manifestSourceProvider.overrideWithValue(
+    FakeManifestSource(
+      bundledText: manifestText(
+        1,
+        files: [manifestEntry('sepl_18.se1'), manifestEntry('sepl_54.se1')],
+      ),
+    ),
+  ),
+  ephemerisScanProvider.overrideWith(
+    (ref) async => EphemerisScan(
+      [
+        parseEpheFilename('sepl_18.se1', 484065)!,
+        parseEpheFilename('seplm102.se1', 484065)!,
+        parseEpheFilename(
+          'se00433s.se1',
+          9999,
+        )!.copyWith(status: EpheFileStatus.partial),
+      ],
+      DateTime(2026),
+      '/home/someone/.local/share/ephemeris-dashboard/ephe',
+    ),
+  ),
+];
+
 /// All overrides needed for tab-level tests.
 final tabOverrides = [
   planetsResultsOverride,
@@ -198,6 +232,11 @@ final List<WidgetCase> allWidgetCases = [
     name: 'advanced_models_dialog',
     widget: const AdvancedModelsDialog(),
     overrides: const [],
+  ),
+  (
+    name: 'ephemeris_manager',
+    widget: const EphemerisManagerScreen(),
+    overrides: epheManagerOverrides,
   ),
   (name: 'flag_bar', widget: const FlagBar(), overrides: const []),
   (name: 'result_card', widget: fakeResultCard(), overrides: const []),

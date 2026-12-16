@@ -15,6 +15,7 @@ class DownloadSpec {
     this.subdir = '',
     this.sizeBytes,
     this.md5,
+    this.sha256,
     this.sniffEphePayload = false,
     this.minSniffBytes = 16 * 1024,
   });
@@ -28,8 +29,11 @@ class DownloadSpec {
   final int? sizeBytes;
   final String? md5;
 
-  /// When [md5] is null, validate the finished payload as a Swiss Ephemeris
-  /// file (reject HTML error pages / truncated blobs). Callers with an md5 to
+  /// Lowercase hex digest. Takes precedence over [md5].
+  final String? sha256;
+
+  /// When neither hash is set, validate the finished payload as a Swiss Ephemeris
+  /// file (reject HTML error pages / truncated blobs). Callers with a hash to
   /// pin — including every atlas release — leave this false and rely on the
   /// hash instead.
   final bool sniffEphePayload;

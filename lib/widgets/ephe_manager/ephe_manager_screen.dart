@@ -11,9 +11,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/atlas/atlas.dart';
 import '../../core/atlas/atlas_catalog.dart';
+import '../../core/body_catalog.dart';
 import '../../core/ephe/catalog.dart';
 import '../../core/ephe/dir_provider.dart';
 import '../../core/ephe/downloader.dart';
+import '../../core/ephe/manifest.dart';
+import '../../core/ephe/manifest_provider.dart';
+import '../../core/ephe/outdated.dart';
 import '../../core/ephe/scanner.dart';
 import '../../core/ephe/types.dart';
 import '../../core/ephe/validation.dart';
@@ -66,6 +70,17 @@ class _EphemerisManagerScreenState
       );
     }
 
+    final manifestAsync = ref.watch(ephemerisManifestProvider);
+    return manifestAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Download list unreadable: $e')),
+      data: _buildWithManifest,
+    );
+  }
+
+  Widget _buildWithManifest(ManifestState manifestState) {
+    final manifest = manifestState.manifest;
+    final outdated = ref.watch(outdatedFilesProvider).value ?? const {};
     final scanAsync = ref.watch(ephemerisScanProvider);
     final settings = ref.watch(ephemerisDirectoryProvider);
     final resolved = ref.watch(resolvedEphePathProvider);
@@ -74,40 +89,84 @@ class _EphemerisManagerScreenState
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Scan failed: $e')),
       data: (scan) {
-        final allFiles = [..._buildAllFiles(scan)];
+        final seFiles = _collect(
+          scan,
+          manifest,
+          offered: (c) => _swissFamilies.contains(c.family),
+          installed: (f) =>
+              _swissFamilies.contains(f.family) ||
+              (f.family == BodyFamily.unknown &&
+                  f.status == EpheFileStatus.partial),
+        );
+        final jplFiles = _collect(
+          scan,
+          manifest,
+          offered: (c) => c.family == BodyFamily.jpl,
+          installed: (f) => f.family == BodyFamily.jpl,
+        );
+        final astFiles = _collect(
+          scan,
+          manifest,
+          offered: (c) =>
+              c.family == BodyFamily.numberedAsteroid && !_isComet(c.mpcNumber),
+          installed: (f) =>
+              f.family == BodyFamily.numberedAsteroid && !_isComet(f.mpcNumber),
+          compare: _byMpcNumber,
+        );
+        final satFiles = _collect(
+          scan,
+          manifest,
+          offered: (c) => c.family == BodyFamily.satellite,
+          installed: (f) => f.family == BodyFamily.satellite,
+        );
+        final cometFiles = _collect(
+          scan,
+          manifest,
+          offered: (c) => _isComet(c.mpcNumber),
+          installed: (f) => _isComet(f.mpcNumber),
+        );
+        final allFiles = [
+          ...seFiles,
+          ...jplFiles,
+          ...astFiles,
+          ...satFiles,
+          ...cometFiles,
+        ];
         // Drop stale selection IDs (files that no longer exist in the view).
         _selected.retainAll(allFiles.map((f) => f.filename).toSet());
-        final seFiles = _collectSeFiles(scan);
-        final jplFiles = _collectJplFiles(scan);
-        final astFiles = _collectAsteroidFiles(scan);
-        final satFiles = _collectSatelliteFiles(scan);
-        final cometFiles = _collectCometFiles(scan);
+        List<Widget> rows(List<EpheFile> files) => [
+          for (final f in files) _rowFor(f, manifest, outdated),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildAtlasSection(resolved),
             const Divider(height: 1),
-            if (_selected.isNotEmpty) _buildSelectionToolbar(allFiles),
-            _buildDirectoryHeader(settings, resolved ?? ''),
+            if (_selected.isNotEmpty)
+              _buildSelectionToolbar(allFiles, manifest, outdated),
+            _buildDirectoryHeader(settings, resolved ?? '', manifestState),
             const Divider(height: 1),
-            _sectionHeader('Swiss Ephemeris', seFiles),
-            for (final f in seFiles) _rowFor(f),
+            _sectionHeader('Swiss Ephemeris', seFiles, outdated),
+            ...rows(seFiles),
             const Divider(height: 1),
-            _sectionHeader('JPL', jplFiles),
-            for (final f in jplFiles) _rowFor(f),
+            _sectionHeader('JPL', jplFiles, outdated),
+            ...rows(jplFiles),
             const Divider(height: 1),
             _sectionHeader(
               'Asteroids',
               astFiles,
+              outdated,
               extraActions: _asteroidExtraActions(),
             ),
-            for (final f in astFiles) _rowFor(f),
+            ...rows(astFiles),
             const Divider(height: 1),
-            _sectionHeader('Planetary Moons', satFiles),
-            for (final f in satFiles) _rowFor(f),
-            const Divider(height: 1),
-            _sectionHeader('Comets', cometFiles),
-            for (final f in cometFiles) _rowFor(f),
+            _sectionHeader('Planetary Moons', satFiles, outdated),
+            ...rows(satFiles),
+            if (cometFiles.isNotEmpty) ...[
+              const Divider(height: 1),
+              _sectionHeader('Comets', cometFiles, outdated),
+              ...rows(cometFiles),
+            ],
           ],
         );
       },
@@ -336,39 +395,11 @@ class _EphemerisManagerScreenState
     }
   }
 
-  Iterable<EpheFile> _buildAllFiles(EphemerisScan scan) sync* {
-    final installedByName = {for (final f in scan.files) f.filename: f};
-    yield* scan.files.where(
-      (f) =>
-          f.family == BodyFamily.planets ||
-          f.family == BodyFamily.moon ||
-          f.family == BodyFamily.mainAsteroids ||
-          f.family == BodyFamily.numberedAsteroid ||
-          f.family == BodyFamily.satellite ||
-          f.family == BodyFamily.fixedStars ||
-          f.family == BodyFamily.jpl,
-    );
-    if (!installedByName.containsKey(fixedStarsCatalog.filename)) {
-      yield _catalogToMissing(fixedStarsCatalog);
-    }
-    yield* seCatalog
-        .where((c) => !installedByName.containsKey(c.filename))
-        .map(_catalogToMissing);
-    yield* jplCatalog
-        .where((c) => !installedByName.containsKey(c.filename))
-        .map(_catalogToMissing);
-    yield* asteroidCatalog
-        .where((c) => !installedByName.containsKey(c.filename))
-        .map(_catalogToMissing);
-    yield* satelliteCatalog
-        .where((c) => !installedByName.containsKey(c.filename))
-        .map(_catalogToMissing);
-    yield* cometCatalog
-        .where((c) => !installedByName.containsKey(c.filename))
-        .map(_catalogToMissing);
-  }
-
-  Widget _buildSelectionToolbar(List<EpheFile> allFiles) {
+  Widget _buildSelectionToolbar(
+    List<EpheFile> allFiles,
+    EphemerisManifest manifest,
+    Set<String> outdated,
+  ) {
     final selectedFiles = allFiles
         .where((f) => _selected.contains(f.filename))
         .toList();
@@ -387,7 +418,14 @@ class _EphemerisManagerScreenState
           (f) =>
               (statusOf(f) == EpheFileStatus.missing ||
                   statusOf(f) == EpheFileStatus.partial) &&
-              catalogEntryFor(f.filename) != null,
+              manifest.entryFor(f.filename) != null,
+        )
+        .toList();
+    final updatable = selectedFiles
+        .where(
+          (f) =>
+              statusOf(f) == EpheFileStatus.installed &&
+              outdated.contains(f.filename),
         )
         .toList();
 
@@ -395,7 +433,10 @@ class _EphemerisManagerScreenState
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             IconButton(
               tooltip: 'Clear selection',
@@ -403,14 +444,18 @@ class _EphemerisManagerScreenState
               onPressed: () => setState(_selected.clear),
             ),
             Text('${_selected.length} selected'),
-            const Spacer(),
             if (downloadable.isNotEmpty)
               FilledButton.tonalIcon(
                 onPressed: () => _handleBulkDownload(downloadable),
                 icon: const Icon(Icons.download, size: 16),
                 label: Text('Download ${downloadable.length}'),
               ),
-            const SizedBox(width: 8),
+            if (updatable.isNotEmpty)
+              FilledButton.tonalIcon(
+                onPressed: () => _handleBulkDownload(updatable),
+                icon: const Icon(Icons.update, size: 16),
+                label: Text('Update ${updatable.length}'),
+              ),
             if (deletable.isNotEmpty)
               FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -432,6 +477,7 @@ class _EphemerisManagerScreenState
   Widget _buildDirectoryHeader(
     EphemerisDirectorySettings settings,
     String resolvedPath,
+    ManifestState manifestState,
   ) {
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -440,15 +486,16 @@ class _EphemerisManagerScreenState
         children: [
           Row(
             children: [
-              Text(
-                'Current directory',
-                style: Theme.of(context).textTheme.labelMedium,
+              Expanded(
+                child: Text(
+                  'Current directory',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
               ),
-              const Spacer(),
               IconButton(
                 tooltip: 'Rescan',
                 icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () => ref.invalidate(ephemerisScanProvider),
+                onPressed: _filesChanged,
               ),
             ],
           ),
@@ -494,14 +541,44 @@ class _EphemerisManagerScreenState
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          _buildManifestStatus(manifestState),
         ],
       ),
     );
   }
 
+  Widget _buildManifestStatus(ManifestState s) {
+    final String text;
+    if (s.refreshing) {
+      text = 'Checking for new ephemeris files…';
+    } else if (s.error case final error?) {
+      text =
+          'Could not check for new files ($error). '
+          'Showing the last known list.';
+    } else {
+      text = 'Download list is up to date.';
+    }
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text(text, style: Theme.of(context).textTheme.bodySmall),
+        TextButton.icon(
+          onPressed: s.refreshing
+              ? null
+              : () => ref.read(ephemerisManifestProvider.notifier).refresh(),
+          icon: const Icon(Icons.sync, size: 16),
+          label: const Text('Check again'),
+        ),
+      ],
+    );
+  }
+
   Widget _sectionHeader(
     String label,
-    List<EpheFile> files, {
+    List<EpheFile> files,
+    Set<String> outdated, {
     List<Widget> extraActions = const [],
   }) {
     EpheFileStatus statusOf(EpheFile f) => _liveStatus[f.filename] ?? f.status;
@@ -516,6 +593,13 @@ class _EphemerisManagerScreenState
         )
         .toList();
     final hasSelectableMissing = missing.isNotEmpty;
+    final updatable = selectable
+        .where(
+          (f) =>
+              statusOf(f) == EpheFileStatus.installed &&
+              outdated.contains(f.filename),
+        )
+        .toList();
     final allSelectedHere =
         selectable.isNotEmpty &&
         selectable.every((f) => _selected.contains(f.filename));
@@ -564,51 +648,53 @@ class _EphemerisManagerScreenState
             icon: const Icon(Icons.download_for_offline_outlined, size: 16),
             label: const Text('Select missing'),
           ),
+          if (updatable.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => setState(
+                () => _selected.addAll(updatable.map((f) => f.filename)),
+              ),
+              icon: const Icon(Icons.update, size: 16),
+              label: Text('Select updates (${updatable.length})'),
+            ),
           ...extraActions,
         ],
       ),
     );
   }
 
-  List<EpheFile> _collectSeFiles(EphemerisScan scan) {
-    final installedByName = {for (final f in scan.files) f.filename: f};
-    final installed =
-        scan.files
-            .where(
-              (f) =>
-                  f.family == BodyFamily.planets ||
-                  f.family == BodyFamily.moon ||
-                  f.family == BodyFamily.mainAsteroids ||
-                  f.family == BodyFamily.fixedStars ||
-                  (f.status == EpheFileStatus.partial &&
-                      f.filename.endsWith('.se1')),
-            )
-            .toList()
-          ..sort((a, b) => a.filename.compareTo(b.filename));
-    final missing = seCatalog
-        .where((c) => !installedByName.containsKey(c.filename))
-        .map(_catalogToMissing)
-        .toList();
-    return [...installed, ...missing];
-  }
+  static const _swissFamilies = {
+    BodyFamily.planets,
+    BodyFamily.moon,
+    BodyFamily.mainAsteroids,
+    BodyFamily.fixedStars,
+  };
 
-  List<EpheFile> _collectJplFiles(EphemerisScan scan) {
-    final installedByName = {for (final f in scan.files) f.filename: f};
-    final installed =
-        scan.files
-            .where(
-              (f) =>
-                  f.family == BodyFamily.jpl ||
-                  (f.status == EpheFileStatus.partial &&
-                      f.filename.endsWith('.eph')),
-            )
-            .toList()
-          ..sort((a, b) => a.filename.compareTo(b.filename));
-    final missing = jplCatalog
-        .where((c) => !installedByName.containsKey(c.filename))
-        .map(_catalogToMissing)
-        .toList();
-    return [...installed, ...missing];
+  static bool _isComet(int? mpc) => mpc != null && isCometNumber(mpc);
+
+  static int _byMpcNumber(EpheFile a, EpheFile b) =>
+      (a.mpcNumber ?? 0).compareTo(b.mpcNumber ?? 0);
+
+  /// One section: the files on disk that [installed] admits, then what the
+  /// manifest offers beyond them. A file on disk is listed whether or not the
+  /// manifest still knows it.
+  List<EpheFile> _collect(
+    EphemerisScan scan,
+    EphemerisManifest manifest, {
+    required bool Function(CatalogEntry) offered,
+    required bool Function(EpheFile) installed,
+    int Function(EpheFile, EpheFile)? compare,
+  }) {
+    final onDisk = {for (final f in scan.files) f.filename};
+    final order =
+        compare ?? (EpheFile a, EpheFile b) => a.filename.compareTo(b.filename);
+    return [
+      ...scan.files.where(installed).toList()..sort(order),
+      ...manifest.entries
+          .where((c) => offered(c) && !onDisk.contains(c.filename))
+          .map(_catalogToMissing)
+          .toList()
+        ..sort(order),
+    ];
   }
 
   EpheFile _catalogToMissing(CatalogEntry c) => EpheFile(
@@ -623,73 +709,6 @@ class _EphemerisManagerScreenState
     sizeBytes: c.sizeBytes ?? 0,
     status: EpheFileStatus.missing,
   );
-
-  List<EpheFile> _collectAsteroidFiles(EphemerisScan scan) {
-    final installedByName = {for (final f in scan.files) f.filename: f};
-    final installed =
-        scan.files
-            .where(
-              (f) =>
-                  (f.family == BodyFamily.numberedAsteroid &&
-                      !_isCometMpc(f.mpcNumber)) ||
-                  (f.status == EpheFileStatus.partial &&
-                      RegExp(r'^se?\d+s?\.se1$').hasMatch(f.filename) &&
-                      !_isCometFile(f.filename)),
-            )
-            .toList()
-          ..sort((a, b) => (a.mpcNumber ?? 0).compareTo(b.mpcNumber ?? 0));
-    final missing =
-        asteroidCatalog
-            .where((c) => !installedByName.containsKey(c.filename))
-            .map(_catalogToMissing)
-            .toList()
-          ..sort((a, b) => (a.mpcNumber ?? 0).compareTo(b.mpcNumber ?? 0));
-    return [...installed, ...missing];
-  }
-
-  List<EpheFile> _collectSatelliteFiles(EphemerisScan scan) {
-    final installedByName = {for (final f in scan.files) f.filename: f};
-    final installed =
-        scan.files
-            .where(
-              (f) =>
-                  f.family == BodyFamily.satellite ||
-                  (f.status == EpheFileStatus.partial &&
-                      f.filename.startsWith('sepm9')),
-            )
-            .toList()
-          ..sort((a, b) => a.filename.compareTo(b.filename));
-    final missing =
-        satelliteCatalog
-            .where((c) => !installedByName.containsKey(c.filename))
-            .map(_catalogToMissing)
-            .toList()
-          ..sort((a, b) => a.filename.compareTo(b.filename));
-    return [...installed, ...missing];
-  }
-
-  List<EpheFile> _collectCometFiles(EphemerisScan scan) {
-    final installedByName = {for (final f in scan.files) f.filename: f};
-    final installed = scan.files.where((f) => _isCometFile(f.filename)).toList()
-      ..sort((a, b) => a.filename.compareTo(b.filename));
-    final missing =
-        cometCatalog
-            .where((c) => !installedByName.containsKey(c.filename))
-            .map(_catalogToMissing)
-            .toList()
-          ..sort((a, b) => a.filename.compareTo(b.filename));
-    return [...installed, ...missing];
-  }
-
-  static bool _isCometMpc(int? mpc) =>
-      mpc != null && mpc >= 999000 && mpc < 1000000;
-
-  static bool _isCometFile(String filename) {
-    final m = RegExp(r'^s?e?(\d+)s?\.se1$').firstMatch(filename);
-    if (m == null) return false;
-    final n = int.tryParse(m.group(1)!);
-    return n != null && n >= 999000 && n < 1000000;
-  }
 
   List<Widget> _asteroidExtraActions() {
     return [
@@ -806,13 +825,15 @@ class _EphemerisManagerScreenState
       effectiveTo = from + hardCap - 1;
     }
 
-    final scan = ref.read(ephemerisScanProvider).valueOrNull;
+    final manifest = _manifest;
+    if (manifest == null) return;
+    final scan = ref.read(ephemerisScanProvider).value;
     final installedByName = scan == null
         ? <String, EpheFile>{}
         : {for (final f in scan.files) f.filename: f};
     final files = <EpheFile>[];
     for (var mpc = from; mpc <= effectiveTo; mpc++) {
-      final entry = asteroidCatalogEntryFor(mpc);
+      final entry = manifest.asteroidEntryFor(mpc);
       if (entry == null) continue;
       if (installedByName.containsKey(entry.filename) &&
           installedByName[entry.filename]!.status == EpheFileStatus.installed) {
@@ -836,7 +857,17 @@ class _EphemerisManagerScreenState
     return File('$bundled/$filename').existsSync();
   }
 
-  Widget _rowFor(EpheFile f) {
+  EphemerisManifest? get _manifest =>
+      ref.read(ephemerisManifestProvider).value?.manifest;
+
+  /// Tell the app that files in the ephemeris directory changed: list them
+  /// again, and have the engine open them again.
+  void _filesChanged() {
+    ref.read(epheFilesRevisionProvider.notifier).state++;
+    ref.invalidate(ephemerisScanProvider);
+  }
+
+  Widget _rowFor(EpheFile f, EphemerisManifest manifest, Set<String> outdated) {
     final liveStatus = _liveStatus[f.filename] ?? f.status;
     final liveProgress = _progress[f.filename];
     final effective = f.copyWith(
@@ -846,8 +877,18 @@ class _EphemerisManagerScreenState
     final selectable = effective.status != EpheFileStatus.downloading;
     final isPartial = effective.status == EpheFileStatus.partial;
     final isBundled = _isBundledFile(f.filename);
+    final mpc = f.mpcNumber;
     return EpheFileRow(
       file: effective,
+      // Comets have no published source, so no manifest entry to name them.
+      displayName:
+          manifest.entryFor(f.filename)?.displayName ??
+          (mpc == null ? null : BodyCatalog.namedComets[mpc]),
+      onUpdate:
+          effective.status == EpheFileStatus.installed &&
+              outdated.contains(f.filename)
+          ? () => _handleDownload(effective)
+          : null,
       onDelete:
           !isBundled &&
               (effective.status == EpheFileStatus.installed ||
@@ -912,7 +953,7 @@ class _EphemerisManagerScreenState
     }
     if (!mounted) return;
     setState(() {});
-    ref.invalidate(ephemerisScanProvider);
+    _filesChanged();
     if (errors.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Some deletes failed: ${errors.join('; ')}')),
@@ -959,7 +1000,7 @@ class _EphemerisManagerScreenState
     if (dir == null) return;
     try {
       _deleteFileAndPart(dir, f);
-      ref.invalidate(ephemerisScanProvider);
+      _filesChanged();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -987,7 +1028,7 @@ class _EphemerisManagerScreenState
   }
 
   Future<void> _runDownload(EpheFile f) async {
-    final entry = catalogEntryFor(f.filename);
+    final entry = _manifest?.entryFor(f.filename);
     if (entry == null) return;
     final dir = ref.read(resolvedEphePathProvider);
     if (dir == null) return;
@@ -1016,16 +1057,24 @@ class _EphemerisManagerScreenState
         _progress.remove(f.filename);
         _cancels.remove(f.filename);
       });
-      ref.invalidate(ephemerisScanProvider);
-    } on DownloadFailed catch (e) {
+      _filesChanged();
+    } catch (e) {
+      // Broadly, as in [_runAtlasDownload]: file-system errors escape the
+      // downloader raw, and must not strand the row mid-download.
       if (!mounted) return;
       setState(() {
-        _liveStatus[f.filename] = EpheFileStatus.missing;
+        // A failed update leaves the installed file as it was.
+        if (f.status == EpheFileStatus.installed) {
+          _liveStatus.remove(f.filename);
+        } else {
+          _liveStatus[f.filename] = EpheFileStatus.missing;
+        }
         _progress.remove(f.filename);
         _cancels.remove(f.filename);
       });
       // User-initiated cancel — don't blast a scary "failed" snackbar.
       if (cancel.isCancelled) return;
+      final message = e is DownloadFailed ? e.message : '$e';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -1034,7 +1083,7 @@ class _EphemerisManagerScreenState
             duration: const Duration(seconds: 6),
             showCloseIcon: true,
             content: Text(
-              'Download failed (${f.filename}): ${_shortError(e.message)}',
+              'Download failed (${f.filename}): ${_shortError(message)}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1133,7 +1182,7 @@ class _EphemerisManagerScreenState
         if (!d.existsSync()) d.createSync(recursive: true);
       }
       await File(src).copy('$parent/${f.filename}');
-      ref.invalidate(ephemerisScanProvider);
+      _filesChanged();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
