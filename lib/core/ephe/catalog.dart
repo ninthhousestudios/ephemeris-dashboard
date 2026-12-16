@@ -306,7 +306,7 @@ const fixedStarsCatalog = CatalogEntry(
   filename: 'sefstars.txt',
   family: BodyFamily.fixedStars,
   url:
-      'https://raw.githubusercontent.com/ninthhousestudios/swe-dashboard/main/assets/ephe/sefstars.txt',
+      'https://raw.githubusercontent.com/ninthhousestudios/ephemeris-dashboard/master/assets/ephe/sefstars.txt',
   displayName: 'Fixed Stars Catalog',
 );
 
