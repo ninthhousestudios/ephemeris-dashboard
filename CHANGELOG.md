@@ -26,7 +26,7 @@
 - Downloaded or deleted ephemeris files take effect at once, instead of after the next settings change or restart
 - JPL files show the date range the file really covers (DE406e: -5410 to 5409)
 - Swiss Ephemeris files before year 0 were listed as starting a year late, so year -600 and similar dates wrongly showed "No Swiss file"
-- Comet files are no longer offered: their host removed them
+- The six comet files (67P, NEOWISE, Halley, ʻOumuamua, Hale-Bopp, West) download again; their old host had removed them
 - **Stars whose name starts with a number:** Swiss Ephemeris reads a star name beginning with a digit (e.g. "62 Sgr") as a line number in the star catalogue, and silently returned a different star ("62 Sgr" gave 80 UMa). Picking such a star from star search now looks it up by its catalogue designation. Add Star no longer creates digit-led search names and declines such custom names with an explanation; the star stays searchable by its long form ("Sagittarii62") or HIP number
 - **True Sidereal:** 62 Sagittarii, the edge star closing Sagittarius, uses the same catalogue entry (`,cSgr`) as the rest of the Ephemeris Dashboard family. Positions are unchanged; sets saved earlier keep working
 

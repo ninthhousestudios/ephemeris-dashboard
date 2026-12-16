@@ -128,7 +128,7 @@ void main() {
       }
     });
 
-    test('comets have no host', () {
+    test('comets do not come from the url template', () {
       expect(_parse([]).entryFor(asteroidFilenameFor(999044)), isNull);
     });
   });
@@ -153,6 +153,16 @@ void main() {
         // 1–4 are in the seas chunks, not in files of their own.
         if (mpc < 5) continue;
         expect(m.asteroidEntryFor(mpc)?.sha256, isNotNull, reason: '$mpc');
+      }
+    });
+
+    test('offers every comet the app has a chip for, under its name', () {
+      for (final MapEntry(key: mpc, value: name)
+          in BodyCatalog.namedComets.entries) {
+        final e = m.asteroidEntryFor(mpc);
+        expect(e?.displayName, name);
+        expect(e?.subdir, 'ast999');
+        expect(e?.sha256, isNotNull, reason: name);
       }
     });
 

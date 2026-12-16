@@ -880,7 +880,7 @@ class _EphemerisManagerScreenState
     final mpc = f.mpcNumber;
     return EpheFileRow(
       file: effective,
-      // Comets have no published source, so no manifest entry to name them.
+      // A manifest fetched before comets were published does not name them.
       displayName:
           manifest.entryFor(f.filename)?.displayName ??
           (mpc == null ? null : BodyCatalog.namedComets[mpc]),
