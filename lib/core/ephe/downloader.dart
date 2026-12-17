@@ -30,12 +30,8 @@ class DownloadFailed implements Exception {
   String toString() => 'DownloadFailed: $message';
 }
 
-/// Signature for "confirm large download" callback (user dialog).
-/// Must return true to proceed, false to abort.
-typedef ConfirmLargeDownload = Future<bool> Function(int sizeBytes);
-
-/// Files above this threshold require explicit user confirmation before
-/// any bytes leave the wire.
+/// Files above this threshold require explicit user confirmation, which
+/// whoever starts the download asks for.
 const int kLargeDownloadThreshold = 500 * 1024 * 1024;
 
 /// Minimum gap between [DownloadProgress] events emitted during an active
@@ -63,7 +59,6 @@ class EphemerisDownloader {
     required DownloadSpec spec,
     required String destDir,
     CancelToken? cancel,
-    ConfirmLargeDownload? confirmLargeDownload,
   }) {
     final controller = StreamController<DownloadProgress>();
 
@@ -82,10 +77,6 @@ class EphemerisDownloader {
       final finalPath = '$targetDir/${spec.filename}';
 
       final sizeHint = spec.sizeBytes ?? 0;
-      if (sizeHint > kLargeDownloadThreshold && confirmLargeDownload != null) {
-        final ok = await confirmLargeDownload(sizeHint);
-        if (!ok) throw const DownloadFailed('Cancelled by user.');
-      }
 
       // Surface a starting-progress tick so the UI doesn't sit at 0
       // with no signal if the server stalls before first bytes.

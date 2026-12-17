@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:async';
 import 'dart:io';
 
-import 'package:dio/dio.dart' show CancelToken;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -15,6 +15,7 @@ import '../../core/body_catalog.dart';
 import '../../core/ephe/catalog.dart';
 import '../../core/ephe/dir_provider.dart';
 import '../../core/ephe/downloader.dart';
+import '../../core/ephe/downloads.dart';
 import '../../core/ephe/manifest.dart';
 import '../../core/ephe/manifest_provider.dart';
 import '../../core/ephe/outdated.dart';
@@ -37,23 +38,7 @@ class EphemerisManagerScreen extends ConsumerStatefulWidget {
 
 class _EphemerisManagerScreenState
     extends ConsumerState<EphemerisManagerScreen> {
-  final Map<String, double> _progress = {};
-  final Map<String, EpheFileStatus> _liveStatus = {};
   final Set<String> _selected = {};
-  final Map<String, CancelToken> _cancels = {};
-
-  @override
-  void dispose() {
-    // If the user closes the tab (or app) mid-download, explicitly cancel
-    // every in-flight request. Otherwise dio keeps writing bytes into the
-    // .part file in the background and our progress state is orphaned.
-    for (final token in _cancels.values) {
-      if (!token.isCancelled) token.cancel('manager screen disposed');
-    }
-    _cancels.clear();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     if (kIsWeb) {
@@ -161,6 +146,7 @@ class _EphemerisManagerScreenState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _buildDownloadsBar(),
             _buildAtlasSection(resolved),
             const Divider(height: 1),
             if (_selected.isNotEmpty)
@@ -208,6 +194,32 @@ class _EphemerisManagerScreenState
           ],
         );
       },
+    );
+  }
+
+  /// Downloads go on when this screen is left, and may include files that have
+  /// no row here (an asteroid range), so there is one place to stop them all.
+  Widget _buildDownloadsBar() {
+    final active = ref
+        .watch(downloadsProvider)
+        .values
+        .where((d) => d.isActive)
+        .length;
+    if (active < 2) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text('$active files left to download'),
+          TextButton.icon(
+            onPressed: () => ref.read(downloadsProvider.notifier).cancelAll(),
+            icon: const Icon(Icons.close, size: 16),
+            label: const Text('Cancel all'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -318,10 +330,12 @@ class _EphemerisManagerScreenState
   }
 
   Widget _atlasRow(String? dir, AtlasRelease r) {
-    final downloading = _liveStatus[r.filename] == EpheFileStatus.downloading;
+    final path = downloadPath(dir ?? '', atlasSubdir, r.filename);
+    final download = ref.watch(downloadsProvider)[path];
+    final downloading = download?.isActive ?? false;
     final installed = _isAtlasInstalled(dir, r);
     final sizeMb = (r.sizeBytes / (1024 * 1024)).toStringAsFixed(1);
-    final progress = _progress[r.filename];
+    final progress = download?.progress ?? 0;
 
     final Widget trailing;
     if (downloading) {
@@ -333,13 +347,13 @@ class _EphemerisManagerScreenState
             height: 20,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              value: (progress ?? 0) > 0 ? progress : null,
+              value: progress > 0 ? progress : null,
             ),
           ),
           IconButton(
             tooltip: 'Cancel',
             icon: const Icon(Icons.close),
-            onPressed: () => _handleAtlasCancel(dir, r),
+            onPressed: () => ref.read(downloadsProvider.notifier).cancel(path),
           ),
         ],
       );
@@ -353,7 +367,11 @@ class _EphemerisManagerScreenState
       trailing = IconButton(
         tooltip: 'Download',
         icon: const Icon(Icons.download_outlined),
-        onPressed: dir == null ? null : () => _runAtlasDownload(dir, r),
+        onPressed: dir == null
+            ? null
+            : () => ref
+                  .read(downloadsProvider.notifier)
+                  .start(DownloadRequest.atlas(r, dir)),
       );
     }
 
@@ -374,82 +392,6 @@ class _EphemerisManagerScreenState
   bool _isAtlasInstalled(String? dir, AtlasRelease r) {
     if (dir == null) return false;
     return File('$dir/$atlasSubdir/${r.filename}').existsSync();
-  }
-
-  Future<void> _runAtlasDownload(String dir, AtlasRelease r) async {
-    final downloader = ref.read(downloaderProvider);
-    final cancel = CancelToken();
-    setState(() {
-      _liveStatus[r.filename] = EpheFileStatus.downloading;
-      _progress[r.filename] = 0;
-      _cancels[r.filename] = cancel;
-    });
-
-    try {
-      await for (final p in downloader.download(
-        spec: r.toDownloadSpec(),
-        destDir: dir,
-        cancel: cancel,
-      )) {
-        if (!mounted) return;
-        setState(() => _progress[r.filename] = p.fraction);
-      }
-      if (!mounted) return;
-      // Atlas files aren't scanned; the search gazetteer is the only consumer.
-      ref.invalidate(atlasProvider);
-    } catch (e) {
-      // Catch broadly: the shared downloader surfaces DownloadFailed, but raw
-      // FileSystemException can also escape (atlas/ createSync, .part md5
-      // openRead, final rename — e.g. a read-only ephe dir). Either way the
-      // row must not be stranded mid-download.
-      if (!mounted || cancel.isCancelled) return;
-      final message = e is DownloadFailed ? e.message : e.toString();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 6),
-            showCloseIcon: true,
-            content: Text(
-              'Atlas download failed (${r.displayName}): '
-              '${_shortError(message)}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            action: SnackBarAction(
-              label: 'Retry',
-              onPressed: () => _runAtlasDownload(dir, r),
-            ),
-          ),
-        );
-    } finally {
-      // Clear live state on every terminal outcome (success, DownloadFailed,
-      // raw FS error, cancel) so a row never keeps a dead spinner + cancel
-      // token.
-      if (mounted) {
-        setState(() {
-          _liveStatus.remove(r.filename);
-          _progress.remove(r.filename);
-          _cancels.remove(r.filename);
-        });
-      }
-    }
-  }
-
-  void _handleAtlasCancel(String? dir, AtlasRelease r) {
-    final token = _cancels[r.filename];
-    if (token != null && !token.isCancelled) token.cancel('user-cancelled');
-    if (dir != null) {
-      final part = File('$dir/$atlasSubdir/${r.filename}.part');
-      if (part.existsSync()) {
-        try {
-          part.deleteSync();
-        } catch (_) {
-          /* best-effort */
-        }
-      }
-    }
   }
 
   Future<void> _deleteAtlasRelease(String? dir, AtlasRelease r) async {
@@ -518,28 +460,27 @@ class _EphemerisManagerScreenState
     final selectedFiles = allFiles
         .where((f) => _selected.contains(f.filename))
         .toList();
-    EpheFileStatus statusOf(EpheFile f) => _liveStatus[f.filename] ?? f.status;
     final deletable = selectedFiles
         .where(
           (f) =>
               !_isProtected(f, scan) &&
-              (statusOf(f) == EpheFileStatus.installed ||
-                  statusOf(f) == EpheFileStatus.corrupt ||
-                  statusOf(f) == EpheFileStatus.partial),
+              (_statusOf(f) == EpheFileStatus.installed ||
+                  _statusOf(f) == EpheFileStatus.corrupt ||
+                  _statusOf(f) == EpheFileStatus.partial),
         )
         .toList();
     final downloadable = selectedFiles
         .where(
           (f) =>
-              (statusOf(f) == EpheFileStatus.missing ||
-                  statusOf(f) == EpheFileStatus.partial) &&
+              (_statusOf(f) == EpheFileStatus.missing ||
+                  _statusOf(f) == EpheFileStatus.partial) &&
               manifest.entryFor(f.filename) != null,
         )
         .toList();
     final updatable = selectedFiles
         .where(
           (f) =>
-              statusOf(f) == EpheFileStatus.installed &&
+              _statusOf(f) == EpheFileStatus.installed &&
               outdated.contains(f.filename),
         )
         .toList();
@@ -561,13 +502,13 @@ class _EphemerisManagerScreenState
             Text('${_selected.length} selected'),
             if (downloadable.isNotEmpty)
               FilledButton.tonalIcon(
-                onPressed: () => _handleBulkDownload(downloadable),
+                onPressed: () => _download(downloadable),
                 icon: const Icon(Icons.download, size: 16),
                 label: Text('Download ${downloadable.length}'),
               ),
             if (updatable.isNotEmpty)
               FilledButton.tonalIcon(
-                onPressed: () => _handleBulkDownload(updatable),
+                onPressed: () => _download(updatable),
                 icon: const Icon(Icons.update, size: 16),
                 label: Text('Update ${updatable.length}'),
               ),
@@ -696,22 +637,21 @@ class _EphemerisManagerScreenState
     Set<String> outdated, {
     List<Widget> extraActions = const [],
   }) {
-    EpheFileStatus statusOf(EpheFile f) => _liveStatus[f.filename] ?? f.status;
     final selectable = files
-        .where((f) => statusOf(f) != EpheFileStatus.downloading)
+        .where((f) => _statusOf(f) != EpheFileStatus.downloading)
         .toList();
     final missing = selectable
         .where(
           (f) =>
-              statusOf(f) == EpheFileStatus.missing ||
-              statusOf(f) == EpheFileStatus.partial,
+              _statusOf(f) == EpheFileStatus.missing ||
+              _statusOf(f) == EpheFileStatus.partial,
         )
         .toList();
     final hasSelectableMissing = missing.isNotEmpty;
     final updatable = selectable
         .where(
           (f) =>
-              statusOf(f) == EpheFileStatus.installed &&
+              _statusOf(f) == EpheFileStatus.installed &&
               outdated.contains(f.filename),
         )
         .toList();
@@ -967,7 +907,7 @@ class _EphemerisManagerScreenState
       );
       return;
     }
-    await _handleBulkDownload(files);
+    await _download(files);
   }
 
   /// Whether deleting [f] is not offered: the app ships it, so the next launch
@@ -983,12 +923,21 @@ class _EphemerisManagerScreenState
   EphemerisManifest? get _manifest =>
       ref.read(ephemerisManifestProvider).value?.manifest;
 
-  /// Tell the app that files in the ephemeris directory changed: list them
-  /// again, and have the engine open them again.
-  void _filesChanged() {
-    ref.read(epheFilesRevisionProvider.notifier).state++;
-    ref.invalidate(ephemerisScanProvider);
-  }
+  void _filesChanged() => ref.read(epheFilesChangedProvider)();
+
+  String _pathOf(EpheFile f) => downloadPath(
+    ref.read(resolvedEphePathProvider) ?? '',
+    f.subdir,
+    f.filename,
+  );
+
+  /// For use while building: watches.
+  DownloadState? _downloadOf(EpheFile f) =>
+      ref.watch(downloadsProvider)[_pathOf(f)];
+
+  /// For use while building: watches.
+  EpheFileStatus _statusOf(EpheFile f) =>
+      _downloadOf(f)?.isActive ?? false ? EpheFileStatus.downloading : f.status;
 
   Widget _rowFor(
     EpheFile f,
@@ -996,11 +945,10 @@ class _EphemerisManagerScreenState
     EphemerisManifest manifest,
     Set<String> outdated,
   ) {
-    final liveStatus = _liveStatus[f.filename] ?? f.status;
-    final liveProgress = _progress[f.filename];
+    final download = _downloadOf(f);
     final effective = f.copyWith(
-      status: liveStatus,
-      downloadProgress: liveProgress,
+      status: _statusOf(f),
+      downloadProgress: download is DownloadError ? null : download?.progress,
     );
     final selectable = effective.status != EpheFileStatus.downloading;
     final isPartial = effective.status == EpheFileStatus.partial;
@@ -1016,7 +964,7 @@ class _EphemerisManagerScreenState
       onUpdate:
           effective.status == EpheFileStatus.installed &&
               outdated.contains(f.filename)
-          ? () => _handleDownload(effective)
+          ? () => _download([f])
           : null,
       onDelete:
           !isProtected &&
@@ -1026,13 +974,13 @@ class _EphemerisManagerScreenState
           ? () => _handleDelete(effective)
           : null,
       onDownload: effective.status == EpheFileStatus.missing || isPartial
-          ? () => _handleDownload(effective)
+          ? () => _download([f])
           : null,
       onDropIn: effective.status == EpheFileStatus.missing
           ? () => _handleDropIn(effective)
           : null,
       onCancel: effective.status == EpheFileStatus.downloading
-          ? () => _handleCancel(effective)
+          ? () => ref.read(downloadsProvider.notifier).cancel(_pathOf(f))
           : null,
       selected: _selected.contains(f.filename),
       onSelectedChanged: selectable
@@ -1092,19 +1040,6 @@ class _EphemerisManagerScreenState
     }
   }
 
-  Future<void> _handleBulkDownload(List<EpheFile> files) async {
-    final prefs = ref.read(sharedPrefsProvider);
-    final accepted = await maybeShowLicenseNotice(context, prefs);
-    if (!accepted || !mounted) return;
-    // Serialize to keep bandwidth predictable and UI tidy.
-    for (final f in files) {
-      if (!mounted) return;
-      await _runDownload(f);
-      _selected.remove(f.filename);
-      if (mounted) setState(() {});
-    }
-  }
-
   Future<void> _handleDelete(EpheFile f) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1151,111 +1086,33 @@ class _EphemerisManagerScreenState
     if (part.existsSync()) part.deleteSync();
   }
 
-  Future<void> _handleDownload(EpheFile f) async {
+  /// Ask what has to be asked, then hand [files] to the app-wide downloads.
+  Future<void> _download(List<EpheFile> files) async {
     final prefs = ref.read(sharedPrefsProvider);
     final accepted = await maybeShowLicenseNotice(context, prefs);
     if (!accepted || !mounted) return;
-    await _runDownload(f);
-  }
-
-  Future<void> _runDownload(EpheFile f) async {
-    final entry = _manifest?.entryFor(f.filename);
-    if (entry == null) return;
     final dir = ref.read(resolvedEphePathProvider);
     if (dir == null) return;
 
-    final downloader = ref.read(downloaderProvider);
-    final cancel = CancelToken();
-    setState(() {
-      _liveStatus[f.filename] = EpheFileStatus.downloading;
-      _progress[f.filename] = 0;
-      _cancels[f.filename] = cancel;
-    });
-
-    try {
-      await for (final p in downloader.download(
-        spec: entry.toDownloadSpec(),
-        destDir: dir,
-        cancel: cancel,
-        confirmLargeDownload: (size) => _confirmLarge(entry.filename, size),
-      )) {
+    final requests = <DownloadRequest>[];
+    for (final f in files) {
+      final entry = _manifest?.entryFor(f.filename);
+      if (entry == null) continue;
+      final size = entry.sizeBytes ?? 0;
+      if (size > kLargeDownloadThreshold) {
+        final ok = await _confirmLarge(entry.filename, size);
         if (!mounted) return;
-        setState(() => _progress[f.filename] = p.fraction);
+        if (!ok) continue;
       }
-      if (!mounted) return;
-      setState(() {
-        _liveStatus.remove(f.filename);
-        _progress.remove(f.filename);
-        _cancels.remove(f.filename);
-      });
-      _filesChanged();
-    } catch (e) {
-      // Broadly, as in [_runAtlasDownload]: file-system errors escape the
-      // downloader raw, and must not strand the row mid-download.
-      if (!mounted) return;
-      setState(() {
-        // A failed update leaves the installed file as it was.
-        if (f.status == EpheFileStatus.installed) {
-          _liveStatus.remove(f.filename);
-        } else {
-          _liveStatus[f.filename] = EpheFileStatus.missing;
-        }
-        _progress.remove(f.filename);
-        _cancels.remove(f.filename);
-      });
-      // User-initiated cancel — don't blast a scary "failed" snackbar.
-      if (cancel.isCancelled) return;
-      final message = e is DownloadFailed ? e.message : '$e';
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 6),
-            showCloseIcon: true,
-            content: Text(
-              'Download failed (${f.filename}): ${_shortError(message)}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            action: SnackBarAction(
-              label: 'Retry',
-              onPressed: () => _runDownload(f),
-            ),
-          ),
-        );
+      requests.add(DownloadRequest.ephemeris(entry, dir));
     }
-  }
-
-  Future<void> _handleCancel(EpheFile f) async {
-    final token = _cancels[f.filename];
-    if (token != null && !token.isCancelled) {
-      token.cancel('user-cancelled');
+    setState(() => _selected.removeAll(files.map((f) => f.filename)));
+    final downloads = ref.read(downloadsProvider.notifier);
+    if (requests.length == 1) {
+      unawaited(downloads.start(requests.single));
+    } else {
+      downloads.enqueue(requests);
     }
-    // Delete the stale .part so the next retry starts fresh rather than
-    // resuming a possibly-bogus partial (e.g. 404 HTML written to disk).
-    final dir = ref.read(resolvedEphePathProvider);
-    if (dir != null) {
-      final parent = f.subdir.isEmpty ? dir : '$dir/${f.subdir}';
-      final part = File('$parent/${f.filename}.part');
-      if (part.existsSync()) {
-        try {
-          part.deleteSync();
-        } catch (_) {
-          /* best-effort */
-        }
-      }
-    }
-  }
-
-  /// Dio tacks a multi-paragraph MDN blurb onto HTTP-status errors.
-  /// Keep just the first line so the snackbar stays dismissible.
-  String _shortError(String raw) {
-    final firstLine = raw.split('\n').first.trim();
-    const maxLen = 160;
-    return firstLine.length > maxLen
-        ? '${firstLine.substring(0, maxLen)}…'
-        : firstLine;
   }
 
   Future<bool> _confirmLarge(String filename, int size) async {

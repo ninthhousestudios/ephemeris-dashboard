@@ -1,44 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
-import 'package:dio/dio.dart';
-import 'package:flutter/material.dart' show AlertDialog, FilledButton, Size;
+import 'dart:ui' show AppExitResponse;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/ephe/bootstrap.dart';
-import 'package:swe_dashboard/core/ephe/download_spec.dart';
 import 'package:swe_dashboard/core/ephe/downloader.dart';
+import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
+import 'package:swe_dashboard/widgets/download_host.dart';
 import 'package:swe_dashboard/widgets/ephe_manager/ephe_manager_screen.dart';
 
+import '../support/fake_downloader.dart';
+import '../support/fake_manifest_source.dart';
 import '../support/widget_fixtures.dart';
 
-class _RecordingDownloader extends EphemerisDownloader {
-  _RecordingDownloader() : super(Dio());
-  final requested = <DownloadSpec>[];
-
-  @override
-  Stream<DownloadProgress> download({
-    required DownloadSpec spec,
-    required String destDir,
-    CancelToken? cancel,
-    ConfirmLargeDownload? confirmLargeDownload,
-  }) {
-    requested.add(spec);
-    return Stream.error(const DownloadFailed('SHA-256 mismatch.'));
-  }
-}
-
 void main() {
-  late _RecordingDownloader downloader;
+  late FakeDownloader downloader;
+  final onManagerTab = StateProvider((ref) => true);
 
   Future<void> pump(
     WidgetTester tester, {
     Size size = kDesktop,
     double textScale = 1,
+    int? sizeBytes,
   }) async {
-    downloader = _RecordingDownloader();
+    downloader = FakeDownloader();
     await pumpAppWidget(
       tester,
-      const EphemerisManagerScreen(),
+      DownloadHost(
+        child: Consumer(
+          builder: (_, ref, _) => ref.watch(onManagerTab)
+              ? const EphemerisManagerScreen()
+              : const Text('another tab'),
+        ),
+      ),
       size: size,
       textScale: textScale,
       isLight: true,
@@ -54,6 +51,15 @@ void main() {
           ),
         ),
         downloaderProvider.overrideWithValue(downloader),
+        if (sizeBytes != null)
+          manifestSourceProvider.overrideWithValue(
+            FakeManifestSource(
+              bundledText: manifestText(
+                1,
+                files: [manifestEntry('sepl_54.se3', sizeBytes: sizeBytes)],
+              ),
+            ),
+          ),
       ],
     );
     await tester.pumpAndSettle();
@@ -130,8 +136,79 @@ void main() {
     // The first download asks to accept the licence.
     await tester.tap(find.text('I understand'));
     await tester.pumpAndSettle();
+    expect(find.text('Update available'), findsNothing);
+    downloader.fail('sepl_18.se1', const DownloadFailed('SHA-256 mismatch.'));
+    await tester.pumpAndSettle();
     expect(downloader.requested.single.filename, 'sepl_18.se1');
     expect(find.text('Update available'), findsOneWidget);
     expect(find.textContaining('SHA-256 mismatch.'), findsOneWidget);
   });
+
+  /// Starts both missing .se3 files, then leaves the tab.
+  Future<void> downloadTwoAndLeave(WidgetTester tester) async {
+    await pump(tester);
+    final select = find.text('Select missing').first;
+    await tester.ensureVisible(select);
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    final download = find.text('Download 2');
+    await tester.ensureVisible(download);
+    await tester.tap(download);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I understand'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 files left to download'), findsOneWidget);
+    setManagerTab(tester, onManagerTab, open: false);
+    await tester.pumpAndSettle();
+    expect(find.text('another tab'), findsOneWidget);
+  }
+
+  testWidgets('downloads go on, and report failure, on another tab', (
+    tester,
+  ) async {
+    await downloadTwoAndLeave(tester);
+    final first = downloader.filenames.single;
+    downloader.fail(first, const DownloadFailed('HTTP 404'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('HTTP 404'), findsOneWidget);
+    expect(downloader.filenames, hasLength(2));
+
+    setManagerTab(tester, onManagerTab, open: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel'), findsOneWidget);
+  });
+
+  testWidgets('closing the app stops them', (tester) async {
+    await downloadTwoAndLeave(tester);
+    final response = await tester.binding.handleRequestAppExit();
+    expect(response, AppExitResponse.exit);
+    expect(downloader.transfers.values.single.isClosed, isTrue);
+    expect(downloader.filenames, hasLength(1));
+  });
+
+  testWidgets('a very large file is downloaded only if confirmed', (
+    tester,
+  ) async {
+    await pump(tester, sizeBytes: kLargeDownloadThreshold + 1);
+    final button = find.widgetWithText(FilledButton, 'Download').first;
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I understand'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(downloader.requested, isEmpty);
+  });
+}
+
+void setManagerTab(
+  WidgetTester tester,
+  StateProvider<bool> provider, {
+  required bool open,
+}) {
+  final scope = ProviderScope.containerOf(
+    tester.element(find.byType(DownloadHost)),
+  );
+  scope.read(provider.notifier).state = open;
 }

@@ -173,6 +173,15 @@ EpheFile _probeJplFile(String rootDir, EpheFile parsed) {
 /// replaced or deleted one reaches Calculations only through a new engine.
 final epheFilesRevisionProvider = StateProvider<int>((ref) => 0);
 
+/// Call after files in the ephemeris directory changed: lists them again, and
+/// has the engine open them again.
+final epheFilesChangedProvider = Provider<void Function()>(
+  (ref) => () {
+    ref.read(epheFilesRevisionProvider.notifier).state++;
+    ref.invalidate(ephemerisScanProvider);
+  },
+);
+
 final ephemerisScanProvider = FutureProvider<EphemerisScan>((ref) async {
   final path = ref.watch(resolvedEphePathProvider);
   if (path == null) {

@@ -3,8 +3,11 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-16 (swe-dashboard/141: the download list is a published
-manifest, not code. See "Download manifest" below).
+Last updated: 2026-12-17 (swe-dashboard/146: downloads are app-wide state in
+core, not the manager screen's. See "Downloads" below).
+
+Earlier (swe-dashboard/141: the download list is a published manifest, not
+code. See "Download manifest" below).
 
 Earlier (swe-dashboard/112: the Context UTC offset is now a
 *derived* projection of a linked IANA time zone — `ContextBarState.timeZoneId`
@@ -266,11 +269,24 @@ app release; a new file *format* does, and older versions skip its family.
 | `jpl_header.dart` | `readJplSpan` | Date range of an installed `.eph`, from the file itself. |
 
 `epheFilesRevisionProvider` (`scanner.dart`) is bumped when files change under
-the running app. It is part of `AppliedGlobals`, because the engine opens its
+the running app, by calling `epheFilesChangedProvider`, which also rescans. It is part of `AppliedGlobals`, because the engine opens its
 files when it is created and otherwise never sees a new or replaced one.
 
 Refresh the bundled snapshot before a release with
 `tool/update_manifest_snapshot.sh`.
+
+### Downloads (swe-dashboard/146)
+
+| File | Key symbols | Role |
+|------|-------------|------|
+| `core/ephe/downloads.dart` | `downloadsProvider` (`DownloadsNotifier`), `DownloadRequest`, `DownloadState`, `DownloadKind` | Every queued, running and failed download, by destination path. Any screen can `start`, `enqueue` (one at a time), `cancel` or watch. `DownloadKind` decides what is refreshed afterwards: engine and scan, or the atlas. |
+| `core/ephe/downloader.dart` | `EphemerisDownloader` | One transfer: curl or dio, resume, checksum. |
+| `widgets/download_host.dart` | `DownloadHost` | Wraps the shell: reports failures on any tab, stops downloads on app exit. |
+
+Downloads survive leaving the Ephemeris Manager. Cancelling discards the partial
+file; closing the app keeps it, so the download can resume. The notifier never
+asks the user anything: the licence notice and the confirmation above
+`kLargeDownloadThreshold` are the caller's to show first.
 
 A **miss** and a **failure** are different things, and the value keeps them
 apart (swe-dashboard/90). A miss is how staging normally narrows down — most

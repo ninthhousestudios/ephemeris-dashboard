@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'theme/app_themes.dart';
 import 'theme/theme_provider.dart';
 import 'layout/app_shell.dart';
+import 'widgets/download_host.dart';
 
 class SweDashboardApp extends ConsumerWidget {
   const SweDashboardApp({super.key});
@@ -38,7 +39,10 @@ class SweDashboardApp extends ConsumerWidget {
           const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
               zoomReset(ref),
         },
-        child: const Focus(autofocus: true, child: AppShell()),
+        child: const Focus(
+          autofocus: true,
+          child: DownloadHost(child: AppShell()),
+        ),
       ),
     );
   }

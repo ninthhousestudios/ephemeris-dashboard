@@ -161,22 +161,4 @@ void main() {
     expect(out.existsSync(), isTrue);
     expect(out.readAsBytesSync(), payload);
   });
-
-  test('large-download callback can cancel before any bytes move', () async {
-    final dl = EphemerisDownloader(Dio());
-    const entry = CatalogEntry(
-      filename: 'huge.eph',
-      family: BodyFamily.jpl,
-      url: 'http://127.0.0.1:1/nope', // should never be hit
-      sizeBytes: kLargeDownloadThreshold + 1,
-    );
-    await expectLater(() async {
-      await for (final _ in dl.download(
-        spec: entry.toDownloadSpec(),
-        destDir: tmp.path,
-        confirmLargeDownload: (_) async => false,
-      )) {}
-    }, throwsA(isA<DownloadFailed>()));
-    expect(File('${tmp.path}/huge.eph.part').existsSync(), isFalse);
-  });
 }
