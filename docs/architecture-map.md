@@ -253,6 +253,35 @@ probes.dart         ← EpheProbe taxonomy + nativeEpheProbes(PlatformFacts) —
 | `sefstars_file.dart` | `appendToSefstars`, `fixPrefixOrder`, `starNameKey` | Adds lines to `sefstars.txt`, reordering when needed so no name follows a longer name of another star. Our engine matches exactly and doesn't need this; C's legacy `swe_fixstar` on a shared directory does. |
 | `star_catalog_update.dart` | `mergeStarCatalog`, `updateStarCatalogFile`, `writeStarCatalog` | Updates the managed `sefstars.txt` on every native launch, keeping the user's stars: any line not in the bundled file or `assets/star_catalog/retired-lines.txt` is theirs, and theirs win a name clash. Change the bundled file only via `tool/update_star_catalog.dart`, which records dropped lines. A custom ephe directory or a symlinked file is never touched. |
 
+A **miss** and a **failure** are different things, and the value keeps them
+apart (swe-dashboard/90). A miss is how staging normally narrows down — most
+probes miss on any platform, and a build that legitimately ships no ephemeris
+files misses every one. A failure means something broke: a corrupt package
+config, an asset that would not extract. Each probe classifies its own errors
+in `_execute`, because only the probe knows which is which; a blanket catch
+one level up cannot tell them apart, and reporting both as "no ephemeris
+files" is what made a packaging regression invisible.
+
+Staging never aborts startup — Moshier is a real ephemeris, so a broken probe
+leaves a usable app. Failures are collected, logged via `debugPrint`, carried
+on `EpheBootstrap.failures`, and shown in the Config tab's library info.
+`hasEpheFiles == false` does not imply healthy; check `stagingFailed`.
+
+`main()` awaits `bootstrapEpheSource()` once and installs the result via
+`epheBootstrapProvider.overrideWithValue` (the `sharedPrefsProvider` pattern).
+The provider throws when unset, so a scope that forgets the override fails
+loudly instead of silently reporting "no ephemeris files". Widget tests get it
+from `epheBootstrapOverride` in `test/support/widget_fixtures.dart`.
+
+`stageEpheSource` is the single name that must exist on both sides of the
+conditional import, and its return type is checked at the call site — a
+drifting stub is a compile error, not a runtime surprise.
+
+Consumers read the value, never a global: `resolvedEphePathProvider` and
+`ephemerisScanProvider` (`ephe/`), `contextBarProvider` (injects `hasEpheFiles`
+into `ContextBarNotifier`), `libraryInfoProvider` (config tab), and the
+Ephemeris Manager screen.
+
 ### Download manifest (swe-dashboard/141)
 
 What the Ephemeris Manager offers for download is data published by
@@ -288,34 +317,10 @@ file; closing the app keeps it, so the download can resume. The notifier never
 asks the user anything: the licence notice and the confirmation above
 `kLargeDownloadThreshold` are the caller's to show first.
 
-A **miss** and a **failure** are different things, and the value keeps them
-apart (swe-dashboard/90). A miss is how staging normally narrows down — most
-probes miss on any platform, and a build that legitimately ships no ephemeris
-files misses every one. A failure means something broke: a corrupt package
-config, an asset that would not extract. Each probe classifies its own errors
-in `_execute`, because only the probe knows which is which; a blanket catch
-one level up cannot tell them apart, and reporting both as "no ephemeris
-files" is what made a packaging regression invisible.
-
-Staging never aborts startup — Moshier is a real ephemeris, so a broken probe
-leaves a usable app. Failures are collected, logged via `debugPrint`, carried
-on `EpheBootstrap.failures`, and shown in the Config tab's library info.
-`hasEpheFiles == false` does not imply healthy; check `stagingFailed`.
-
-`main()` awaits `bootstrapEpheSource()` once and installs the result via
-`epheBootstrapProvider.overrideWithValue` (the `sharedPrefsProvider` pattern).
-The provider throws when unset, so a scope that forgets the override fails
-loudly instead of silently reporting "no ephemeris files". Widget tests get it
-from `epheBootstrapOverride` in `test/support/widget_fixtures.dart`.
-
-`stageEpheSource` is the single name that must exist on both sides of the
-conditional import, and its return type is checked at the call site — a
-drifting stub is a compile error, not a runtime surprise.
-
-Consumers read the value, never a global: `resolvedEphePathProvider` and
-`ephemerisScanProvider` (`ephe/`), `contextBarProvider` (injects `hasEpheFiles`
-into `ContextBarNotifier`), `libraryInfoProvider` (config tab), and the
-Ephemeris Manager screen.
+A file from `start` reaches the engine (`epheFilesChangedProvider`) as soon as it
+finishes. Queued files reach it once, when the queue ends, because each change
+recomputes the open tab; the scan still lists every file as it arrives.
+Likewise `DownloadHost` reports a queue's first failure, then the total.
 
 ## SweUtils
 

@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/ephe/bootstrap.dart';
+import 'package:swe_dashboard/core/ephe/catalog.dart';
 import 'package:swe_dashboard/core/ephe/downloader.dart';
+import 'package:swe_dashboard/core/ephe/downloads.dart';
 import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
+import 'package:swe_dashboard/core/ephe/types.dart';
 import 'package:swe_dashboard/widgets/download_host.dart';
 import 'package:swe_dashboard/widgets/ephe_manager/ephe_manager_screen.dart';
 
@@ -176,6 +180,52 @@ void main() {
     setManagerTab(tester, onManagerTab, open: true);
     await tester.pumpAndSettle();
     expect(find.text('Cancel'), findsOneWidget);
+  });
+
+  DownloadsNotifier downloads(WidgetTester tester) => ProviderScope.containerOf(
+    tester.element(find.byType(DownloadHost)),
+  ).read(downloadsProvider.notifier);
+
+  DownloadRequest request(String name) => DownloadRequest.ephemeris(
+    CatalogEntry(
+      filename: name,
+      family: BodyFamily.numberedAsteroid,
+      url: 'https://example.org/$name',
+    ),
+    '/nonexistent/earlier-directory',
+  );
+
+  testWidgets('a lone download without a row can be seen and cancelled', (
+    tester,
+  ) async {
+    await pump(tester);
+    unawaited(downloads(tester).start(request('se00433s.se1')));
+    downloader.transfers['se00433s.se1']!.add(const DownloadProgress(1, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Downloading se00433s.se1 (25%)'), findsOneWidget);
+    await tester.tap(find.text('Cancel download'));
+    await tester.pumpAndSettle();
+    expect(downloader.transfers['se00433s.se1']!.isClosed, isTrue);
+    expect(find.textContaining('Downloading '), findsNothing);
+  });
+
+  testWidgets('a failing queue leaves one message, which goes away', (
+    tester,
+  ) async {
+    await pump(tester);
+    setManagerTab(tester, onManagerTab, open: false);
+    final names = [for (var i = 0; i < 20; i++) 'se0${1000 + i}s.se1'];
+    downloads(tester).enqueue(names.map(request));
+    for (final name in names) {
+      await tester.pump(const Duration(milliseconds: 50));
+      downloader.fail(name, const DownloadFailed('HTTP 404'));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.textContaining('20 downloads failed'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('closing the app stops them', (tester) async {

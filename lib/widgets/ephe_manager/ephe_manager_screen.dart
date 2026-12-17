@@ -198,25 +198,32 @@ class _EphemerisManagerScreenState
   }
 
   /// Downloads go on when this screen is left, and may include files that have
-  /// no row here (an asteroid range), so there is one place to stop them all.
+  /// no row here (an asteroid range, or a directory selected earlier), so
+  /// there is one place that shows and stops whatever is active.
   Widget _buildDownloadsBar() {
     final active = ref
         .watch(downloadsProvider)
         .values
         .where((d) => d.isActive)
-        .length;
-    if (active < 2) return const SizedBox.shrink();
+        .toList();
+    if (active.isEmpty) return const SizedBox.shrink();
+    final only = active.length == 1 ? active.single : null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
         children: [
-          Text('$active files left to download'),
+          Text(
+            only == null
+                ? '${active.length} files left to download'
+                : 'Downloading ${only.request.label} '
+                      '(${(only.progress * 100).floor()}%)',
+          ),
           TextButton.icon(
             onPressed: () => ref.read(downloadsProvider.notifier).cancelAll(),
             icon: const Icon(Icons.close, size: 16),
-            label: const Text('Cancel all'),
+            label: Text(only == null ? 'Cancel all' : 'Cancel download'),
           ),
         ],
       ),

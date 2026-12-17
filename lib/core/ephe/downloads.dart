@@ -72,8 +72,11 @@ final class DownloadRunning extends DownloadState {
 
 /// Kept until the same file is asked for again.
 final class DownloadError extends DownloadState {
-  const DownloadError(super.request, this.message);
+  const DownloadError(super.request, this.message, {this.queued = false});
   final String message;
+
+  /// Came from [DownloadsNotifier.enqueue], so many may fail in a row.
+  final bool queued;
 }
 
 /// Every download in the app, by [DownloadRequest.path]. App-wide, so that a
@@ -87,12 +90,26 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
   final Ref _ref;
   final _cancels = <String, CancelToken>{};
   final _runs = <String, Future<void>>{};
+
+  /// The running files nobody waits for individually: see [_engineIsBehind].
+  final _fromQueue = <String>{};
+
+  /// Queued files have arrived that the engine has not been told about. It is
+  /// told once, when the queue ends: each time costs a synchronous recompute,
+  /// and a queue can hold thousands of files.
+  bool _engineIsBehind = false;
   bool _draining = false;
   bool _shuttingDown = false;
 
   /// Download now, ahead of anything queued. If the file is already on its way
   /// this is that same download, not a second one.
   Future<void> start(DownloadRequest request) {
+    // Someone now waits for this one, even if the queue started it.
+    _fromQueue.remove(request.path);
+    return _startOrJoin(request);
+  }
+
+  Future<void> _startOrJoin(DownloadRequest request) {
     final path = request.path;
     if (_runs[path] case final running?) return running;
     // A block, not an arrow: returning the removed future, which is this one,
@@ -160,10 +177,12 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
       while (mounted) {
         final next = state.values.whereType<DownloadQueued>().firstOrNull;
         if (next == null) return;
-        await start(next.request);
+        _fromQueue.add(next.request.path);
+        await _startOrJoin(next.request);
       }
     } finally {
       _draining = false;
+      if (_engineIsBehind && mounted && !_shuttingDown) _tellEngine();
     }
   }
 
@@ -197,26 +216,38 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
     }
 
     _cancels.remove(path);
+    final queued = _fromQueue.remove(path);
     if (!mounted) return;
     if (error == null) {
       _clear(path);
     } else {
-      _set(DownloadError(request, error));
+      _set(DownloadError(request, error, queued: queued));
     }
-    if (!_shuttingDown) _announce(request.kind, succeeded: succeeded);
+    if (!_shuttingDown) {
+      _announce(request.kind, succeeded: succeeded, queued: queued);
+    }
   }
 
-  void _announce(DownloadKind kind, {required bool succeeded}) {
+  void _announce(
+    DownloadKind kind, {
+    required bool succeeded,
+    required bool queued,
+  }) {
     switch (kind) {
-      case DownloadKind.ephemeris when succeeded:
-        _ref.read(epheFilesChangedProvider)();
+      case DownloadKind.ephemeris when succeeded && !queued:
+        _tellEngine();
       case DownloadKind.ephemeris:
-        // The engine's files are as they were, but a partial file may have
-        // appeared or gone.
+        // Lists the new file, or the partial one that appeared or went.
+        if (succeeded) _engineIsBehind = true;
         _ref.invalidate(ephemerisScanProvider);
       case DownloadKind.atlas:
         if (succeeded) _ref.invalidate(atlasProvider);
     }
+  }
+
+  void _tellEngine() {
+    _engineIsBehind = false;
+    _ref.read(epheFilesChangedProvider)();
   }
 
   void _set(DownloadState s) => state = {...state, s.request.path: s};

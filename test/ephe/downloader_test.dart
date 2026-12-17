@@ -50,6 +50,14 @@ Future<(String url, Future<void> Function())> _serve(
   return (url, () async => server.close(force: true));
 }
 
+/// Cancelled too late for the transfer to notice.
+class _CancelledAfterTransfer extends CancelToken {
+  @override
+  bool get isCancelled => true;
+  @override
+  Future<DioException> get whenCancel => Completer<DioException>().future;
+}
+
 void main() {
   late Directory tmp;
 
@@ -132,6 +140,32 @@ void main() {
     ).download(spec: entry.toDownloadSpec(), destDir: tmp.path).drain<void>();
     expect(installed.readAsBytesSync(), payload);
     expect(tmp.listSync(), hasLength(1));
+  });
+
+  test('cancelling during verification installs nothing', () async {
+    final payload = List<int>.generate(2048, (i) => i & 0xFF);
+    final (url, stop) = await _serve(payload);
+    addTearDown(stop);
+    final installed = File('${tmp.path}/payload.bin')..writeAsStringSync('old');
+    final entry = CatalogEntry(
+      filename: 'payload.bin',
+      family: BodyFamily.unknown,
+      url: url,
+      sha256: sha256.convert(payload).toString(),
+    );
+    await expectLater(
+      EphemerisDownloader(Dio())
+          .download(
+            spec: entry.toDownloadSpec(),
+            destDir: tmp.path,
+            cancel: _CancelledAfterTransfer(),
+          )
+          .drain<void>(),
+      throwsA(
+        isA<DownloadFailed>().having((e) => e.message, 'message', 'Cancelled.'),
+      ),
+    );
+    expect(installed.readAsStringSync(), 'old');
   });
 
   test('resumes from an existing .part via Range', () async {

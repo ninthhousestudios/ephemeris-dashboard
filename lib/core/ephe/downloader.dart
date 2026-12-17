@@ -105,6 +105,7 @@ class EphemerisDownloader {
         spec: spec,
         partPath: partPath,
         finalPath: finalPath,
+        cancel: cancel,
         controller: controller,
       );
     }
@@ -290,13 +291,17 @@ class EphemerisDownloader {
   /// Verify the checksum (if the spec has one) or sniff for HTML-error-page
   /// payloads, then rename `.part` → final and emit the 100% tick. A file
   /// already at [finalPath] is replaced only once its successor has passed.
+  /// Cancelling works until then; like a cancelled transfer, it leaves `.part`
+  /// to the caller.
   Future<void> _finalize({
     required DownloadSpec spec,
     required String partPath,
     required String finalPath,
+    required CancelToken? cancel,
     required StreamController<DownloadProgress> controller,
   }) async {
     final partFileHandle = File(partPath);
+    bool cancelled() => cancel?.isCancelled ?? false;
     final pinned = switch (spec) {
       DownloadSpec(:final sha256?) => (name: 'SHA-256', hash: sha256),
       DownloadSpec(:final md5?) => (name: 'MD5', hash: md5),
@@ -305,7 +310,9 @@ class EphemerisDownloader {
     if (pinned != null) {
       // Stream the hash so we don't load a multi-GB JPL file into RAM.
       final algorithm = spec.sha256 != null ? sha256 : md5;
-      final digest = await algorithm.bind(partFileHandle.openRead()).last;
+      final bytes = partFileHandle.openRead().takeWhile((_) => !cancelled());
+      final digest = await algorithm.bind(bytes).last;
+      if (cancelled()) throw const DownloadFailed('Cancelled.');
       if (digest.toString() != pinned.hash) {
         partFileHandle.deleteSync();
         throw DownloadFailed('${pinned.name} mismatch.');
@@ -328,6 +335,7 @@ class EphemerisDownloader {
       }
     }
 
+    if (cancelled()) throw const DownloadFailed('Cancelled.');
     _replace(partFileHandle, finalPath);
     final finalSize = File(finalPath).lengthSync();
     controller.add(DownloadProgress(finalSize, finalSize));

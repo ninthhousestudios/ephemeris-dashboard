@@ -144,6 +144,37 @@ void main() {
     expect(stateOf(b), isNull);
   });
 
+  test('a queue reaches the engine once, when it ends', () async {
+    notifier().enqueue([ephe('a.se3'), ephe('b.se3'), ephe('c.se3')]);
+    for (final name in ['a.se3', 'b.se3']) {
+      await downloader.transfers[name]!.close();
+      await pumpEventQueue();
+    }
+    expect((revision(), scans), (0, 3));
+    await downloader.transfers['c.se3']!.close();
+    await pumpEventQueue();
+    expect(revision(), 1);
+  });
+
+  test('a cancelled queue still delivers what had arrived', () async {
+    notifier().enqueue([ephe('a.se3'), ephe('b.se3'), ephe('c.se3')]);
+    await downloader.transfers['a.se3']!.close();
+    await pumpEventQueue();
+    notifier().cancelAll();
+    await pumpEventQueue();
+    expect(revision(), 1);
+    expect(downloader.filenames, ['a.se3', 'b.se3']);
+  });
+
+  test('a queued file someone starts reaches the engine at once', () async {
+    notifier().enqueue([ephe('a.se3'), ephe('b.se3')]);
+    final joined = notifier().start(ephe('a.se3'));
+    await downloader.transfers['a.se3']!.close();
+    await joined;
+    expect(revision(), 1);
+    expect(stateOf(ephe('b.se3')), isNotNull);
+  });
+
   test('cancelAll stops the running file and the queue', () async {
     notifier().enqueue([ephe('a.se3'), ephe('b.se3')]);
     notifier().cancelAll();
