@@ -339,6 +339,26 @@ class _EphemerisManagerScreenState
     );
   }
 
+  /// Progress and Cancel, for a row whose one file is downloading.
+  Widget _downloadingTrailing(String path, double progress) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          value: progress > 0 ? progress : null,
+        ),
+      ),
+      IconButton(
+        tooltip: 'Cancel',
+        icon: const Icon(Icons.close),
+        onPressed: () => ref.read(downloadsProvider.notifier).cancel(path),
+      ),
+    ],
+  );
+
   Widget _atlasRow(String? dir, AtlasRelease r) {
     final path = downloadPath(dir ?? '', atlasSubdir, r.filename);
     final download = ref.watch(downloadsProvider)[path];
@@ -349,24 +369,7 @@ class _EphemerisManagerScreenState
 
     final Widget trailing;
     if (downloading) {
-      trailing = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              value: progress > 0 ? progress : null,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Cancel',
-            icon: const Icon(Icons.close),
-            onPressed: () => ref.read(downloadsProvider.notifier).cancel(path),
-          ),
-        ],
-      );
+      trailing = _downloadingTrailing(path, progress);
     } else if (installed) {
       trailing = IconButton(
         tooltip: 'Delete',
@@ -506,24 +509,7 @@ class _EphemerisManagerScreenState
 
     final Widget trailing;
     if (downloading) {
-      trailing = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              value: progress > 0 ? progress : null,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Cancel',
-            icon: const Icon(Icons.close),
-            onPressed: () => ref.read(downloadsProvider.notifier).cancel(path),
-          ),
-        ],
-      );
+      trailing = _downloadingTrailing(path, progress);
     } else {
       final canDownload = dir != null && entry != null;
       trailing = Row(
