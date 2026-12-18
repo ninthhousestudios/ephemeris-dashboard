@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 import '../../core/body_selection.dart';
 
+import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_utils.dart';
 import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/moment.dart';
@@ -99,6 +100,7 @@ DiffResult Function(Ephemeris, Moment) _diffCompute(
 }) {
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
+  final asteroidNames = ref.watch(asteroidNamesProvider);
   final bodyA = ref.watch(singleBodyProvider(BodySelection.differentialBodyA));
   final bodyB = ref.watch(singleBodyProvider(BodySelection.differentialBodyB));
 
@@ -108,8 +110,8 @@ DiffResult Function(Ephemeris, Moment) _diffCompute(
     iflag: flags.iflag,
     bodyA: bodyA,
     bodyB: bodyB,
-    nameA: safeGetName(swe, bodyA),
-    nameB: safeGetName(swe, bodyB),
+    nameA: bodyName(swe, bodyA, asteroidNames),
+    nameB: bodyName(swe, bodyB, asteroidNames),
     degnorm: swe.degnorm,
     degMidp: swe.degMidp,
   );

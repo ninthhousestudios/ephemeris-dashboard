@@ -69,6 +69,12 @@ String asteroidFilenameFor(int mpcNumber) {
   return 's${mpcNumber.toString().padLeft(6, '0')}s.se1';
 }
 
+/// Where the asteroid data pack lives under the ephe root, and its only name.
+/// Fixed here rather than taken from the manifest: what the app writes, and
+/// where, is never the manifest's choice.
+const asteroidDataSubdir = 'asteroids';
+const asteroidDataFilename = 'asteroid_data.zip';
+
 // ── Planetary moons & COB (sat/ subdir) ──
 
 class MoonGroup {

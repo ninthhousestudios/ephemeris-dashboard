@@ -79,6 +79,16 @@ void main() {
       expect(f.family, BodyFamily.fixedStars);
     });
 
+    test('Asteroid data pack asteroid_data.zip', () {
+      final f = parseEpheFilename('asteroid_data.zip', 3482779)!;
+      expect(f.family, BodyFamily.asteroidData);
+      expect(f.subdir, 'asteroids');
+      expect(
+        parseEpheFilename('asteroid_data2.zip', 1)!.family,
+        BodyFamily.unknown,
+      );
+    });
+
     test('Unknown file readme.txt', () {
       final f = parseEpheFilename('readme.txt', 100)!;
       expect(f.family, BodyFamily.unknown);

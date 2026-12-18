@@ -148,12 +148,18 @@ CatalogEntry _parseEntry(Object? raw) {
     reject('not a ${family.name} filename');
   }
   final mpcNumber = parsed.mpcNumber;
-  final subdir = raw['subdir'] ?? '';
   final expectedSubdir = mpcNumber != null
       ? asteroidSubdirFor(mpcNumber)
-      : family == BodyFamily.satellite
-      ? 'sat'
-      : '';
+      : switch (family) {
+          BodyFamily.satellite => 'sat',
+          BodyFamily.asteroidData => asteroidDataSubdir,
+          _ => '',
+        };
+  // The app decides where a file goes; an entry may only confirm it. The pack
+  // is published without a subdir, so for it absent means its own.
+  final subdir =
+      raw['subdir'] ??
+      (family == BodyFamily.asteroidData ? expectedSubdir : '');
   if (subdir != expectedSubdir) reject('unsafe subdir $subdir');
 
   final url = raw['url'];

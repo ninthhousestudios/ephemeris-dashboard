@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/asteroids/asteroid_pack_provider.dart';
+import '../../core/asteroids/asteroid_pack_store.dart';
 import '../../core/atlas/atlas.dart';
 import '../../core/atlas/atlas_catalog.dart';
 import '../../core/body_catalog.dart';
@@ -148,6 +150,7 @@ class _EphemerisManagerScreenState
           children: [
             _buildDownloadsBar(),
             _buildAtlasSection(resolved),
+            _buildAsteroidDataSection(resolved, manifest),
             const Divider(height: 1),
             if (_selected.isNotEmpty)
               _buildSelectionToolbar(allFiles, scan, manifest, outdated),
@@ -456,6 +459,185 @@ class _EphemerisManagerScreenState
         setState(() {});
       }
     }
+  }
+
+  // --- Asteroid data pack ----------------------------------------------
+  // Names, themes and notes; no positions. Lands in `asteroids/` (unscanned),
+  // so it never reaches the engine and the scan-based update check misses it:
+  // its update state comes from asteroidPackStatusProvider instead.
+
+  Widget _buildAsteroidDataSection(String? dir, EphemerisManifest manifest) {
+    final entry = manifest.entryFor(asteroidDataFilename);
+    final status = switch (ref.watch(asteroidPackStatusProvider)) {
+      AsyncData(:final value) => value,
+      _ => AsteroidPackStatus.absent,
+    };
+    final installed = status != AsteroidPackStatus.absent;
+    // Neither offered nor there: nothing to show.
+    if (entry == null && !installed) return const SizedBox.shrink();
+
+    final packAsync = ref.watch(asteroidPackProvider);
+    final pack = switch (packAsync) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
+    final unreadable = installed && packAsync is AsyncData && pack == null;
+
+    final path = downloadPath(
+      dir ?? '',
+      asteroidDataSubdir,
+      asteroidDataFilename,
+    );
+    final download = ref.watch(downloadsProvider)[path];
+    final downloading = download?.isActive ?? false;
+    final progress = download?.progress ?? 0;
+
+    final String subtitle;
+    if (unreadable) {
+      subtitle = 'Installed, but could not be read. Download it again.';
+    } else if (pack != null) {
+      subtitle =
+          '${pack.names.length} named asteroids · ${pack.themes.length} themes'
+          '${status == AsteroidPackStatus.outdated ? ' · Update available' : ''}';
+    } else {
+      final mb = ((entry?.sizeBytes ?? 0) / (1024 * 1024)).toStringAsFixed(1);
+      subtitle = 'Not installed · $mb MB download';
+    }
+
+    final Widget trailing;
+    if (downloading) {
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: progress > 0 ? progress : null,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Cancel',
+            icon: const Icon(Icons.close),
+            onPressed: () => ref.read(downloadsProvider.notifier).cancel(path),
+          ),
+        ],
+      );
+    } else {
+      final canDownload = dir != null && entry != null;
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!installed || unreadable)
+            IconButton(
+              tooltip: 'Download',
+              icon: const Icon(Icons.download_outlined),
+              onPressed: canDownload
+                  ? () => _downloadAsteroidData(entry, dir)
+                  : null,
+            )
+          else if (status == AsteroidPackStatus.outdated)
+            IconButton(
+              tooltip: 'Update',
+              icon: const Icon(Icons.system_update_alt),
+              onPressed: canDownload
+                  ? () => _downloadAsteroidData(entry, dir)
+                  : null,
+            ),
+          if (installed)
+            IconButton(
+              tooltip: 'Delete',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteAsteroidData(dir),
+            ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text(
+            'Asteroid Names',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 2, 16, 8),
+          child: Text(
+            'Names, theme lists, discovery and naming notes of every named '
+            'asteroid, from Swiss Ephemeris. With it, result cards and exports '
+            'name an asteroid instead of showing its number. The naming notes '
+            'keep the licences of their sources (Minor Planet Center, IAU '
+            'WGSBN, Wikipedia), shown with each note.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+        ListTile(
+          dense: true,
+          leading: Icon(
+            installed && !unreadable
+                ? Icons.check_circle_outline
+                : Icons.label_outline,
+            color: installed && !unreadable
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
+          title: Text(entry?.displayName ?? 'Asteroid Names and Themes'),
+          subtitle: Text(subtitle),
+          trailing: trailing,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _downloadAsteroidData(CatalogEntry entry, String dir) async {
+    final prefs = ref.read(sharedPrefsProvider);
+    final accepted = await maybeShowLicenseNotice(context, prefs);
+    if (!accepted || !mounted) return;
+    unawaited(
+      ref
+          .read(downloadsProvider.notifier)
+          .start(DownloadRequest.asteroidData(entry, dir)),
+    );
+  }
+
+  Future<void> _deleteAsteroidData(String? dir) async {
+    if (dir == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete the asteroid names?'),
+        content: const Text(
+          'Asteroids the app does not name itself are shown by number again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await deleteAsteroidPack(dir);
+    } on FileSystemException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Delete failed: $e')));
+      }
+    }
+    // Whatever went, the pack is re-read: a failed delete leaves it as it was.
+    if (mounted) ref.invalidate(asteroidPackProvider);
   }
 
   Widget _buildSelectionToolbar(

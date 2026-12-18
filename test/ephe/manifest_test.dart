@@ -134,14 +134,65 @@ void main() {
     });
   });
 
+  group('asteroid data pack', () {
+    Map<String, Object?> pack([Map<String, Object?> changes = const {}]) =>
+        _entry({
+          'filename': 'asteroid_data.zip',
+          'family': 'asteroidData',
+          'url': 'https://example.org/asteroid_data.zip',
+          'startYear': 0,
+          'endYear': 0,
+          ...changes,
+        });
+
+    test('lands in asteroids/ whether or not the entry says so', () {
+      for (final e in [
+        pack(),
+        pack({'subdir': 'asteroids'}),
+      ]) {
+        final m = _parse([e]);
+        expect(m.skipped, isEmpty);
+        expect(m.entryFor('asteroid_data.zip')?.subdir, 'asteroids');
+        expect(
+          m.entryFor('asteroid_data.zip')?.toDownloadSpec().sniffEphePayload,
+          isFalse,
+        );
+      }
+    });
+
+    test('is skipped under another subdir or another name', () {
+      expect(
+        _parse([
+          pack({'subdir': 'ast0'}),
+        ]).skipped,
+        hasLength(1),
+      );
+      expect(
+        _parse([
+          pack({'subdir': ''}),
+        ]).skipped,
+        hasLength(1),
+      );
+      expect(
+        _parse([
+          pack({'filename': 'other.zip'}),
+        ]).skipped,
+        hasLength(1),
+      );
+    });
+  });
+
   group('bundled snapshot', () {
     final m = EphemerisManifest.parse(
       File(kBundledManifestAsset).readAsStringSync(),
     );
 
-    // The app cannot read the asteroid data pack yet (swe-dashboard/147).
-    test('is read whole, but for the asteroid data pack', () {
-      expect(m.skipped, ['asteroid_data.zip: unknown family asteroidData']);
+    test('is read whole, asteroid data pack included', () {
+      expect(m.skipped, isEmpty);
+      final pack = m.entryFor(asteroidDataFilename)!;
+      expect(pack.family, BodyFamily.asteroidData);
+      expect(pack.subdir, asteroidDataSubdir);
+      expect(pack.sha256, isNotNull);
     });
 
     test('offers every .se3 this app ships, as shipped', () {

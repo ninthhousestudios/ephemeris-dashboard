@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 import '../../core/body_selection.dart';
 
+import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_utils.dart';
 import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/moment.dart';
@@ -83,6 +84,7 @@ List<PhenomenaResult> computePhenomena({
 List<PhenomenaResult> Function(Ephemeris, Moment) _phenomenaCompute(Ref ref) {
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
+  final asteroidNames = ref.watch(asteroidNamesProvider);
   final bodies = ref.watch(
     bodySelectionProvider(BodySelection.phenomenaBodies),
   );
@@ -92,7 +94,7 @@ List<PhenomenaResult> Function(Ephemeris, Moment) _phenomenaCompute(Ref ref) {
     jdUt: moment.ut,
     iflag: flags.iflag,
     bodies: bodies,
-    getName: (body) => safeGetName(swe, body),
+    getName: (body) => bodyName(swe, body, asteroidNames),
   );
 }
 

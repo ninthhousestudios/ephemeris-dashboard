@@ -10,13 +10,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../atlas/atlas.dart';
 import '../atlas/atlas_catalog.dart';
+import '../asteroids/asteroid_pack_provider.dart';
 import 'catalog.dart';
 import 'download_spec.dart';
 import 'downloader.dart';
 import 'scanner.dart';
 
 /// What a downloaded file is for, which decides who hears that it arrived.
-enum DownloadKind { ephemeris, atlas }
+enum DownloadKind { ephemeris, atlas, asteroidData }
 
 /// Where a file lands. Identifies its download in [downloadsProvider].
 String downloadPath(String dir, String subdir, String filename) =>
@@ -28,6 +29,12 @@ class DownloadRequest {
     : spec = entry.toDownloadSpec(),
       label = entry.filename,
       kind = DownloadKind.ephemeris;
+
+  /// The asteroid data pack, which never reaches the engine.
+  DownloadRequest.asteroidData(CatalogEntry entry, this.destDir)
+    : spec = entry.toDownloadSpec(),
+      label = entry.displayName ?? entry.filename,
+      kind = DownloadKind.asteroidData;
 
   DownloadRequest.atlas(AtlasRelease release, this.destDir)
     : spec = release.toDownloadSpec(),
@@ -242,6 +249,8 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
         _ref.invalidate(ephemerisScanProvider);
       case DownloadKind.atlas:
         if (succeeded) _ref.invalidate(atlasProvider);
+      case DownloadKind.asteroidData:
+        if (succeeded) _ref.invalidate(asteroidPackProvider);
     }
   }
 

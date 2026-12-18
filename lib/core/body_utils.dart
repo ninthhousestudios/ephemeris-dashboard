@@ -1,8 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'body_catalog.dart';
 import 'swe_constants.dart';
 import 'swe_utils.dart';
+
+/// The name a result card and its export give [body]. A numbered asteroid (or
+/// comet) is named by [BodyCatalog.labelFor] — the app's own name, then the
+/// asteroid data pack's ([asteroidNames]), then `#<mpc>` — not by the engine,
+/// whose name comes from the `.se1` header and is often a provisional
+/// designation. Every other body keeps the engine's name.
+String bodyName(SweUtils swe, int body, Map<int, String> asteroidNames) =>
+    body >= seAstOffset
+    ? BodyCatalog.labelFor(body, asteroidNames: asteroidNames)
+    : safeGetName(swe, body);
 
 String safeGetName(SweUtils swe, int body) {
   try {

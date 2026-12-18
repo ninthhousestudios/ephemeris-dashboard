@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'catalog.dart' show asteroidDataFilename, asteroidDataSubdir;
 import 'types.dart';
 
 /// Parse a Swiss Ephemeris filename into an [EpheFile] (with status
@@ -19,6 +20,7 @@ import 'types.dart';
 ///   * `deNNN.eph`, `deNNNe.eph`, `deNNNt.eph` — JPL DE files
 ///     (date range left at 0/0 here; filled from catalog by scanner)
 ///   * `sefstars.txt` — fixed-star catalog (no range)
+///   * `asteroid_data.zip` — the asteroid data pack (no range)
 EpheFile? parseEpheFilename(String filename, int sizeBytes) {
   // Fixed stars catalog.
   if (filename == 'sefstars.txt') {
@@ -31,6 +33,21 @@ EpheFile? parseEpheFilename(String filename, int sizeBytes) {
       endYear: 0,
       sizeBytes: sizeBytes,
       status: EpheFileStatus.installed,
+    );
+  }
+
+  // The asteroid data pack (in the `asteroids/` subdir).
+  if (filename == asteroidDataFilename) {
+    return EpheFile(
+      filename: filename,
+      family: BodyFamily.asteroidData,
+      startJd: 0,
+      endJd: 0,
+      startYear: 0,
+      endYear: 0,
+      sizeBytes: sizeBytes,
+      status: EpheFileStatus.installed,
+      subdir: asteroidDataSubdir,
     );
   }
 

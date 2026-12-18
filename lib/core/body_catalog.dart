@@ -159,15 +159,24 @@ abstract final class BodyCatalog {
     sePoseidon: 'Poseidon',
   };
 
-  /// Short label for a body constant. Falls back to `#<mpc>` for a numbered
-  /// asteroid and `Body <id>` for anything else, so a picker never renders an
-  /// empty chip for an id the catalog has not named.
-  static String labelFor(int body) {
+  /// Short label for a body constant. A numbered asteroid the app does not
+  /// name itself takes its name from [asteroidNames] (the asteroid data pack,
+  /// `asteroidNamesProvider`), then falls back to `#<mpc>`; anything else falls
+  /// back to `Body <id>`, so a picker never renders an empty chip.
+  ///
+  /// The app's own names win over the pack's, so a short name stays short.
+  static String labelFor(
+    int body, {
+    Map<int, String> asteroidNames = const {},
+  }) {
     final name = names[body];
     if (name != null) return name;
     if (body >= seAstOffset) {
       final mpc = body - seAstOffset;
-      return namedComets[mpc] ?? namedAsteroids[mpc] ?? '#$mpc';
+      return namedComets[mpc] ??
+          namedAsteroids[mpc] ??
+          asteroidNames[mpc] ??
+          '#$mpc';
     }
     return 'Body $body';
   }

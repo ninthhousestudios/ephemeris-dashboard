@@ -194,6 +194,15 @@ final epheManagerOverrides = [
         files: [
           for (final n in ['18', '54', '60']) manifestEntry('sepl_$n.se1'),
           for (final n in ['18', '54']) manifestEntry('sepl_$n.se3'),
+          // Shows the asteroid data pack row to the layout sweep.
+          {
+            'filename': 'asteroid_data.zip',
+            'family': 'asteroidData',
+            'displayName': 'Asteroid Names and Themes',
+            'url': 'https://example.org/asteroid_data.zip',
+            'sizeBytes': 3482779,
+            'sha256': 'b' * 64,
+          },
         ],
       ),
     ),

@@ -45,6 +45,11 @@ enum BodyFamily {
   satellite,
   fixedStars,
   jpl,
+
+  /// The asteroid data pack (`asteroid_data.zip`): names, themes and notes, no
+  /// positions. Lives in `asteroids/`, which the scanner does not walk, so it
+  /// never reaches the engine. The name is also the manifest's.
+  asteroidData,
   unknown,
 }
 

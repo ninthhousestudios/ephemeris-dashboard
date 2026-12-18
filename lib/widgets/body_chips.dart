@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/asteroids/asteroid_pack_provider.dart';
 import '../core/body_catalog.dart';
 import '../core/body_selection.dart';
 
@@ -35,7 +36,13 @@ class BodyChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(bodySelectionProvider(selection)).contains(body);
     return FilterChip(
-      label: Text(label ?? BodyCatalog.labelFor(body)),
+      label: Text(
+        label ??
+            BodyCatalog.labelFor(
+              body,
+              asteroidNames: ref.watch(asteroidNamesProvider),
+            ),
+      ),
       selected: selected,
       onSelected: (_) =>
           ref.read(bodySelectionProvider(selection).notifier).toggle(body),
@@ -62,7 +69,13 @@ class BodyChoiceChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(singleBodyProvider(selection)) == body;
     return ChoiceChip(
-      label: Text(label ?? BodyCatalog.labelFor(body)),
+      label: Text(
+        label ??
+            BodyCatalog.labelFor(
+              body,
+              asteroidNames: ref.watch(asteroidNamesProvider),
+            ),
+      ),
       selected: selected,
       onSelected: (_) =>
           ref.read(bodySelectionProvider(selection).notifier).setSingle(body),

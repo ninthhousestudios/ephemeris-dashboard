@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 import '../../core/body_selection.dart';
 
+import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_utils.dart';
 import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/moment.dart';
@@ -104,6 +105,7 @@ NodesApsResult computeNodesApsides({
 NodesApsResult Function(Ephemeris, Moment) _nodesApsCompute(Ref ref) {
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
+  final asteroidNames = ref.watch(asteroidNamesProvider);
   final body = ref.watch(singleBodyProvider(BodySelection.nodesApsidesBody));
   final method = ref.watch(nodesMethodProvider);
 
@@ -114,7 +116,7 @@ NodesApsResult Function(Ephemeris, Moment) _nodesApsCompute(Ref ref) {
     body: body,
     iflag: flags.iflag,
     method: method,
-    bodyName: safeGetName(swe, body),
+    bodyName: bodyName(swe, body, asteroidNames),
   );
 }
 

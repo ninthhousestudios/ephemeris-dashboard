@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 
+import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_catalog.dart';
 import '../../core/body_selection.dart';
 import '../../core/calculation/calc_outcome.dart';
@@ -259,9 +260,11 @@ List<OtherBodyResult> computeOtherBodies({
   }).toList();
 }
 
-String otherBodyName(int body) {
+String otherBodyName(int body, {Map<int, String> asteroidNames = const {}}) {
   if (_allMoonBodyIds.containsKey(body)) return _allMoonBodyIds[body]!;
-  if (body >= seAstOffset) return BodyCatalog.labelFor(body);
+  if (body >= seAstOffset) {
+    return BodyCatalog.labelFor(body, asteroidNames: asteroidNames);
+  }
   return 'Body $body';
 }
 
@@ -271,6 +274,7 @@ List<OtherBodyResult> Function(Ephemeris, Moment) _otherBodiesCompute(Ref ref) {
   final ctx = ref.watch(contextBarProvider);
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
+  final asteroidNames = ref.watch(asteroidNamesProvider);
   final bodies = ref.watch(bodySelectionProvider(BodySelection.otherBodies));
 
   // House position: computed on card-toggle, or always in series mode where it
@@ -293,7 +297,7 @@ List<OtherBodyResult> Function(Ephemeris, Moment) _otherBodiesCompute(Ref ref) {
     origin: ctx.origin,
     bodies: bodies,
     getName: (body) {
-      final local = otherBodyName(body);
+      final local = otherBodyName(body, asteroidNames: asteroidNames);
       if (local != 'Body $body') return local;
       return safeGetName(swe, body);
     },

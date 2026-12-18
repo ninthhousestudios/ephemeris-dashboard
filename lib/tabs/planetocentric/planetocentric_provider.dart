@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 import '../../core/body_selection.dart';
 
+import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_utils.dart';
 import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/moment.dart';
@@ -108,6 +109,7 @@ List<PlanetoCentricResult> Function(Ephemeris, Moment) _planetocentricCompute(
 ) {
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
+  final asteroidNames = ref.watch(asteroidNamesProvider);
   final centerBody = ref.watch(
     singleBodyProvider(BodySelection.planetocentricCenter),
   );
@@ -120,9 +122,9 @@ List<PlanetoCentricResult> Function(Ephemeris, Moment) _planetocentricCompute(
     jdEt: moment.et,
     iflag: flags.iflag,
     centerBody: centerBody,
-    centerName: safeGetName(swe, centerBody),
+    centerName: bodyName(swe, centerBody, asteroidNames),
     targetBodies: bodies,
-    getName: (body) => safeGetName(swe, body),
+    getName: (body) => bodyName(swe, body, asteroidNames),
   );
 }
 

@@ -3,7 +3,11 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-17 (swe-dashboard/146: downloads are app-wide state in
+Last updated: 2026-12-18 (swe-dashboard/147: the optional asteroid data pack
+— names, themes, notes — loaded in core; asteroid names in cards, chips and
+exports come from it. See "Asteroid data pack" below).
+
+Earlier (swe-dashboard/146: downloads are app-wide state in
 core, not the manager screen's. See "Downloads" below).
 
 Earlier (swe-dashboard/141: the download list is a published manifest, not
@@ -308,7 +312,7 @@ Refresh the bundled snapshot before a release with
 
 | File | Key symbols | Role |
 |------|-------------|------|
-| `core/ephe/downloads.dart` | `downloadsProvider` (`DownloadsNotifier`), `DownloadRequest`, `DownloadState`, `DownloadKind` | Every queued, running and failed download, by destination path. Any screen can `start`, `enqueue` (one at a time), `cancel` or watch. `DownloadKind` decides what is refreshed afterwards: engine and scan, or the atlas. |
+| `core/ephe/downloads.dart` | `downloadsProvider` (`DownloadsNotifier`), `DownloadRequest`, `DownloadState`, `DownloadKind` | Every queued, running and failed download, by destination path. Any screen can `start`, `enqueue` (one at a time), `cancel` or watch. `DownloadKind` decides what is refreshed afterwards: engine and scan, the atlas, or the asteroid data pack. |
 | `core/ephe/downloader.dart` | `EphemerisDownloader` | One transfer: curl or dio, resume, checksum. |
 | `widgets/download_host.dart` | `DownloadHost` | Wraps the shell: reports failures on any tab, stops downloads on app exit. |
 
@@ -321,6 +325,31 @@ A file from `start` reaches the engine (`epheFilesChangedProvider`) as soon as i
 finishes. Queued files reach it once, when the queue ends, because each change
 recomputes the open tab; the scan still lists every file as it arrives.
 Likewise `DownloadHost` reports a queue's first failure, then the total.
+
+### Asteroid data pack (swe-dashboard/147)
+
+Optional, native-only download (`asteroid_data.zip`, manifest family
+`asteroidData`, `BodyFamily.asteroidData`): names, theme lists, discovery and
+naming notes of every named asteroid. No positions. It lives in
+`<ephe root>/asteroids/` (`asteroidDataSubdir`/`asteroidDataFilename` in
+`catalog.dart`, fixed by the app, not the manifest), which the scanner does not
+walk, so it never reaches the engine or `outdatedFilesProvider`.
+
+| File | Key symbols | Role |
+|------|-------------|------|
+| `core/asteroids/asteroid_pack.dart` | `AsteroidPack` (`names`, `themes`, `membersOf`, `search`, `fromZip`), `AsteroidTheme`, `AsteroidNote`, `readAsteroidNote`, `PackTable`, `foldForSearch` | Pure parsing (package:archive). Tables are TSV by header name, `#` comments, **no quoting** — some naming texts begin with `"`. `search` folds case and accents (Danae finds Danaë), exact then prefix then substring, by name or number. The pack's `year_from`/`year_to` are not kept: they describe the long files, the app downloads the short ones. |
+| `core/asteroids/asteroid_pack_store.dart` (`_io`/`_web`) | `loadAsteroidPack`, `loadAsteroidNote`, `installedAsteroidPackSha256`, `deleteAsteroidPack` | Conditional-import seam like the atlas store. Native parses in `Isolate.run`; any failure (absent, corrupt, deleted mid-read) is null, never an error. Web: always null. |
+| `core/asteroids/asteroid_pack_provider.dart` | `asteroidPackProvider`, `asteroidNamesProvider`, `asteroidNoteProvider` (family, autoDispose), `asteroidPackStatusProvider` (`AsteroidPackStatus`) | Names and themes load whenever the pack is installed; the 8 MB of naming text is read only when a note is asked for. Status compares the installed zip's sha256 with the manifest's (absent / installed / outdated). Invalidated by `DownloadKind.asteroidData` and the manager's delete; not file-system reactive. |
+
+Names: `BodyCatalog.labelFor(body, asteroidNames:)` — app's own name, then the
+pack's, then `#<mpc>`. Result cards and exports name asteroids through
+`bodyName(swe, body, asteroidNames)` (`body_utils.dart`), which routes asteroid
+ids to `labelFor` and keeps the engine's name for everything else (the engine's
+asteroid name is the `.se1` header's, often a provisional designation). Tabs
+that take asteroids (Other Bodies, Phenomena, Nodes/Apsides, Planetocentric,
+Differential) watch `asteroidNamesProvider` in their compute factory;
+`BodyChip`/`BodyChoiceChip` watch it too. Manager row: "Asteroid Names" section
+under the City Atlas.
 
 ## SweUtils
 
