@@ -26,13 +26,26 @@ class FakeManifestSource implements ManifestSource {
   @override
   Future<void> save(String manifest) async => cachedText = manifest;
 
+  /// How often the app went online for the manifest.
+  int fetchCount = 0;
+
   @override
-  Future<String> fetch() async =>
-      fetchText ?? (throw const FormatException('offline'));
+  Future<String> fetch() async {
+    fetchCount++;
+    return fetchText ?? (throw const FormatException('offline'));
+  }
 }
 
-String manifestText(int revision, {List<Object?> files = const []}) =>
-    jsonEncode({'schema': 1, 'revision': revision, 'files': files});
+String manifestText(
+  int revision, {
+  List<Object?> files = const [],
+  String? asteroidUrlTemplate,
+}) => jsonEncode({
+  'schema': 1,
+  'revision': revision,
+  'files': files,
+  'asteroidUrlTemplate': ?asteroidUrlTemplate,
+});
 
 /// An `.se3` or planets entry for [filename].
 Map<String, Object?> manifestEntry(

@@ -3,9 +3,13 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-18 (swe-dashboard/147: the optional asteroid data pack
+Last updated: 2026-12-18 (swe-dashboard/148: the Other Bodies tab offers the
+pack, searches and browses it, and fetches a picked asteroid's file. See
+"Asteroid data pack" below).
+
+Earlier (swe-dashboard/147: the optional asteroid data pack
 — names, themes, notes — loaded in core; asteroid names in cards, chips and
-exports come from it. See "Asteroid data pack" below).
+exports come from it).
 
 Earlier (swe-dashboard/146: downloads are app-wide state in
 core, not the manager screen's. See "Downloads" below).
@@ -296,7 +300,7 @@ app release; a new file *format* does, and older versions skip its family.
 | File | Key symbols | Role |
 |------|-------------|------|
 | `manifest.dart` | `EphemerisManifest` (`parse`, `entryFor`, `asteroidEntryFor`), `kManifestSchema` | Pure parser and the trust boundary: an entry is admitted only with an https URL, a sha256, a filename the parser assigns to the claimed family, and the one subdir that family lives in. Bad entries are skipped, a bad manifest is rejected. |
-| `manifest_provider.dart` | `ManifestSource`, `ManifestNotifier`, `ephemerisManifestProvider` | Saved or bundled manifest (`assets/ephe_manifest/`), then the published one; highest `revision` wins. The first read goes online, so only the manager screen reads it. Writes nothing but `<appSupport>/ephe_manifest.json`. |
+| `manifest_provider.dart` | `ManifestSource`, `ManifestNotifier` (`loaded`), `ephemerisManifestProvider`, `loadLocalManifest`, `localManifestProvider` | Saved or bundled manifest (`assets/ephe_manifest/`), then the published one; highest `revision` wins. The first read of `ephemerisManifestProvider` goes online, so it is read by the manager screen or when the user asks for a download, never because a screen is shown; `notifier.loaded` is the first (local) manifest, without waiting for the refresh. `localManifestProvider` never goes online: for showing what could be downloaded (the Other Bodies pack note's size). Writes nothing but `<appSupport>/ephe_manifest.json`. |
 | `outdated.dart` | `findOutdatedFiles`, `outdatedFilesProvider` | Installed files that differ from the manifest's: shown as "Update available", replaced only when the user asks. |
 | `catalog.dart` | `CatalogEntry`, `planetaryMoonGroups`, `cometSeed` | One downloadable file, plus the body lists the tabs use. |
 | `jpl_header.dart` | `readJplSpan` | Date range of an installed `.eph`, from the file itself. |
@@ -315,6 +319,8 @@ Refresh the bundled snapshot before a release with
 | `core/ephe/downloads.dart` | `downloadsProvider` (`DownloadsNotifier`), `DownloadRequest`, `DownloadState`, `DownloadKind` | Every queued, running and failed download, by destination path. Any screen can `start`, `enqueue` (one at a time), `cancel` or watch. `DownloadKind` decides what is refreshed afterwards: engine and scan, the atlas, or the asteroid data pack. |
 | `core/ephe/downloader.dart` | `EphemerisDownloader` | One transfer: curl or dio, resume, checksum. |
 | `widgets/download_host.dart` | `DownloadHost` | Wraps the shell: reports failures on any tab, stops downloads on app exit. |
+| `widgets/download_progress.dart` | `DownloadProgressCancel` | Spinner and cancel button for one download, by path (manager rows, Other Bodies). |
+| `widgets/asteroid_downloads.dart` | `downloadAsteroidPack`, `fetchAsteroidFile`, `asteroidFileDownloadPath` | Licence notice, then `start`. `fetchAsteroidFile` does nothing on web, for `!asteroidHasOwnFile` (MPC 1–4, comets) or an installed file, and reads the manifest only for a missing one. |
 
 Downloads survive leaving the Ephemeris Manager. Cancelling discards the partial
 file; closing the app keeps it, so the download can resume. The notifier never
@@ -350,6 +356,16 @@ that take asteroids (Other Bodies, Phenomena, Nodes/Apsides, Planetocentric,
 Differential) watch `asteroidNamesProvider` in their compute factory;
 `BodyChip`/`BodyChoiceChip` watch it too. Manager row: "Asteroid Names" section
 under the City Atlas.
+
+Other Bodies tab (swe-dashboard/148): without the pack, a note under the
+asteroid chips offers it (native only; size from `localManifestProvider`). With
+it, the asteroid box searches by name or number (`RawAutocomplete`) and Browse
+opens `AsteroidBrowser` (`tabs/other_bodies/asteroid_browser.dart`: theme
+dropdown grouped by the pack's groups, lazy `ListView.builder` of members, each
+with its installed state from `installedEpheFilenamesProvider`). Picking adds to
+`BodySelection.otherBodies` and calls `fetchAsteroidFile`; an asteroid card
+shows its file's download (progress, failure + Retry), or a "Download file"
+button when the file is missing. Other tabs' asteroid pickers are unchanged.
 
 ## SweUtils
 

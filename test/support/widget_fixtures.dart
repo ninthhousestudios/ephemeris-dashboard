@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:swe_dashboard/core/asteroids/asteroid_pack.dart';
+import 'package:swe_dashboard/core/asteroids/asteroid_pack_provider.dart';
 import 'package:swe_dashboard/core/ephe/bootstrap.dart';
 import 'package:swe_dashboard/core/ephe/filename_parser.dart';
 import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
@@ -36,6 +38,8 @@ import 'package:swe_dashboard/tabs/houses/houses_tab.dart';
 import 'package:swe_dashboard/tabs/jpl_horizons/jpl_horizons_tab.dart';
 import 'package:swe_dashboard/tabs/math/math_tab.dart';
 import 'package:swe_dashboard/tabs/nodes_apsides/nodes_apsides_tab.dart';
+import 'package:swe_dashboard/tabs/other_bodies/other_bodies_provider.dart';
+import 'package:swe_dashboard/tabs/other_bodies/other_bodies_tab.dart';
 import 'package:swe_dashboard/tabs/phenomena/phenomena_tab.dart';
 import 'package:swe_dashboard/tabs/planets/planets_provider.dart';
 import 'package:swe_dashboard/tabs/planets/planets_tab.dart';
@@ -225,6 +229,61 @@ final epheManagerOverrides = [
   ),
 ];
 
+/// The Other Bodies tab with a managed ephemeris directory that has no
+/// asteroid files, the pack offered, and a card for an asteroid whose file is
+/// missing. [pack] null shows the pack note; a pack shows search and Browse.
+List<Override> otherBodiesOverrides({AsteroidPack? pack}) => [
+  epheSeedProvider.overrideWithValue(
+    const EpheBootstrap(
+      bundledPath: null,
+      managedPath: '/nonexistent/ephe',
+      webFilenames: [],
+      failures: [],
+    ),
+  ),
+  ephemerisScanProvider.overrideWith(
+    (ref) async => EphemerisScan(const [], DateTime(2026), ''),
+  ),
+  manifestSourceProvider.overrideWithValue(
+    FakeManifestSource(
+      bundledText: manifestText(
+        1,
+        files: [
+          {
+            'filename': 'asteroid_data.zip',
+            'family': 'asteroidData',
+            'url': 'https://example.org/asteroid_data.zip',
+            'sizeBytes': 3482779,
+            'sha256': 'b' * 64,
+          },
+        ],
+      ),
+    ),
+  ),
+  asteroidPackProvider.overrideWith((ref) async => pack),
+  otherBodiesResultsProvider.overrideWith(
+    (ref) => const CalcOk([
+      OtherBodyResult(
+        body: 10061,
+        bodyName: 'Danaë',
+        longitude: 0,
+        latitude: 0,
+        distance: 0,
+        speedLon: 0,
+        speedLat: 0,
+        speedDist: 0,
+        returnFlag: 0,
+        errorMessage: 'se00061s.se1 not found',
+      ),
+    ]),
+  ),
+];
+
+final _fixturePack = AsteroidPack.parse(
+  asteroidsTsv: 'number\tname\tthemes\n61\tDanaë\tmythgr\n',
+  themesTsv: 'key\tgroup\tlabel\ttitle\nmythgr\tMythology\tGreek\tGreek\n',
+);
+
 /// All overrides needed for tab-level tests.
 final tabOverrides = [
   planetsResultsOverride,
@@ -327,6 +386,19 @@ final List<WidgetCase> allWidgetCases = [
     name: 'phenomena_tab',
     widget: const PhenomenaTab(),
     overrides: tabOverrides,
+  ),
+  (
+    name: 'other_bodies_tab_no_pack',
+    widget: const OtherBodiesTab(),
+    overrides: [...tabOverrides, ...otherBodiesOverrides()],
+  ),
+  (
+    name: 'other_bodies_tab_pack',
+    widget: const OtherBodiesTab(),
+    overrides: [
+      ...tabOverrides,
+      ...otherBodiesOverrides(pack: _fixturePack),
+    ],
   ),
   (name: 'planets_tab', widget: const PlanetsTab(), overrides: tabOverrides),
   (name: 'rise_set_tab', widget: const RiseSetTab(), overrides: tabOverrides),

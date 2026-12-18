@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 
+import '../../core/asteroids/asteroid_pack.dart';
+import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_catalog.dart';
 import '../../core/body_selection.dart';
 import '../../core/calculation/calc_outcome.dart';
@@ -14,18 +19,26 @@ import '../../core/calculation/series_settings_provider.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/ephe/catalog.dart';
+import '../../core/ephe/dir_provider.dart';
+import '../../core/ephe/downloads.dart';
+import '../../core/ephe/manifest_provider.dart';
+import '../../core/ephe/scanner.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/sign_names.dart';
 import '../../layout/tab_definitions.dart';
+import '../../widgets/asteroid_downloads.dart';
 import '../../widgets/body_chips.dart';
 import '../../widgets/body_display_controls.dart';
+import '../../widgets/download_progress.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/horizontal_fields.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
+import '../../widgets/suggestion_list.dart';
+import 'asteroid_browser.dart';
 import 'other_bodies_provider.dart';
 
 class OtherBodiesTab extends ConsumerStatefulWidget {
@@ -39,11 +52,13 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
   static const _selection = BodySelection.otherBodies;
 
   final _asteroidController = TextEditingController();
+  final _asteroidFocus = FocusNode();
   final _cometController = TextEditingController();
 
   @override
   void dispose() {
     _asteroidController.dispose();
+    _asteroidFocus.dispose();
     _cometController.dispose();
     super.dispose();
   }
@@ -52,6 +67,13 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
     ref
         .read(bodySelectionProvider(_selection).notifier)
         .add(seAstOffset + mpcNumber);
+  }
+
+  /// Add an asteroid and fetch its file if it is missing: the card shows the
+  /// download, then the position.
+  void _pickAsteroid(int mpcNumber) {
+    _addAsteroid(mpcNumber);
+    unawaited(fetchAsteroidFile(context, ref, mpcNumber));
   }
 
   @override
@@ -146,6 +168,10 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
   }
 
   Widget _buildAsteroidSection(ThemeData theme) {
+    // swallow: the pack provider reads a damaged pack as none. valueOrNull
+    // keeps the old pack while a new one loads, so the box does not flicker.
+    final pack = ref.watch(asteroidPackProvider).valueOrNull;
+    final scale = MediaQuery.textScalerOf(context).scale(1.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -157,37 +183,158 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
           ],
         ),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            SizedBox(
-              width: (140 * MediaQuery.textScalerOf(context).scale(1.0))
-                  .floorToDouble(),
-              child: TextField(
-                controller: _asteroidController,
-                decoration: const InputDecoration(
-                  hintText: 'MPC #',
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  border: OutlineInputBorder(),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final fieldWidth = min(
+              ((pack == null ? 140 : 220) * scale).floorToDouble(),
+              constraints.maxWidth,
+            );
+            return Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: [
+                SizedBox(
+                  width: fieldWidth,
+                  child: _asteroidField(pack, fieldWidth),
                 ),
-                keyboardType: TextInputType.number,
-                onSubmitted: (_) => _addCustomAsteroid(),
-              ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              icon: const Icon(Icons.add, size: 18),
-              tooltip: 'Add asteroid by MPC number',
-              onPressed: _addCustomAsteroid,
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
+                IconButton(
+                  icon: const Icon(Icons.add, size: 18),
+                  tooltip: pack == null
+                      ? 'Add asteroid by MPC number'
+                      : 'Add asteroid by name or MPC number',
+                  onPressed: () => _addCustomAsteroid(pack),
+                  visualDensity: VisualDensity.compact,
+                ),
+                if (pack != null)
+                  TextButton.icon(
+                    icon: const Icon(Icons.list, size: 18),
+                    label: const Text('Browse'),
+                    onPressed: () => showAsteroidBrowser(
+                      context,
+                      pack: pack,
+                      onPick: _pickAsteroid,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
+        if (!kIsWeb && pack == null) _buildPackNote(theme),
       ],
     );
+  }
+
+  /// The MPC number box; with the pack, also a name search with suggestions.
+  Widget _asteroidField(AsteroidPack? pack, double width) {
+    return RawAutocomplete<AsteroidHit>(
+      textEditingController: _asteroidController,
+      focusNode: _asteroidFocus,
+      displayStringForOption: (hit) => hit.name,
+      optionsBuilder: (value) =>
+          pack?.search(value.text, limit: 20) ?? const <AsteroidHit>[],
+      onSelected: (hit) {
+        _pickAsteroid(hit.number);
+        _asteroidController.clear();
+      },
+      fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
+          TextField(
+            controller: controller,
+            focusNode: focusNode,
+            decoration: InputDecoration(
+              hintText: pack == null ? 'MPC #' : 'Name or MPC #',
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 6,
+              ),
+              border: const OutlineInputBorder(),
+            ),
+            keyboardType: pack == null
+                ? TextInputType.number
+                : TextInputType.text,
+            onSubmitted: (text) {
+              // A number is taken as it is; a name picks the highlighted
+              // suggestion.
+              if (int.tryParse(text.trim()) != null || pack == null) {
+                _addCustomAsteroid(pack);
+              } else {
+                onFieldSubmitted();
+              }
+            },
+          ),
+      optionsViewBuilder: (context, onSelected, options) =>
+          SuggestionList<AsteroidHit>(
+            hits: options.toList(growable: false),
+            onSelected: onSelected,
+            title: (hit) => hit.name,
+            subtitle: (hit) => '#${hit.number}',
+            maxWidth: width,
+          ),
+    );
+  }
+
+  /// Offers the asteroid data pack. Its size comes from the local manifest:
+  /// showing the tab must not go online.
+  Widget _buildPackNote(ThemeData theme) {
+    final entry = switch (ref.watch(localManifestProvider)) {
+      AsyncData(:final value) => value.entryFor(asteroidDataFilename),
+      _ => null,
+    };
+    final dir = ref.watch(resolvedEphePathProvider);
+    if (entry == null || dir == null) return const SizedBox.shrink();
+    final path = downloadPath(dir, asteroidDataSubdir, asteroidDataFilename);
+    final download = ref.watch(downloadsProvider)[path];
+    final size = entry.sizeBytes;
+    final mb = size == null
+        ? ''
+        : ' (${(size / (1024 * 1024)).toStringAsFixed(1)} MB)';
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text('Search named asteroids by name or theme$mb', style: style),
+        switch (download) {
+          DownloadError(:final message) => Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Download failed: $message',
+                style: style?.copyWith(color: theme.colorScheme.error),
+              ),
+              TextButton(
+                onPressed: () => _downloadPack(dir),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+          final DownloadState d when d.isActive => DownloadProgressCancel(
+            path: path,
+            progress: d.progress,
+          ),
+          _ => TextButton(
+            onPressed: () => _downloadPack(dir),
+            child: const Text('Download'),
+          ),
+        },
+      ],
+    );
+  }
+
+  /// Reads the live manifest only now, when the user has asked.
+  Future<void> _downloadPack(String dir) async {
+    final manifest = await ref.read(ephemerisManifestProvider.notifier).loaded;
+    final entry = manifest.entryFor(asteroidDataFilename);
+    if (!mounted) return;
+    if (entry == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The asteroid names are not offered.')),
+      );
+      return;
+    }
+    await downloadAsteroidPack(context, ref, entry, dir);
   }
 
   Widget _buildCometSection(ThemeData theme) {
@@ -234,11 +381,12 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
     );
   }
 
-  void _addCustomAsteroid() {
+  void _addCustomAsteroid(AsteroidPack? pack) {
     final text = _asteroidController.text.trim();
-    final num = int.tryParse(text);
-    if (num != null && num > 0) {
-      _addAsteroid(num);
+    final number =
+        int.tryParse(text) ?? pack?.search(text, limit: 1).firstOrNull?.number;
+    if (number != null && number > 0) {
+      _pickAsteroid(number);
       _asteroidController.clear();
     }
   }
@@ -315,101 +463,150 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
       signs.binning,
     );
 
+    final (:download, :path, :missing) = _asteroidFile(r);
+    final error = r.errorMessage;
+    final theme = Theme.of(context);
+
     return ResultCard(
       title: r.bodyName,
       subtitle: 'calcUt(${r.body})',
       flagHex: '0x${r.returnFlag.toRadixString(16).toUpperCase()}',
-      fields: r.errorMessage != null
-          ? [ResultField(label: 'Error', value: r.errorMessage!)]
-          : [
-              ResultField(
-                label: lbl.c1,
-                value: isXyz
-                    ? formatAu(r.longitude, format)
-                    : formatAngle(r.longitude, format),
-                rawValue: r.longitude,
+      footer: switch (download) {
+        final DownloadState d? when d.isActive => Row(
+          children: [
+            Flexible(
+              child: Text(
+                'Downloading the file…',
+                style: theme.textTheme.bodySmall,
               ),
-              if (signField != null)
-                ResultField(
-                  label: signField.$1,
-                  value: signField.$2,
-                  rawValue: inSignLongitudeFor(
-                    r.longitude,
-                    signs.scheme,
-                    signs.binning,
-                  ),
-                ),
-              ResultField(
-                label: lbl.c2,
-                value: isXyz
-                    ? formatAu(r.latitude, format)
-                    : formatAngle(r.latitude, format),
-                rawValue: r.latitude,
+            ),
+            DownloadProgressCancel(path: path, progress: d.progress),
+          ],
+        ),
+        DownloadError() => TextButton.icon(
+          icon: const Icon(Icons.refresh, size: 18),
+          label: const Text('Retry'),
+          onPressed: () => _fetchFile(r.body),
+        ),
+        _ when missing && error != null => TextButton.icon(
+          icon: const Icon(Icons.download_outlined, size: 18),
+          label: const Text('Download file'),
+          onPressed: () => _fetchFile(r.body),
+        ),
+        _ => null,
+      },
+      fields: switch (download) {
+        final DownloadState d? when d.isActive => const [],
+        DownloadError(:final message) => [
+          ResultField(label: 'Error', value: 'Download failed: $message'),
+        ],
+        _ when error != null => [ResultField(label: 'Error', value: error)],
+        _ => [
+          ResultField(
+            label: lbl.c1,
+            value: isXyz
+                ? formatAu(r.longitude, format)
+                : formatAngle(r.longitude, format),
+            rawValue: r.longitude,
+          ),
+          if (signField != null)
+            ResultField(
+              label: signField.$1,
+              value: signField.$2,
+              rawValue: inSignLongitudeFor(
+                r.longitude,
+                signs.scheme,
+                signs.binning,
               ),
-              ResultField(
-                label: lbl.c3,
-                value: isXyz
-                    ? formatAu(r.distance, format)
-                    : formatDistance(r.distance, format),
-                rawValue: r.distance,
+            ),
+          ResultField(
+            label: lbl.c2,
+            value: isXyz
+                ? formatAu(r.latitude, format)
+                : formatAngle(r.latitude, format),
+            rawValue: r.latitude,
+          ),
+          ResultField(
+            label: lbl.c3,
+            value: isXyz
+                ? formatAu(r.distance, format)
+                : formatDistance(r.distance, format),
+            rawValue: r.distance,
+          ),
+          if (isXyz)
+            ResultField(
+              label: 'Distance',
+              value: formatEuclidean(
+                r.longitude,
+                r.latitude,
+                r.distance,
+                format,
               ),
-              if (isXyz)
-                ResultField(
-                  label: 'Distance',
-                  value: formatEuclidean(
-                    r.longitude,
-                    r.latitude,
-                    r.distance,
-                    format,
-                  ),
-                  rawValue: euclideanDistance(
-                    r.longitude,
-                    r.latitude,
-                    r.distance,
-                  ),
-                ),
-              ResultField(
-                label: lbl.sc1,
-                value: isXyz
-                    ? formatAuSpeed(r.speedLon, format)
-                    : formatSpeed(r.speedLon, format),
-                rawValue: r.speedLon,
-              ),
-              ResultField(
-                label: lbl.sc2,
-                value: isXyz
-                    ? formatAuSpeed(r.speedLat, format)
-                    : formatSpeed(r.speedLat, format),
-                rawValue: r.speedLat,
-              ),
-              ResultField(
-                label: lbl.sc3,
-                value: isXyz
-                    ? formatAuSpeed(r.speedDist, format)
-                    : formatSpeed(r.speedDist, format),
-                rawValue: r.speedDist,
-              ),
-              if (showHorizontal)
-                ...horizontalResultFields(r.horizontal, format),
-              if (r.houseRequested) ...[
-                ResultField(
-                  label: 'House',
-                  value: r.housePos.isNaN
-                      ? '—'
-                      : '${houseNumberOf(r.housePos)}',
-                  rawValue: houseNumberOf(r.housePos).toDouble(),
-                ),
-                ResultField(
-                  label: 'House Pos',
-                  value: r.housePos.isNaN
-                      ? '—'
-                      : formatAngle(housePositionDegrees(r.housePos), format),
-                  rawValue: housePositionDegrees(r.housePos),
-                ),
-              ],
-            ],
+              rawValue: euclideanDistance(r.longitude, r.latitude, r.distance),
+            ),
+          ResultField(
+            label: lbl.sc1,
+            value: isXyz
+                ? formatAuSpeed(r.speedLon, format)
+                : formatSpeed(r.speedLon, format),
+            rawValue: r.speedLon,
+          ),
+          ResultField(
+            label: lbl.sc2,
+            value: isXyz
+                ? formatAuSpeed(r.speedLat, format)
+                : formatSpeed(r.speedLat, format),
+            rawValue: r.speedLat,
+          ),
+          ResultField(
+            label: lbl.sc3,
+            value: isXyz
+                ? formatAuSpeed(r.speedDist, format)
+                : formatSpeed(r.speedDist, format),
+            rawValue: r.speedDist,
+          ),
+          if (showHorizontal) ...horizontalResultFields(r.horizontal, format),
+          if (r.houseRequested) ...[
+            ResultField(
+              label: 'House',
+              value: r.housePos.isNaN ? '—' : '${houseNumberOf(r.housePos)}',
+              rawValue: houseNumberOf(r.housePos).toDouble(),
+            ),
+            ResultField(
+              label: 'House Pos',
+              value: r.housePos.isNaN
+                  ? '—'
+                  : formatAngle(housePositionDegrees(r.housePos), format),
+              rawValue: housePositionDegrees(r.housePos),
+            ),
+          ],
+        ],
+      },
     );
   }
+
+  /// For an asteroid with a file of its own: its download, if any, keyed by
+  /// [path], and whether the file is [missing].
+  ({DownloadState? download, String path, bool missing}) _asteroidFile(
+    OtherBodyResult r,
+  ) {
+    const none = (download: null, path: '', missing: false);
+    final mpc = r.body - seAstOffset;
+    if (kIsWeb || mpc <= 0 || !asteroidHasOwnFile(mpc)) return none;
+    final dir = ref.watch(resolvedEphePathProvider);
+    if (dir == null) return none;
+    final path = asteroidFileDownloadPath(dir, mpc);
+    return (
+      download: ref.watch(downloadsProvider.select((m) => m[path])),
+      path: path,
+      missing: !ref
+          .watch(installedEpheFilenamesProvider)
+          .contains(asteroidFilenameFor(mpc)),
+    );
+  }
+
+  void _fetchFile(int body) =>
+      unawaited(fetchAsteroidFile(context, ref, body - seAstOffset));
 }
 
 class OtherBodiesFormatTrailing extends ConsumerWidget {
