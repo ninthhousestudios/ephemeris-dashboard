@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "revision": 2026121702,
+ "revision": 2026121801,
  "asteroidUrlTemplate": "https://ephe.scryr.io/ephe/{subdir}/{filename}",
  "files": [
   {"family": "jpl", "filename": "de200.eph", "url": "https://ephe.scryr.io/jpl/de200.eph", "sizeBytes": 42958608, "sha256": "6124297876b248a186a79fbb7b638a3654923a1622a86d5174bb224c5abfa5f0", "startYear": 1600, "endYear": 2169},
@@ -240,7 +240,7 @@
   {"filename": "se50000s.se1", "family": "numberedAsteroid", "subdir": "ast50", "mpcNumber": 50000, "displayName": "Quaoar (50000)", "startYear": 1500, "endYear": 2100, "sizeBytes": 29845, "sha256": "820f08aba963593caa3cf51d058eb182b7f66d79e4d48566ae22d781d0ac4fb1", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16/se50000s.se1"},
   {"filename": "se90377s.se1", "family": "numberedAsteroid", "subdir": "ast90", "mpcNumber": 90377, "displayName": "Sedna (90377)", "startYear": 1500, "endYear": 2102, "sizeBytes": 12453, "sha256": "4cd49d10d102bc3c78a9591d2847b6a5ceb8b0e15afce6b6016d880eef4a142a", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16/se90377s.se1"},
   {"filename": "se90482s.se1", "family": "numberedAsteroid", "subdir": "ast90", "mpcNumber": 90482, "displayName": "Orcus (90482)", "startYear": 1500, "endYear": 2100, "sizeBytes": 44676, "sha256": "7f240a0b6582de68d25a42aa718b458306ea99dc6f8642c9de73287a14896a0d", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16/se90482s.se1"},
-  {"filename": "sefstars.txt", "family": "fixedStars", "startYear": 0, "endYear": 0, "displayName": "Fixed Stars Catalog", "sizeBytes": 315380, "sha256": "c2f0462b4adfacae4594cbe6cae94e368a7ebdca30eeb80fd145f96968ce7f16", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16/sefstars.txt"},
+  {"filename": "sefstars.txt", "family": "fixedStars", "startYear": 0, "endYear": 0, "displayName": "Fixed Stars Catalog", "sizeBytes": 311177, "sha256": "9818f61e5481f1b911d5bf594c0dfaae9413e89666f00ba9deb901dfac6d2633", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.18/sefstars.txt"},
   {"filename": "s999032s.se1", "family": "numberedAsteroid", "subdir": "ast999", "mpcNumber": 999032, "displayName": "67P/Churyumov-Gerasimenko", "startYear": 1600, "endYear": 2100, "sizeBytes": 730264, "sha256": "16085c8beae486bebaf8c6d671e07fc6721f73311aa8e5512f36acdb2d6d36b5", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16.2/s999032s.se1"},
   {"filename": "s999043s.se1", "family": "numberedAsteroid", "subdir": "ast999", "mpcNumber": 999043, "displayName": "C/2020 F3 (NEOWISE)", "startYear": 1600, "endYear": 2100, "sizeBytes": 519286, "sha256": "8946b2eb62bbfd99490bfcb04d5d7db0242d3f76edb0f26f84faf15dcc3a6808", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16.2/s999043s.se1"},
   {"filename": "s999044s.se1", "family": "numberedAsteroid", "subdir": "ast999", "mpcNumber": 999044, "displayName": "1P/Halley", "startYear": 1600, "endYear": 2199, "sizeBytes": 703115, "sha256": "839eb8f7082da09154b1f860d1a89e6fae719ca93dda041ea625429eabbda062", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16.2/s999044s.se1"},
