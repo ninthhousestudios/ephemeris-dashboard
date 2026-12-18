@@ -18,6 +18,7 @@ class CatalogEntry {
     this.subdir = '',
     this.mpcNumber,
     this.displayName,
+    this.itemCount,
   });
 
   final String filename;
@@ -40,6 +41,11 @@ class CatalogEntry {
   /// Pretty name used in the manager UI (e.g. 'Eros (433)'). Falls back
   /// to [filename] when absent.
   final String? displayName;
+
+  /// How many items a pack holds (for the asteroid data pack, its named
+  /// asteroids), so the UI can say so before it is installed. Display-only:
+  /// null when the manifest omits it or gives no positive integer.
+  final int? itemCount;
 
   /// Lower this ephemeris entry onto the dataset-agnostic transfer unit the
   /// downloader consumes. The [BodyFamily] stays here: when no [sha256] is

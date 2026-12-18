@@ -33,6 +33,16 @@ final clockViewProvider = Provider<ClockView>((ref) {
   );
 });
 
+/// [n] with comma thousands separators: 26664 → `26,664`.
+String groupThousands(int n) {
+  final digits = n.abs().toString();
+  final grouped = digits.replaceAllMapped(
+    RegExp(r'\d(?=(\d{3})+$)'),
+    (m) => '${m[0]},',
+  );
+  return n < 0 ? '-$grouped' : grouped;
+}
+
 /// Display format for angular values.
 ///
 /// [radians] is a units choice for *angular* quantities only (longitude,

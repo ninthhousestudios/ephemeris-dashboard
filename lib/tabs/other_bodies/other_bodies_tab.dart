@@ -289,6 +289,7 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
     final path = downloadPath(dir, asteroidDataSubdir, asteroidDataFilename);
     final download = ref.watch(downloadsProvider)[path];
     final size = entry.sizeBytes;
+    final count = entry.itemCount;
     final mb = size == null
         ? ''
         : ' (${(size / (1024 * 1024)).toStringAsFixed(1)} MB)';
@@ -299,7 +300,11 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       children: [
-        Text('Search named asteroids by name or theme$mb', style: style),
+        Text(
+          'Search ${count == null ? '' : '${groupThousands(count)} '}'
+          'named asteroids by name or theme$mb',
+          style: style,
+        ),
         switch (download) {
           DownloadError(:final message) => Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,

@@ -75,6 +75,7 @@ void main() {
     AsteroidPack? pack,
     List<OtherBodyResult> results = const [],
     AsteroidNote? note,
+    int? itemCount,
   }) async {
     downloader = FakeDownloader();
     manifests = FakeManifestSource(
@@ -88,6 +89,7 @@ void main() {
             'url': 'https://example.org/asteroid_data.zip',
             'sizeBytes': 3482779,
             'sha256': 'b' * 64,
+            'itemCount': ?itemCount,
           },
         ],
       ),
@@ -162,6 +164,17 @@ void main() {
     expect(find.text('Browse'), findsNothing);
     expect(manifests.fetchCount, 0);
     expect(downloader.requested, isEmpty);
+  });
+
+  testWidgets('no pack: the note gives the count when the manifest has it', (
+    tester,
+  ) async {
+    await pump(tester, itemCount: 26664);
+    expect(
+      find.text('Search 26,664 named asteroids by name or theme (3.3 MB)'),
+      findsOneWidget,
+    );
+    expect(manifests.fetchCount, 0);
   });
 
   testWidgets('no pack: Download fetches the pack', (tester) async {

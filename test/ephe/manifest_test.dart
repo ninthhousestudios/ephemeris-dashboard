@@ -180,6 +180,19 @@ void main() {
         hasLength(1),
       );
     });
+
+    test('carries its item count when the manifest gives a positive int', () {
+      CatalogEntry? read(Map<String, Object?> changes) =>
+          _parse([pack(changes)]).entryFor('asteroid_data.zip');
+      expect(read({'itemCount': 26664})?.itemCount, 26664);
+      expect(read({})?.itemCount, isNull);
+      // Display-only: a bad count is dropped, the entry is still offered.
+      for (final bad in <Object?>[0, -3, 2.5, '26664', null, true]) {
+        final e = read({'itemCount': bad});
+        expect(e, isNotNull, reason: '$bad');
+        expect(e?.itemCount, isNull, reason: '$bad');
+      }
+    });
   });
 
   group('bundled snapshot', () {

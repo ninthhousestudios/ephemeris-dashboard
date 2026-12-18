@@ -174,6 +174,8 @@ CatalogEntry _parseEntry(Object? raw) {
   final startYear = raw['startYear'];
   final endYear = raw['endYear'];
   final displayName = raw['displayName'];
+  // Display-only, so a bad value is dropped rather than rejecting the entry.
+  final itemCount = raw['itemCount'];
   return CatalogEntry(
     filename: filename,
     family: family,
@@ -185,6 +187,7 @@ CatalogEntry _parseEntry(Object? raw) {
     subdir: expectedSubdir,
     mpcNumber: mpcNumber,
     displayName: displayName is String ? displayName : null,
+    itemCount: itemCount is int && itemCount > 0 ? itemCount : null,
   );
 }
 
