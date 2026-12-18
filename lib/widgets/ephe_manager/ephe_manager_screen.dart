@@ -27,6 +27,8 @@ import '../../core/ephe/validation.dart';
 import '../../core/persistence.dart';
 import '../../core/ephe/se3_blocks.dart';
 import '../../core/ephe_assets.dart';
+import '../asteroid_downloads.dart';
+import '../download_progress.dart';
 import 'file_row.dart';
 import 'license_notice.dart';
 
@@ -340,25 +342,6 @@ class _EphemerisManagerScreenState
   }
 
   /// Progress and Cancel, for a row whose one file is downloading.
-  Widget _downloadingTrailing(String path, double progress) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      SizedBox(
-        width: 20,
-        height: 20,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          value: progress > 0 ? progress : null,
-        ),
-      ),
-      IconButton(
-        tooltip: 'Cancel',
-        icon: const Icon(Icons.close),
-        onPressed: () => ref.read(downloadsProvider.notifier).cancel(path),
-      ),
-    ],
-  );
-
   Widget _atlasRow(String? dir, AtlasRelease r) {
     final path = downloadPath(dir ?? '', atlasSubdir, r.filename);
     final download = ref.watch(downloadsProvider)[path];
@@ -369,7 +352,7 @@ class _EphemerisManagerScreenState
 
     final Widget trailing;
     if (downloading) {
-      trailing = _downloadingTrailing(path, progress);
+      trailing = DownloadProgressCancel(path: path, progress: progress);
     } else if (installed) {
       trailing = IconButton(
         tooltip: 'Delete',
@@ -509,7 +492,7 @@ class _EphemerisManagerScreenState
 
     final Widget trailing;
     if (downloading) {
-      trailing = _downloadingTrailing(path, progress);
+      trailing = DownloadProgressCancel(path: path, progress: progress);
     } else {
       final canDownload = dir != null && entry != null;
       trailing = Row(
@@ -580,16 +563,8 @@ class _EphemerisManagerScreenState
     );
   }
 
-  Future<void> _downloadAsteroidData(CatalogEntry entry, String dir) async {
-    final prefs = ref.read(sharedPrefsProvider);
-    final accepted = await maybeShowLicenseNotice(context, prefs);
-    if (!accepted || !mounted) return;
-    unawaited(
-      ref
-          .read(downloadsProvider.notifier)
-          .start(DownloadRequest.asteroidData(entry, dir)),
-    );
-  }
+  Future<void> _downloadAsteroidData(CatalogEntry entry, String dir) =>
+      downloadAsteroidPack(context, ref, entry, dir);
 
   Future<void> _deleteAsteroidData(String? dir) async {
     if (dir == null) return;

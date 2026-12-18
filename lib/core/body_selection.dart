@@ -6,7 +6,6 @@ import 'swe_constants.dart';
 import 'body_catalog.dart';
 import 'ephe/catalog.dart';
 import 'ephe/scanner.dart';
-import 'ephe/types.dart';
 
 /// Every body selection in the app, declared in core.
 ///
@@ -168,7 +167,7 @@ final selectedPlanetMoonIdsProvider = Provider<List<int>>((ref) {
       if (id >= sePlmoonOffset && id < seAstOffset) id,
   };
   if (moons.isEmpty) return const [];
-  final installed = _installedFilenames(ref);
+  final installed = ref.watch(installedEpheFilenamesProvider);
   return moons.where((id) => installed.contains('sepm$id.se1')).toList();
 });
 
@@ -181,18 +180,9 @@ final selectedAsteroidMpcProvider = Provider<List<int>>((ref) {
       if (id >= seAstOffset) id - seAstOffset,
   };
   if (mpcs.isEmpty) return const [];
-  final installed = _installedFilenames(ref);
+  final installed = ref.watch(installedEpheFilenamesProvider);
   return mpcs.where((mpc) {
     final fn = asteroidFilenameFor(mpc);
     return installed.contains(fn);
   }).toList();
 });
-
-Set<String> _installedFilenames(Ref ref) {
-  final scan = ref.watch(ephemerisScanProvider).valueOrNull;
-  if (scan == null) return const {};
-  return {
-    for (final f in scan.files)
-      if (f.status == EpheFileStatus.installed) f.filename,
-  };
-}

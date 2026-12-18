@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -97,6 +98,26 @@ class ManifestState {
   final String? error;
 }
 
+/// The saved or bundled manifest, whichever is newer. Never goes online. Throws
+/// only when the bundled asset is unreadable: a broken build.
+Future<EphemerisManifest> loadLocalManifest(ManifestSource source) async {
+  var best = EphemerisManifest.parse(await source.bundled());
+  try {
+    final text = await source.cached();
+    final cached = text == null ? null : EphemerisManifest.parse(text);
+    if (cached != null && cached.revision > best.revision) best = cached;
+  } catch (e) {
+    debugPrint('[ephe] saved manifest unusable, ignoring it: $e');
+  }
+  return best;
+}
+
+/// What could be downloaded, as far as the app knows without asking: for
+/// screens that offer a download but must not go online just by showing it.
+final localManifestProvider = FutureProvider<EphemerisManifest>(
+  (ref) => loadLocalManifest(ref.watch(manifestSourceProvider)),
+);
+
 /// Loads the saved or bundled manifest, whichever is newer, then asks the data
 /// repo for a newer one.
 ///
@@ -105,34 +126,31 @@ class ManifestState {
 /// user asks for it.
 class ManifestNotifier extends StateNotifier<AsyncValue<ManifestState>> {
   ManifestNotifier(this._source) : super(const AsyncLoading()) {
+    // A broken build's error is already in [state]; nobody need await this.
+    _loaded.future.ignore();
     _init();
   }
 
   final ManifestSource _source;
+  final _loaded = Completer<EphemerisManifest>();
+
+  /// The first manifest this notifier has: the saved or bundled one, without
+  /// waiting for the refresh. For a caller that needs one entry, now.
+  Future<EphemerisManifest> get loaded => _loaded.future;
 
   Future<void> _init() async {
     try {
-      var best = EphemerisManifest.parse(await _source.bundled());
-      final cached = await _loadCached();
-      if (cached != null && cached.revision > best.revision) best = cached;
+      final best = await loadLocalManifest(_source);
+      _loaded.complete(best);
       if (!mounted) return;
       state = AsyncData(ManifestState(best));
     } catch (e, st) {
       // Only an unreadable bundled asset gets here: a broken build.
+      _loaded.completeError(e, st);
       if (mounted) state = AsyncError(e, st);
       return;
     }
     await refresh();
-  }
-
-  Future<EphemerisManifest?> _loadCached() async {
-    try {
-      final text = await _source.cached();
-      return text == null ? null : EphemerisManifest.parse(text);
-    } catch (e) {
-      debugPrint('[ephe] saved manifest unusable, ignoring it: $e');
-      return null;
-    }
   }
 
   /// Fetch the published manifest and adopt it if it is newer.
@@ -176,7 +194,10 @@ class ManifestNotifier extends StateNotifier<AsyncValue<ManifestState>> {
   };
 }
 
-/// Read this only from the Ephemeris Manager: the first read goes online.
+/// The first read goes online. Read it from the Ephemeris Manager, or when the
+/// user asks for a download (the Other Bodies tab's Download, picking an
+/// asteroid whose file is missing) — never just because a screen is shown. To
+/// show what could be downloaded, read [localManifestProvider].
 final ephemerisManifestProvider =
     StateNotifierProvider<ManifestNotifier, AsyncValue<ManifestState>>(
       (ref) => ManifestNotifier(ref.watch(manifestSourceProvider)),

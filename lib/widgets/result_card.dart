@@ -28,12 +28,16 @@ class ResultCard extends StatelessWidget {
     this.subtitle,
     this.flagHex,
     required this.fields,
+    this.footer,
   });
 
   final String title;
   final String? subtitle;
   final String? flagHex;
   final List<ResultField> fields;
+
+  /// Below the fields, e.g. a download's progress or a retry button.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +118,10 @@ class ResultCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (footer case final footer?) ...[
+              const SizedBox(height: 8),
+              footer,
+            ],
             // Action row: copy + pin
             const SizedBox(height: 8),
             Row(

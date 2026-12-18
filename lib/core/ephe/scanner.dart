@@ -193,6 +193,21 @@ final ephemerisScanProvider = FutureProvider<EphemerisScan>((ref) async {
   );
 });
 
+/// Filenames of the installed files in the ephemeris directory; empty while
+/// the scan runs or if it failed. Local only: reading it never goes online.
+final installedEpheFilenamesProvider = Provider<Set<String>>((ref) {
+  // swallow: a failed scan lists nothing, and the engine then reports any
+  // missing file itself. valueOrNull, not an AsyncData match, so a rescan
+  // keeps the previous list: an empty one would drop every asteroid from the
+  // engine config until the scan is back.
+  final scan = ref.watch(ephemerisScanProvider).valueOrNull;
+  if (scan == null) return const {};
+  return {
+    for (final f in scan.files)
+      if (f.status == EpheFileStatus.installed) f.filename,
+  };
+});
+
 Set<EpheSource> availableEpheSources(EphemerisScan scan) {
   final sources = {EpheSource.moshier};
   final installed = scan.files.where(

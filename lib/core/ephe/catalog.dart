@@ -56,6 +56,12 @@ class CatalogEntry {
   );
 }
 
+/// Whether asteroid [mpcNumber] has a file of its own to download. Not MPC 1–4
+/// (Ceres, Pallas, Juno, Vesta are in the `.se3` and `seas_*.se1` chunks), and
+/// not the comet numbers, which the asteroid host does not carry.
+bool asteroidHasOwnFile(int mpcNumber) =>
+    mpcNumber >= 5 && !isCometNumber(mpcNumber);
+
 /// Subdir ('astX') for an MPC asteroid number. X = floor(N / 1000).
 String asteroidSubdirFor(int mpcNumber) => 'ast${mpcNumber ~/ 1000}';
 
