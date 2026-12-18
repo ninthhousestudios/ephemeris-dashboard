@@ -16,7 +16,6 @@ import '../../core/atlas/atlas_catalog.dart';
 import '../../core/body_catalog.dart';
 import '../../core/ephe/catalog.dart';
 import '../../core/ephe/dir_provider.dart';
-import '../../core/ephe/downloader.dart';
 import '../../core/ephe/downloads.dart';
 import '../../core/ephe/manifest.dart';
 import '../../core/ephe/manifest_provider.dart';
@@ -24,13 +23,12 @@ import '../../core/ephe/outdated.dart';
 import '../../core/ephe/scanner.dart';
 import '../../core/ephe/types.dart';
 import '../../core/ephe/validation.dart';
-import '../../core/persistence.dart';
 import '../../core/ephe/se3_blocks.dart';
 import '../../core/ephe_assets.dart';
 import '../asteroid_downloads.dart';
 import '../download_progress.dart';
+import '../ephe_downloads.dart';
 import 'file_row.dart';
-import 'license_notice.dart';
 
 class EphemerisManagerScreen extends ConsumerStatefulWidget {
   const EphemerisManagerScreen({super.key});
@@ -1238,56 +1236,11 @@ class _EphemerisManagerScreenState
 
   /// Ask what has to be asked, then hand [files] to the app-wide downloads.
   Future<void> _download(List<EpheFile> files) async {
-    final prefs = ref.read(sharedPrefsProvider);
-    final accepted = await maybeShowLicenseNotice(context, prefs);
-    if (!accepted || !mounted) return;
-    final dir = ref.read(resolvedEphePathProvider);
-    if (dir == null) return;
-
-    final requests = <DownloadRequest>[];
-    for (final f in files) {
-      final entry = _manifest?.entryFor(f.filename);
-      if (entry == null) continue;
-      final size = entry.sizeBytes ?? 0;
-      if (size > kLargeDownloadThreshold) {
-        final ok = await _confirmLarge(entry.filename, size);
-        if (!mounted) return;
-        if (!ok) continue;
-      }
-      requests.add(DownloadRequest.ephemeris(entry, dir));
-    }
+    final manifest = _manifest;
+    final entries = [for (final f in files) ?manifest?.entryFor(f.filename)];
+    await downloadEphemerisEntries(context, ref, entries);
+    if (!mounted) return;
     setState(() => _selected.removeAll(files.map((f) => f.filename)));
-    final downloads = ref.read(downloadsProvider.notifier);
-    if (requests.length == 1) {
-      unawaited(downloads.start(requests.single));
-    } else {
-      downloads.enqueue(requests);
-    }
-  }
-
-  Future<bool> _confirmLarge(String filename, int size) async {
-    final mb = (size / (1024 * 1024)).toStringAsFixed(0);
-    if (!mounted) return false;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Download $filename — $mb MB?'),
-        content: const Text(
-          'This will use significant disk space and bandwidth. Continue?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Download'),
-          ),
-        ],
-      ),
-    );
-    return ok ?? false;
   }
 
   Future<void> _handleDropIn(EpheFile f) async {

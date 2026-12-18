@@ -18,6 +18,7 @@ import '../core/ephe/downloads.dart';
 import '../core/ephe/manifest_provider.dart';
 import '../core/ephe/scanner.dart';
 import '../core/persistence.dart';
+import 'ephe_downloads.dart';
 import 'ephe_manager/license_notice.dart';
 
 /// Where asteroid [mpcNumber]'s file lands under [dir]: its download's key in
@@ -69,14 +70,5 @@ Future<void> fetchAsteroidFile(
   final manifest = await ref.read(ephemerisManifestProvider.notifier).loaded;
   final entry = manifest.asteroidEntryFor(mpcNumber);
   if (entry == null || !context.mounted) return;
-  final accepted = await maybeShowLicenseNotice(
-    context,
-    ref.read(sharedPrefsProvider),
-  );
-  if (!accepted || !context.mounted) return;
-  unawaited(
-    ref
-        .read(downloadsProvider.notifier)
-        .start(DownloadRequest.ephemeris(entry, dir)),
-  );
+  await downloadEphemerisEntries(context, ref, [entry]);
 }
