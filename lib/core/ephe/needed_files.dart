@@ -38,7 +38,7 @@ String? se3FilenameFor(double jdUt) {
 ///   neither Moshier nor a JPL file has them;
 /// - the planets, the Moon and the bodies derived from it read the `.se3`
 ///   under Swiss only: Moshier needs no file, and under JPL the one file is
-///   the JPL file ([neededJplFile]), whose absence fails every body;
+///   the JPL file ([neededFilesForCalculation]), whose absence fails every body;
 /// - the mean node and mean apogee, and the fictitious bodies, read nothing.
 String? neededFileForBody(int body, double jdUt, EpheSource source) {
   if (body >= seAstOffset) {
@@ -56,11 +56,6 @@ String? neededFileForBody(int body, double jdUt, EpheSource source) {
       ? se3FilenameFor(jdUt)
       : null;
 }
-
-/// The JPL file the engine needs before it can compute anything, or null when
-/// the source is not JPL.
-String? neededJplFile(EpheSource source, String? jplFile) =>
-    source == EpheSource.jpl ? jplFile : null;
 
 /// The files a Calculation that failed as a whole (no body to blame) was
 /// missing: the JPL file under JPL, the `.se3` for [jdUt] under Swiss. Nothing

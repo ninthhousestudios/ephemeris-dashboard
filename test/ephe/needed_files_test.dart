@@ -114,8 +114,6 @@ void main() {
         neededFilesForCalculation(double.nan, EpheSource.jpl, 'de441.eph'),
         {'de441.eph'},
       );
-      expect(neededJplFile(EpheSource.jpl, 'de440.eph'), 'de440.eph');
-      expect(neededJplFile(EpheSource.swissEph, 'de440.eph'), isNull);
     });
 
     test('Swiss: the .se3 for the Moment', () {
