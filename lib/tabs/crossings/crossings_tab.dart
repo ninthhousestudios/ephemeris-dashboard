@@ -16,6 +16,7 @@ import '../../core/sign_names.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/result_card.dart';
 import 'crossings_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 class CrossingsTab extends ConsumerStatefulWidget {
   const CrossingsTab({super.key});
@@ -218,9 +219,7 @@ class _ResultView extends ConsumerWidget {
     final outcome = ref.watch(crossingResultProvider);
 
     return switch (outcome) {
-      CalcError(:final message) => Center(
-        child: Text('Calculation error: $message'),
-      ),
+      final CalcError<Object?> e => CalcErrorView(e),
       CalcOk(value: final result) => _buildResult(context, ref, result),
     };
   }

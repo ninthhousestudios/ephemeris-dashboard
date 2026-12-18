@@ -41,6 +41,7 @@ import '../../widgets/suggestion_list.dart';
 import 'asteroid_browser.dart';
 import 'asteroid_note_dialog.dart';
 import 'other_bodies_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 class OtherBodiesTab extends ConsumerStatefulWidget {
   const OtherBodiesTab({super.key});
@@ -431,6 +432,12 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
       steps: [
         for (final (moment, outcome) in steps) (moment, outcome.map(rows)),
       ],
+      failedBodies: [
+        for (final (moment, outcome) in steps)
+          if (outcome case CalcOk(:final value))
+            for (final r in value)
+              if (r.errorMessage != null) (r.body, moment),
+      ],
     );
   }
 
@@ -497,6 +504,9 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
         label: const Text('Download file'),
         onPressed: () => _fetchFile(r.body),
       ),
+      // Not an asteroid with a file of its own: a planetary moon, say, or a
+      // body in the `.se3`. The footer above stays the asteroids' own.
+      _ when path.isEmpty && error != null => BodyFileDownload(body: r.body),
       _ => null,
     };
     final noteButton = _noteButton(r);

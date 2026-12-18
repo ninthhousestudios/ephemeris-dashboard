@@ -3,7 +3,11 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-18 (swe-dashboard/149: discovery and naming notes on
+Last updated: 2026-12-18 (swe-dashboard/152: a failed Calculation offers the
+missing ephemeris file where the error shows; see "Missing-file downloads"
+below).
+
+Earlier (swe-dashboard/149: discovery and naming notes on
 Other Bodies asteroid cards, with source and licence; see "Asteroid data pack"
 below).
 
@@ -323,6 +327,7 @@ Refresh the bundled snapshot before a release with
 | `core/ephe/downloader.dart` | `EphemerisDownloader` | One transfer: curl or dio, resume, checksum. |
 | `widgets/download_host.dart` | `DownloadHost` | Wraps the shell: reports failures on any tab, stops downloads on app exit. |
 | `widgets/download_progress.dart` | `DownloadProgressCancel` | Spinner and cancel button for one download, by path (manager rows, Other Bodies). |
+| `widgets/ephe_downloads.dart` | `downloadEphemerisEntries` | The one place the licence notice and the large-file confirmation come before `start`/`enqueue`; the manager, Other Bodies and the missing-file button all go through it. |
 | `widgets/asteroid_downloads.dart` | `downloadAsteroidPack`, `fetchAsteroidFile`, `asteroidFileDownloadPath` | Licence notice, then `start`. `fetchAsteroidFile` does nothing on web, for `!asteroidHasOwnFile` (MPC 1–4, comets) or an installed file, and reads the manifest only for a missing one. |
 
 Downloads survive leaving the Ephemeris Manager. Cancelling discards the partial
@@ -334,6 +339,24 @@ A file from `start` reaches the engine (`epheFilesChangedProvider`) as soon as i
 finishes. Queued files reach it once, when the queue ends, because each change
 recomputes the open tab; the scan still lists every file as it arrives.
 Likewise `DownloadHost` reports a queue's first failure, then the total.
+
+### Missing-file downloads (swe-dashboard/152)
+
+| File | Key symbols | Role |
+|------|-------------|------|
+| `core/ephe/needed_files.dart` | `se3FilenameFor`, `neededFileForBody`, `neededFilesForCalculation` | Pure: the file a failure lacked, from body + Moment + Ephemeris Source, never from the engine's message. |
+| `widgets/missing_file_download.dart` | `MissingFileDownload`, `BodyFileDownload`, `CalcErrorView` | The button, with progress and cancel in place. Offers only files not installed and in `localManifestProvider` (never online until pressed); nothing on web. |
+
+`CalcError.missingFile` is set in `run_tab_calc.dart` from the exception's type
+(`EphemerisNotAvailable`, `BeyondEphemerisLimits`, `FileNotFound`). A failure of
+the whole Calculation has no body, so its file is a guess (JPL file, or the
+`.se3` for the Moment under Swiss) and only offered when that flag is set. A
+per-body failure needs no flag: a body whose needed file is absent cannot have
+computed. Cards: `ResultCardGrid` and the tabs' own error views use
+`CalcErrorView`; Planets, Phenomena and Other Bodies rows use `BodyFileDownload`
+(Other Bodies keeps its own asteroid footer from 148). Series: `SeriesView`
+offers every file its steps lacked in one press, from step errors and the tab's
+`failedBodies`.
 
 ### Asteroid data pack (swe-dashboard/147)
 

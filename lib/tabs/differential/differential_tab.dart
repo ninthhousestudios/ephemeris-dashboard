@@ -22,6 +22,7 @@ import '../../widgets/export_button.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import 'differential_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 class DifferentialTab extends ConsumerStatefulWidget {
   const DifferentialTab({super.key});
@@ -596,9 +597,7 @@ class _DiffResults extends ConsumerWidget {
     final signs = ref.watch(resolvedSignNamesProvider);
 
     return switch (outcome) {
-      CalcError(:final message) => Center(
-        child: Text('Calculation error: $message'),
-      ),
+      final CalcError<Object?> e => CalcErrorView(e),
       CalcOk(value: final result) => _resultCard(result, fmt, signs),
     };
   }

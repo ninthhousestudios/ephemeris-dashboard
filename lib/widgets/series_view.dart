@@ -4,15 +4,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/calculation/calc_outcome.dart';
 import '../core/calculation/moment.dart';
 import '../core/calculation/series_export.dart';
 import '../core/calculation/series_settings_provider.dart';
 import '../core/calculation/series_table.dart';
 import '../core/context_provider.dart';
 import '../core/display_format.dart';
+import '../core/ephe/needed_files.dart';
+import '../core/ephemeris/applied_globals_provider.dart';
 import '../core/jd_utils.dart';
 import '../core/swe_utils_provider.dart';
 import 'export_button.dart';
+import 'missing_file_download.dart';
 import 'quantity_picker.dart';
 import 'series_grid.dart';
 
@@ -28,6 +32,7 @@ class SeriesView extends ConsumerWidget {
     required this.steps,
     this.momentColumnTitle,
     this.filenameStem,
+    this.failedBodies = const [],
   });
 
   /// `TabDescriptor.id` — the key the settings are stored under.
@@ -42,6 +47,12 @@ class SeriesView extends ConsumerWidget {
 
   /// Defaults to [seriesFilenameStem].
   final String? filenameStem;
+
+  /// The bodies that failed, each at the step it failed at: a tab whose rows
+  /// fail per body names them, so the view can offer the files they lacked
+  /// ([neededFileForBody]). Steps that failed whole need no naming; the view
+  /// reads those from [steps].
+  final List<(int body, Moment moment)> failedBodies;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,6 +84,21 @@ class SeriesView extends ConsumerWidget {
       view: clockView,
       fallbackDigits: 4,
     );
+
+    // Every file the series lacked, offered together: one download (queued)
+    // cures every step that needed it.
+    final globals = ref.watch(appliedGlobalsProvider);
+    final neededFiles = {
+      for (final (body, moment) in failedBodies)
+        ?neededFileForBody(body, moment.ut, globals.epheSource),
+      for (final (moment, outcome) in steps)
+        if (outcome case CalcError(missingFile: true))
+          ...neededFilesForCalculation(
+            moment.ut,
+            globals.epheSource,
+            globals.jplFile,
+          ),
+    };
 
     return Column(
       // Shrink-wraps. The app shell scrolls the whole page (`AppShell.body` is
@@ -110,6 +136,10 @@ class SeriesView extends ConsumerWidget {
               disabledTooltip: 'Export disabled: no series rows',
             ),
           ],
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: MissingFileDownload(filenames: neededFiles),
         ),
         SeriesGrid(
           table: table,

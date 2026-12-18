@@ -18,6 +18,7 @@ import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import 'houses_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 class HousesTab extends ConsumerStatefulWidget {
   const HousesTab({super.key});
@@ -91,9 +92,7 @@ class _HousesTabState extends ConsumerState<HousesTab> {
     final outcome = ref.watch(housesResultProvider);
 
     return switch (outcome) {
-      CalcError(:final message) => Center(
-        child: Text('Calculation error: $message'),
-      ),
+      final CalcError<Object?> e => CalcErrorView(e),
       CalcOk(value: final result) => _buildResultCards(result, format),
     };
   }

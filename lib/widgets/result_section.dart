@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'package:flutter/widgets.dart';
+
 import '../core/export_service.dart';
 import 'result_card.dart';
 
@@ -30,12 +32,13 @@ class ResultSection {
 
   final List<ResultField> fields;
 
-  /// This section as a card.
-  ResultCard toCard() => ResultCard(
+  /// This section as a card, with an optional card-only [footer].
+  ResultCard toCard({Widget? footer}) => ResultCard(
     title: title,
     subtitle: subtitle,
     flagHex: flagHex,
     fields: fields,
+    footer: footer,
   );
 }
 

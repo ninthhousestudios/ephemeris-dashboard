@@ -2,7 +2,12 @@
 // Copyright (C) 2026 Ninth House Studios LLC
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:swisseph_rs/swisseph_rs.dart' show SweException;
+import 'package:swisseph_rs/swisseph_rs.dart'
+    show
+        BeyondEphemerisLimitsException,
+        EphemerisNotAvailableException,
+        FileNotFoundException,
+        SweException;
 
 import '../calc_context.dart';
 import '../context_provider.dart';
@@ -29,9 +34,21 @@ CalcOutcome<T> _runTabCalc<T>(
     runner.apply(globals);
     return CalcOk(execute(runner, globals, Moment.fromUt(jdUt, runner.eph)));
   } on SweException catch (e) {
-    return CalcError(e.message);
+    return _calcError(e);
   }
 }
+
+/// [e] as a [CalcError], marked [CalcError.missingFile] when its type says
+/// ephemeris data was missing.
+CalcError<T> _calcError<T>(SweException e) => CalcError(
+  e.message,
+  missingFile: switch (e) {
+    EphemerisNotAvailableException() ||
+    BeyondEphemerisLimitsException() ||
+    FileNotFoundException() => true,
+    _ => false,
+  },
+);
 
 CalcOutcome<T> runTabCalc<T>(
   Ref ref, {
@@ -127,7 +144,7 @@ List<(Moment, CalcOutcome<T>)> _runTabCalcSeries<T>(
   } on SweException catch (e) {
     return List.generate(
       settings.rowCount.clamp(1, seriesHardRowCap),
-      (_) => (_unbuiltMoment, CalcError<T>(e.message)),
+      (_) => (_unbuiltMoment, _calcError<T>(e)),
     );
   }
 
@@ -161,7 +178,7 @@ List<(Moment, CalcOutcome<T>)> computeSeries<T>(
       moment = Moment.fromUt(spec.utAt(i), eph);
       steps.add((moment, CalcOk(compute(eph, moment))));
     } on SweException catch (e) {
-      steps.add((moment ?? _unbuiltMoment, CalcError(e.message)));
+      steps.add((moment ?? _unbuiltMoment, _calcError(e)));
     } catch (e) {
       steps.add((moment ?? _unbuiltMoment, CalcError(e.toString())));
     }

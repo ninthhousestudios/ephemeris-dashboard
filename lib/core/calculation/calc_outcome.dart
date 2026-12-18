@@ -14,7 +14,10 @@ sealed class CalcOutcome<T> {
   /// needs the projected form.
   CalcOutcome<R> map<R>(R Function(T value) project) => switch (this) {
     CalcOk<T>(value: final value) => CalcOk(project(value)),
-    CalcError<T>(message: final message) => CalcError<R>(message),
+    CalcError<T>(:final message, :final missingFile) => CalcError<R>(
+      message,
+      missingFile: missingFile,
+    ),
   };
 }
 
@@ -27,6 +30,11 @@ final class CalcOk<T> extends CalcOutcome<T> {
 /// `SweException`; in a series it may also be the `toString()` of any other
 /// error thrown by the step — see `computeSeries`.
 final class CalcError<T> extends CalcOutcome<T> {
-  const CalcError(this.message);
+  const CalcError(this.message, {this.missingFile = false});
   final String message;
+
+  /// The engine failed for want of ephemeris data (a file absent, or present
+  /// but not covering the Moment) — the one kind of failure a download can
+  /// cure. Taken from the exception's type, never its message.
+  final bool missingFile;
 }

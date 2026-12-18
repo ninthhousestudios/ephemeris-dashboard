@@ -25,6 +25,7 @@ import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import 'planets_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 class PlanetsTab extends ConsumerStatefulWidget {
   const PlanetsTab({super.key});
@@ -180,6 +181,12 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
       steps: [
         for (final (moment, outcome) in steps) (moment, outcome.map(rows)),
       ],
+      failedBodies: [
+        for (final (moment, outcome) in steps)
+          if (outcome case CalcOk(:final value))
+            for (final r in value)
+              if (r.errorMessage != null) (r.body, moment),
+      ],
     );
   }
 
@@ -225,6 +232,7 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
       title: r.bodyName,
       subtitle: 'calcUt(${r.body})',
       flagHex: '0x${r.returnFlag.toRadixString(16).toUpperCase()}',
+      footer: r.errorMessage != null ? BodyFileDownload(body: r.body) : null,
       fields: r.errorMessage != null
           ? [ResultField(label: 'Error', value: r.errorMessage!)]
           : [

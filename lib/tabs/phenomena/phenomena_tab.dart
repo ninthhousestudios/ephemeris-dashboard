@@ -21,6 +21,7 @@ import '../../widgets/result_section.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import 'phenomena_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 class PhenomenaTab extends ConsumerStatefulWidget {
   const PhenomenaTab({super.key});
@@ -84,6 +85,12 @@ class _PhenomenaTabState extends ConsumerState<PhenomenaTab> {
       tabId: AppTab.phenomena.name,
       steps: [
         for (final (moment, outcome) in steps) (moment, outcome.map(rows)),
+      ],
+      failedBodies: [
+        for (final (moment, outcome) in steps)
+          if (outcome case CalcOk(:final value))
+            for (final r in value)
+              if (r.errorMessage != null) (r.body, moment),
       ],
     );
   }
@@ -311,8 +318,13 @@ class _ResultsView extends ConsumerWidget {
     // One label/value source for cards and export alike — see
     // phenomenaSections. Zipped 1:1 with results (same order, same length) so
     // the close button can still key off body id.
-    return ResultCardGrid<ResultSection>.outcome(
-      outcome: outcome.map((rows) => phenomenaSections(rows, format)),
+    return ResultCardGrid<(ResultSection, PhenomenaResult)>.outcome(
+      outcome: outcome.map(
+        (rows) => [
+          for (final (i, section) in phenomenaSections(rows, format).indexed)
+            (section, rows[i]),
+        ],
+      ),
       emptyMessage: 'No bodies selected',
       cardOverlay: (i) => IconButton(
         icon: const Icon(Icons.close, size: 16),
@@ -322,7 +334,11 @@ class _ResultsView extends ConsumerWidget {
             .read(bodySelectionProvider(BodySelection.phenomenaBodies).notifier)
             .remove(results[i].body),
       ),
-      cardBuilder: (section) => section.toCard(),
+      cardBuilder: (item) => item.$1.toCard(
+        footer: item.$2.errorMessage != null
+            ? BodyFileDownload(body: item.$2.body)
+            : null,
+      ),
     );
   }
 }

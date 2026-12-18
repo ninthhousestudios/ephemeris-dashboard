@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/calculation/calc_outcome.dart';
+import 'missing_file_download.dart';
 
 /// Horizontal padding the grid puts around the cards.
 const double _gridPadding = 8;
@@ -117,8 +118,8 @@ class ResultCardGrid<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<T> items;
     switch (_outcome) {
-      case CalcError(:final message):
-        return Center(child: Text('Calculation error: $message'));
+      case final CalcError<Object?> e:
+        return CalcErrorView(e);
       case CalcOk(value: final value):
         items = value;
       case null:

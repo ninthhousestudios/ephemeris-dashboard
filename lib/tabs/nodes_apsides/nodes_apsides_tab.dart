@@ -24,6 +24,7 @@ import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import 'nodes_apsides_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 // Values are NodApsMethod bitflags (seNodBit*), passed untranslated through the
 // Ephemeris seam — MEAN=1, OSCU=2, OSCU_BAR=4, not dense 0/1/2 indices. The
@@ -295,9 +296,7 @@ class _NodesResults extends ConsumerWidget {
     final fmt = ref.watch(nodesFormatProvider);
 
     return switch (outcome) {
-      CalcError(:final message) => Center(
-        child: Text('Calculation error: $message'),
-      ),
+      final CalcError<Object?> e => CalcErrorView(e),
       CalcOk(value: final result) => _buildResult(context, ref, result, fmt),
     };
   }

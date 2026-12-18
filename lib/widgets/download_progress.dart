@@ -13,9 +13,14 @@ class DownloadProgressCancel extends ConsumerWidget {
     super.key,
     required this.path,
     required this.progress,
+    this.alsoCancel = const [],
   });
 
   final String path;
+
+  /// Downloads the same button stops: the rest of a batch the user asked for
+  /// together, so one press cancels what one press started.
+  final List<String> alsoCancel;
 
   /// 0 to 1; 0 shows an indeterminate spinner.
   final double progress;
@@ -35,7 +40,13 @@ class DownloadProgressCancel extends ConsumerWidget {
       IconButton(
         tooltip: 'Cancel',
         icon: const Icon(Icons.close),
-        onPressed: () => ref.read(downloadsProvider.notifier).cancel(path),
+        onPressed: () {
+          final downloads = ref.read(downloadsProvider.notifier);
+          // The queued ones first, so the queue does not start the next one
+          // as the running one stops.
+          alsoCancel.forEach(downloads.cancel);
+          downloads.cancel(path);
+        },
       ),
     ],
   );

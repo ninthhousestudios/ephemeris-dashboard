@@ -20,6 +20,7 @@ import '../../widgets/result_section.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import 'dates_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 class DatesTab extends ConsumerStatefulWidget {
   const DatesTab({super.key});
@@ -324,9 +325,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
     // so switching it in the context bar must repaint the card.
     final calendar = ref.watch(contextBarProvider.select((s) => s.calendar));
     return switch (outcome) {
-      CalcError(:final message) => Center(
-        child: Text('Calculation error: $message'),
-      ),
+      final CalcError<Object?> e => CalcErrorView(e),
       CalcOk(value: final result) => _buildResultCards(result, calendar),
     };
   }

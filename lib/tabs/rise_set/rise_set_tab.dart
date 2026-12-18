@@ -19,6 +19,7 @@ import '../../widgets/series_view.dart';
 import '../../widgets/star_search_field.dart';
 import '../stars/stars_provider.dart' show commonStars;
 import 'rise_set_provider.dart';
+import '../../widgets/missing_file_download.dart';
 
 // ── Body list ─────────────────────────────────────────────────────────────────
 
@@ -447,8 +448,8 @@ class _RiseSetTabState extends ConsumerState<RiseSetTab> {
 
   Widget _buildResults(CalcOutcome<List<RiseSetGroupResult>> outcome) {
     switch (outcome) {
-      case CalcError(:final message):
-        return Center(child: Text('Calculation error: $message'));
+      case final CalcError<Object?> e:
+        return CalcErrorView(e);
       case CalcOk(value: final groups):
         if (groups.isEmpty) {
           return const Center(child: Text('Select a body or star.'));
