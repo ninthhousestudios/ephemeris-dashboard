@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swe_dashboard/core/asteroids/asteroid_licences.dart';
 import 'package:swe_dashboard/core/asteroids/asteroid_pack.dart';
 import 'package:swe_dashboard/core/asteroids/asteroid_pack_store.dart';
 import 'package:swe_dashboard/core/body_catalog.dart';
@@ -247,5 +248,17 @@ void main() {
       );
       expect(BodyCatalog.labelFor(seSun, asteroidNames: names), 'Sun');
     });
+  });
+
+  test('naming licences: CC ones link, every code says whose it is', () {
+    expect(namingLicence('CC-BY-4.0').url, ccBy4Url);
+    expect(namingLicence('CC-BY-SA-4.0').url, ccBySa4Url);
+    expect(namingLicence('CC-BY-SA-4.0').note, contains('Astrodienst'));
+    expect(namingLicence('MPC').name, 'Minor Planet Center');
+    expect(namingLicence('MPC').url, isNull);
+    expect(namingLicence('JPL').name, contains('JPL'));
+    expect(namingLicence('SE').note, contains('Astrodienst'));
+    expect(namingLicence('XYZ').name, 'XYZ');
+    expect(meaningLicence.url, ccBySa4Url);
   });
 }

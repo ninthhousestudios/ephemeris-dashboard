@@ -39,6 +39,7 @@ import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import '../../widgets/suggestion_list.dart';
 import 'asteroid_browser.dart';
+import 'asteroid_note_dialog.dart';
 import 'other_bodies_provider.dart';
 
 class OtherBodiesTab extends ConsumerStatefulWidget {
@@ -466,35 +467,42 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
     final (:download, :path, :missing) = _asteroidFile(r);
     final error = r.errorMessage;
     final theme = Theme.of(context);
+    final fileFooter = switch (download) {
+      final DownloadState d? when d.isActive => Row(
+        children: [
+          Flexible(
+            child: Text(
+              'Downloading the file…',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          DownloadProgressCancel(path: path, progress: d.progress),
+        ],
+      ),
+      DownloadError() => TextButton.icon(
+        icon: const Icon(Icons.refresh, size: 18),
+        label: const Text('Retry'),
+        onPressed: () => _fetchFile(r.body),
+      ),
+      _ when missing && error != null => TextButton.icon(
+        icon: const Icon(Icons.download_outlined, size: 18),
+        label: const Text('Download file'),
+        onPressed: () => _fetchFile(r.body),
+      ),
+      _ => null,
+    };
+    final noteButton = _noteButton(r);
 
     return ResultCard(
       title: r.bodyName,
       subtitle: 'calcUt(${r.body})',
       flagHex: '0x${r.returnFlag.toRadixString(16).toUpperCase()}',
-      footer: switch (download) {
-        final DownloadState d? when d.isActive => Row(
-          children: [
-            Flexible(
-              child: Text(
-                'Downloading the file…',
-                style: theme.textTheme.bodySmall,
-              ),
+      footer: fileFooter == null && noteButton == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [?fileFooter, ?noteButton],
             ),
-            DownloadProgressCancel(path: path, progress: d.progress),
-          ],
-        ),
-        DownloadError() => TextButton.icon(
-          icon: const Icon(Icons.refresh, size: 18),
-          label: const Text('Retry'),
-          onPressed: () => _fetchFile(r.body),
-        ),
-        _ when missing && error != null => TextButton.icon(
-          icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('Download file'),
-          onPressed: () => _fetchFile(r.body),
-        ),
-        _ => null,
-      },
       fields: switch (download) {
         final DownloadState d? when d.isActive => const [],
         DownloadError(:final message) => [
@@ -602,6 +610,21 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
       missing: !ref
           .watch(installedEpheFilenamesProvider)
           .contains(asteroidFilenameFor(mpc)),
+    );
+  }
+
+  /// Opens the pack's discovery and naming notes; only for an asteroid the
+  /// installed pack names (it has notes on every asteroid it names).
+  Widget? _noteButton(OtherBodyResult r) {
+    final mpc = r.body - seAstOffset;
+    // swallow: a damaged pack reads as none, so no button.
+    final pack = ref.watch(asteroidPackProvider).valueOrNull;
+    final name = mpc > 0 ? pack?.names[mpc] : null;
+    if (name == null) return null;
+    return TextButton.icon(
+      icon: const Icon(Icons.info_outline, size: 18),
+      label: const Text('Discovery and naming'),
+      onPressed: () => showAsteroidNote(context, number: mpc, name: name),
     );
   }
 

@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/asteroids/asteroid_licences.dart';
+
 const _kLicenseSeenKey = 'ephe.licenseSeen';
 
 /// Show the Swiss Ephemeris license notice exactly once, before the first
@@ -25,7 +27,8 @@ Future<bool> maybeShowLicenseNotice(
         'required if you need date ranges outside the bundle. See '
         'https://www.astro.com/swisseph for license terms.\n\n'
         'JPL ephemeris files are public-domain products of the Jet '
-        'Propulsion Laboratory.',
+        'Propulsion Laboratory.\n\n'
+        '$asteroidPackNotice',
       ),
       actions: [
         TextButton(

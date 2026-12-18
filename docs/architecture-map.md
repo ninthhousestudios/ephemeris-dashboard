@@ -3,9 +3,12 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-18 (swe-dashboard/148: the Other Bodies tab offers the
-pack, searches and browses it, and fetches a picked asteroid's file. See
-"Asteroid data pack" below).
+Last updated: 2026-12-18 (swe-dashboard/149: discovery and naming notes on
+Other Bodies asteroid cards, with source and licence; see "Asteroid data pack"
+below).
+
+Earlier (swe-dashboard/148: the Other Bodies tab offers the
+pack, searches and browses it, and fetches a picked asteroid's file).
 
 Earlier (swe-dashboard/147: the optional asteroid data pack
 — names, themes, notes — loaded in core; asteroid names in cards, chips and
@@ -345,6 +348,7 @@ walk, so it never reaches the engine or `outdatedFilesProvider`.
 |------|-------------|------|
 | `core/asteroids/asteroid_pack.dart` | `AsteroidPack` (`names`, `themes`, `membersOf`, `search`, `fromZip`), `AsteroidTheme`, `AsteroidNote`, `readAsteroidNote`, `PackTable`, `foldForSearch` | Pure parsing (package:archive). Tables are TSV by header name, `#` comments, **no quoting** — some naming texts begin with `"`. `search` folds case and accents (Danae finds Danaë), exact then prefix then substring, by name or number. The pack's `year_from`/`year_to` are not kept: they describe the long files, the app downloads the short ones. |
 | `core/asteroids/asteroid_pack_store.dart` (`_io`/`_web`) | `loadAsteroidPack`, `loadAsteroidNote`, `installedAsteroidPackSha256`, `deleteAsteroidPack` | Conditional-import seam like the atlas store. Native parses in `Isolate.run`; any failure (absent, corrupt, deleted mid-read) is null, never an error. Web: always null. |
+| `core/asteroids/asteroid_licences.dart` | `namingLicence`, `meaningLicence` (`NoteLicence`), `ccBy4Url`, `ccBySa4Url`, `asteroidPackNotice` | The pack README's terms: how each naming `licence` code is shown (CC ones linked), and the copyright notice shown in Config → License and the one-time download licence dialog. |
 | `core/asteroids/asteroid_pack_provider.dart` | `asteroidPackProvider`, `asteroidNamesProvider`, `asteroidNoteProvider` (family, autoDispose), `asteroidPackStatusProvider` (`AsteroidPackStatus`) | Names and themes load whenever the pack is installed; the 8 MB of naming text is read only when a note is asked for. Status compares the installed zip's sha256 with the manifest's (absent / installed / outdated). Invalidated by `DownloadKind.asteroidData` and the manager's delete; not file-system reactive. |
 
 Names: `BodyCatalog.labelFor(body, asteroidNames:)` — app's own name, then the
@@ -366,6 +370,14 @@ with its installed state from `installedEpheFilenamesProvider`). Picking adds to
 `BodySelection.otherBodies` and calls `fetchAsteroidFile`; an asteroid card
 shows its file's download (progress, failure + Retry), or a "Download file"
 button when the file is missing. Other tabs' asteroid pickers are unchanged.
+
+Notes (swe-dashboard/149): an asteroid card whose number the installed pack
+names (the pack has notes on every asteroid it names) gets a "Discovery and
+naming" footer button opening `AsteroidNoteDialog`
+(`tabs/other_bodies/asteroid_note_dialog.dart`, reads `asteroidNoteProvider`).
+Each text is unedited with `Source:` beneath it; naming and meaning texts also
+carry their licence. The notes are deliberately never in exports or the card's
+copy text — share-alike text must not travel without its attribution.
 
 ## SweUtils
 

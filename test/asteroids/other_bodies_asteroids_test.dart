@@ -14,6 +14,7 @@ import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
 import 'package:swe_dashboard/core/ephe/scanner.dart';
 import 'package:swe_dashboard/tabs/other_bodies/other_bodies_provider.dart';
 import 'package:swe_dashboard/tabs/other_bodies/asteroid_browser.dart';
+import 'package:swe_dashboard/tabs/other_bodies/asteroid_note_dialog.dart';
 import 'package:swe_dashboard/tabs/other_bodies/other_bodies_tab.dart';
 
 import '../support/fake_downloader.dart';
@@ -40,6 +41,31 @@ const _danae = OtherBodyResult(
   errorMessage: 'se00061s.se1 not found',
 );
 
+/// An asteroid the test pack does not name.
+const _unnamed = OtherBodyResult(
+  body: 10000 + 99999,
+  bodyName: '#99999',
+  longitude: 0,
+  latitude: 0,
+  distance: 0,
+  speedLon: 0,
+  speedLat: 0,
+  speedDist: 0,
+  returnFlag: 0,
+);
+
+const _danaeNote = AsteroidNote(
+  number: 61,
+  name: 'Danaë',
+  discovery: 'Discovered 1860 Sept. 9 by H. Goldschmidt at Paris.',
+  discoverySource: 'JPL SBDB',
+  naming: 'Mother of Perseus.',
+  namingSource: 'Wikipedia, 61 Danaë',
+  namingLicence: 'CC-BY-SA-4.0',
+  meaning: 'A name meaning "of the Danaans".',
+  meaningSource: 'Wikipedia, Danaë (given name)',
+);
+
 void main() {
   late FakeDownloader downloader;
   late FakeManifestSource manifests;
@@ -48,6 +74,7 @@ void main() {
     WidgetTester tester, {
     AsteroidPack? pack,
     List<OtherBodyResult> results = const [],
+    AsteroidNote? note,
   }) async {
     downloader = FakeDownloader();
     manifests = FakeManifestSource(
@@ -87,6 +114,7 @@ void main() {
         downloaderProvider.overrideWithValue(downloader),
         asteroidPackProvider.overrideWith((ref) async => pack),
         otherBodiesResultsProvider.overrideWith((ref) => CalcOk(results)),
+        asteroidNoteProvider.overrideWith((ref, number) async => note),
       ],
     );
     await tester.pumpAndSettle();
@@ -109,6 +137,13 @@ void main() {
     }
     await tester.pump();
     await tester.pump();
+  }
+
+  Future<void> openNote(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Discovery and naming'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discovery and naming'));
+    await tester.pumpAndSettle();
   }
 
   Future<void> enter(WidgetTester tester, String text) async {
@@ -214,6 +249,76 @@ void main() {
     await acceptLicence(tester);
     expect(downloader.filenames, ['se00061s.se1', 'se00061s.se1']);
     expect(find.text('Downloading the file…'), findsOneWidget);
+  });
+
+  testWidgets('no pack: no note button', (tester) async {
+    await pump(tester, results: [_danae]);
+    expect(find.text('Discovery and naming'), findsNothing);
+  });
+
+  testWidgets('pack: a note button only on the asteroid it names', (
+    tester,
+  ) async {
+    await pump(tester, pack: _pack, results: [_danae, _unnamed]);
+    expect(find.text('Discovery and naming'), findsOneWidget);
+  });
+
+  testWidgets('note: each text with its source, naming and meaning licensed', (
+    tester,
+  ) async {
+    await pump(tester, pack: _pack, results: [_danae], note: _danaeNote);
+    await openNote(tester);
+    expect(find.text('(61) Danaë'), findsOneWidget);
+    for (final text in [
+      _danaeNote.discovery,
+      'Source: JPL SBDB',
+      _danaeNote.naming,
+      'Source: Wikipedia, 61 Danaë',
+      ' (from Wikipedia, shortened and edited by Astrodienst)',
+      _danaeNote.meaning,
+      'Source: Wikipedia, Danaë (given name)',
+      ' (from Wikipedia)',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.text('Licence: '), findsNWidgets(2));
+    // The CC licence names are links.
+    expect(
+      find.ancestor(
+        of: find.text('CC BY-SA 4.0'),
+        matching: find.byType(InkWell),
+      ),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets('note: none in the pack', (tester) async {
+    await pump(tester, pack: _pack, results: [_danae]);
+    await openNote(tester);
+    expect(
+      find.text('The asteroid data pack has no note on this asteroid.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('note: fits at 2x on a phone', (tester) async {
+    final errors = <FlutterErrorDetails>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = errors.add;
+    await pumpAppWidget(
+      tester,
+      const AsteroidNoteDialog(number: 61, name: 'Danaë'),
+      size: kMobile,
+      isLight: true,
+      textScale: 2.0,
+      overrides: [
+        asteroidNoteProvider.overrideWith((ref, number) async => _danaeNote),
+      ],
+    );
+    await tester.pumpAndSettle();
+    FlutterError.onError = previous;
+    expect(errors, isEmpty);
+    expect(find.text(_danaeNote.naming), findsOneWidget);
   });
 
   testWidgets('browse: the largest theme is built lazily, and fits at 2x', (

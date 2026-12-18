@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/asteroids/asteroid_licences.dart';
 
 class ConfigTab extends ConsumerWidget {
   const ConfigTab({super.key});
@@ -122,6 +125,30 @@ class ConfigTab extends ConsumerWidget {
                     'https://www.geonames.org/',
                     'https://www.geonames.org/',
                   ),
+                  if (!kIsWeb) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      asteroidPackNotice,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _launchRow(
+                      theme,
+                      Icons.open_in_new,
+                      'CC BY 4.0',
+                      ccBy4Url,
+                      ccBy4Url,
+                    ),
+                    _launchRow(
+                      theme,
+                      Icons.open_in_new,
+                      'CC BY-SA 4.0',
+                      ccBySa4Url,
+                      ccBySa4Url,
+                    ),
+                  ],
                 ],
               ),
             ),
