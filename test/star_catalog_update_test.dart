@@ -76,7 +76,7 @@ void main() {
     test('changes only together with retired-lines.txt', () {
       expect(
         sha256.convert(utf8.encode(bundled)).toString(),
-        'c2f0462b4adfacae4594cbe6cae94e368a7ebdca30eeb80fd145f96968ce7f16',
+        '9818f61e5481f1b911d5bf594c0dfaae9413e89666f00ba9deb901dfac6d2633',
         reason:
             'Replace sefstars.txt with tool/update_star_catalog.dart, which '
             'records dropped lines, and then update this hash.',
@@ -86,6 +86,30 @@ void main() {
     test('has no prefix-order violations and knows Polaris', () {
       expect(prefixOrderViolations(bundled), isEmpty);
       expect(bundled, contains('\nPolaris,alfUMi,'));
+    });
+
+    final active = [
+      for (final line in const LineSplitter().convert(bundled))
+        if (isStarDataLine(line)) line.trimRight(),
+    ];
+
+    test('has no test records and no duplicate lines (swe-dashboard/151)', () {
+      const testStars = {'AA11', 'GCRS00', 'ZE200', 'ZL200', 'SunPole', 'Test'};
+      expect(
+        active.where((line) => testStars.contains(line.split(',')[1].trim())),
+        isEmpty,
+      );
+      expect(active.toSet().length, active.length);
+    });
+
+    test('retires every line it dropped from an earlier release', () {
+      final current = active.toSet();
+      final dropped = File(
+        retiredLinesAsset,
+      ).readAsLinesSync().where((line) => !current.contains(line.trimRight()));
+      const sunPole =
+          'Sun Pole,SunPole,ICRS,19,4,31.2,63,52,12.0,0.0,0.0,0.0,0.0,0.0,0,0';
+      expect(dropped, contains(sunPole));
     });
 
     test('keeps names that earlier releases resolved', () {
@@ -103,6 +127,19 @@ void main() {
       );
       expect(prefixOrderViolations(merged), isEmpty);
       expect(merged.split('\n')..sort(), '$bundled$_mine'.split('\n')..sort());
+    });
+
+    test('drops the test stars and duplicates from an installed copy', () {
+      const testStar =
+          'Test,Test,ICRS,21,11,47.25986, 48,17,20.5855,0.0,0.0,0.0,0.0,0.0,0,0\n';
+      const duplicate =
+          'SgrA*,SgrA*,ICRS,17,45,40.03599,-29,00,28.1699,-2.755718425, -5.547,  0.0,0.125,999.99,  0,    0\n';
+      final merged = mergeStarCatalog(
+        bundled: bundled,
+        existing: '$bundled$testStar$testStar$duplicate$_mine',
+        retired: retired,
+      );
+      expect(merged, '$bundled$_mine');
     });
   });
 
