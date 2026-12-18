@@ -56,6 +56,9 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
   final _asteroidFocus = FocusNode();
   final _cometController = TextEditingController();
 
+  /// A note is being read or shown (see [_noteButton]).
+  bool _openingNote = false;
+
   @override
   void dispose() {
     _asteroidController.dispose();
@@ -624,7 +627,18 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
     return TextButton.icon(
       icon: const Icon(Icons.info_outline, size: 18),
       label: const Text('Discovery and naming'),
-      onPressed: () => showAsteroidNote(context, number: mpc, name: name),
+      // Disabled while the note is read, so a second click opens no second
+      // dialog.
+      onPressed: _openingNote
+          ? null
+          : () async {
+              setState(() => _openingNote = true);
+              try {
+                await showAsteroidNote(context, ref, number: mpc, name: name);
+              } finally {
+                if (mounted) setState(() => _openingNote = false);
+              }
+            },
     );
   }
 

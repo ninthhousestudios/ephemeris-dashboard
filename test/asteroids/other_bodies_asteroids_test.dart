@@ -307,13 +307,10 @@ void main() {
     FlutterError.onError = errors.add;
     await pumpAppWidget(
       tester,
-      const AsteroidNoteDialog(number: 61, name: 'Danaë'),
+      const AsteroidNoteDialog(number: 61, name: 'Danaë', note: _danaeNote),
       size: kMobile,
       isLight: true,
       textScale: 2.0,
-      overrides: [
-        asteroidNoteProvider.overrideWith((ref, number) async => _danaeNote),
-      ],
     );
     await tester.pumpAndSettle();
     FlutterError.onError = previous;

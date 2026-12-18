@@ -15,30 +15,51 @@ import '../../core/asteroids/asteroid_pack_provider.dart';
 /// meaning texts with their licence: the pack requires it. The texts are only
 /// ever shown here, never exported, so share-alike text does not travel
 /// without its attribution.
+///
+/// The note is read before the dialog opens, so the dialog appears at its final
+/// size: a loading state inside it would size the dialog differently and then
+/// jump.
 Future<void> showAsteroidNote(
-  BuildContext context, {
+  BuildContext context,
+  WidgetRef ref, {
   required int number,
   required String name,
-}) => showDialog<void>(
-  context: context,
-  builder: (_) => AsteroidNoteDialog(number: number, name: name),
-);
+}) async {
+  final provider = asteroidNoteProvider(number);
+  // Keeps the autoDispose note alive across the await.
+  final keepAlive = ref.listenManual(provider, (_, _) {});
+  final AsteroidNote? note;
+  try {
+    note = await ref.read(provider.future);
+  } finally {
+    keepAlive.close();
+  }
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (_) => AsteroidNoteDialog(number: number, name: name, note: note),
+  );
+}
 
-class AsteroidNoteDialog extends ConsumerWidget {
+class AsteroidNoteDialog extends StatelessWidget {
   const AsteroidNoteDialog({
     super.key,
     required this.number,
     required this.name,
+    required this.note,
   });
 
   final int number;
   final String name;
 
+  /// Null when the pack has no note on the asteroid.
+  final AsteroidNote? note;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
-    final note = ref.watch(asteroidNoteProvider(number));
+    final note = this.note;
 
     return Dialog(
       child: ConstrainedBox(
@@ -55,15 +76,13 @@ class AsteroidNoteDialog extends ConsumerWidget {
               Text('($number) $name', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               Flexible(
-                child: switch (note) {
-                  AsyncData(value: final n?) => SingleChildScrollView(
-                    child: SelectionArea(child: _NoteBody(note: n)),
-                  ),
-                  AsyncData() || AsyncError() => const Text(
-                    'The asteroid data pack has no note on this asteroid.',
-                  ),
-                  _ => const Center(child: CircularProgressIndicator()),
-                },
+                child: note == null
+                    ? const Text(
+                        'The asteroid data pack has no note on this asteroid.',
+                      )
+                    : SingleChildScrollView(
+                        child: SelectionArea(child: _NoteBody(note: note)),
+                      ),
               ),
               Align(
                 alignment: Alignment.centerRight,
