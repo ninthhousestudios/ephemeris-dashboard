@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "revision": 2026121801,
+ "revision": 2026121802,
  "asteroidUrlTemplate": "https://ephe.scryr.io/ephe/{subdir}/{filename}",
  "files": [
   {"family": "jpl", "filename": "de200.eph", "url": "https://ephe.scryr.io/jpl/de200.eph", "sizeBytes": 42958608, "sha256": "6124297876b248a186a79fbb7b638a3654923a1622a86d5174bb224c5abfa5f0", "startYear": 1600, "endYear": 2169},
@@ -247,6 +247,6 @@
   {"filename": "s999045s.se1", "family": "numberedAsteroid", "subdir": "ast999", "mpcNumber": 999045, "displayName": "1I/'Oumuamua", "startYear": 1600, "endYear": 2199, "sizeBytes": 596723, "sha256": "750f9ae97582fcaf61995b0f9a44ea00a699a6d87664a14bbed95365d6ec5b27", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16.2/s999045s.se1"},
   {"filename": "s999046s.se1", "family": "numberedAsteroid", "subdir": "ast999", "mpcNumber": 999046, "displayName": "Hale-Bopp", "startYear": 1600, "endYear": 2199, "sizeBytes": 599084, "sha256": "be4850c34f2f89ae9fe7be8acfad29583a7d89d008f3e0d12c5c1c4aac622643", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16.2/s999046s.se1"},
   {"filename": "s999047s.se1", "family": "numberedAsteroid", "subdir": "ast999", "mpcNumber": 999047, "displayName": "West", "startYear": 1600, "endYear": 2199, "sizeBytes": 601280, "sha256": "3307d7bea793bff75565dfa982752f64bde9b9e5d5290c6e4b65beba9d047d78", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.16.2/s999047s.se1"},
-  {"filename": "asteroid_data.zip", "family": "asteroidData", "startYear": 0, "endYear": 0, "displayName": "Asteroid Names and Themes", "sizeBytes": 3482779, "sha256": "1b477d58604db5ac92abb59437a4854288b17d15559d540f458a9b773305fb78", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.17/asteroid_data.zip"}
+  {"filename": "asteroid_data.zip", "family": "asteroidData", "startYear": 0, "endYear": 0, "displayName": "Asteroid Names and Themes", "itemCount": 26664, "sizeBytes": 3482779, "sha256": "1b477d58604db5ac92abb59437a4854288b17d15559d540f458a9b773305fb78", "url": "https://github.com/ninthhousestudios/ephemeris-data/releases/download/v2026.12.17/asteroid_data.zip"}
  ]
 }

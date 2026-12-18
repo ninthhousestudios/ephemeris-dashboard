@@ -206,6 +206,7 @@ void main() {
       expect(pack.family, BodyFamily.asteroidData);
       expect(pack.subdir, asteroidDataSubdir);
       expect(pack.sha256, isNotNull);
+      expect(pack.itemCount, isPositive);
     });
 
     test('offers every .se3 this app ships, as shipped', () {
