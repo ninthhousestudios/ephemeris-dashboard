@@ -14,6 +14,8 @@ import '../../core/display_format.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/true_sidereal.dart';
@@ -54,8 +56,10 @@ class PlanetoCentricResult {
 }
 
 /// Display format for this tab.
-final planetocentricFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final planetocentricFormatProvider = persistedState<DisplayFormat>(
+  key: 'planetocentric_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 /// Pure compute step: one calcPctr per target. A target lacking its file gets

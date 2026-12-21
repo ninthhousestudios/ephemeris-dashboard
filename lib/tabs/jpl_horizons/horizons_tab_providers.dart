@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/context_provider.dart';
 import '../../core/horizons/horizons_client.dart';
 import '../../core/horizons/horizons_response.dart';
+import '../../core/persistence.dart';
 import 'horizons_draft.dart';
 
 class HorizonsTabState {
@@ -52,18 +53,29 @@ class HorizonsTabState {
 
 class HorizonsTabNotifier extends StateNotifier<HorizonsTabState> {
   HorizonsTabNotifier(this._ref)
-    : super(const HorizonsTabState(draft: HorizonsDraft()));
+    : super(
+        HorizonsTabState(
+          draft: _ref
+              .read(persistenceProvider)
+              .restoreAll(horizonsDraftPrefFields, const HorizonsDraft()),
+        ),
+      );
 
   final Ref _ref;
 
   void updateDraft(HorizonsDraft Function(HorizonsDraft) transform) {
-    state = state.copyWith(draft: transform(state.draft));
+    final before = state.draft;
+    final after = transform(before);
+    state = state.copyWith(draft: after);
+    _ref
+        .read(persistenceProvider)
+        .saveChanged(horizonsDraftPrefFields, before, after);
   }
 
   /// Pre-fill the draft from the current app Context (Moment + location).
   void loadFromContext() {
     final ctx = _ref.read(contextBarProvider);
-    state = state.copyWith(draft: state.draft.loadedFrom(ctx));
+    updateDraft((draft) => draft.loadedFrom(ctx));
   }
 
   /// Build the request from the draft and fetch. Served from cache on an

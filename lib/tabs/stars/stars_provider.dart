@@ -25,6 +25,8 @@ import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/house_systems.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/true_sidereal.dart';
@@ -92,13 +94,17 @@ final starCatalogProvider = FutureProvider<List<StarCatalogEntry>>((ref) async {
 final starSearchProvider = StateProvider<String>((ref) => 'Aldebaran');
 
 /// Star names/search terms currently computed and shown as cards.
-final selectedStarsProvider = StateProvider<List<String>>(
-  (ref) => ['Aldebaran'],
+final selectedStarsProvider = persistedState<List<String>>(
+  key: 'stars_selected',
+  codec: nameListPref,
+  initial: ['Aldebaran'],
 );
 
 /// Display format for star results.
-final starsFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final starsFormatProvider = persistedState<DisplayFormat>(
+  key: 'stars_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 /// Result of a fixed star calculation.
@@ -153,12 +159,20 @@ class StarResult {
 /// Whether the Stars card view shows each star's house position
 /// (swe-dashboard/58). Default off; the house-system dropdown appears only when
 /// on.
-final starsShowHousePosProvider = StateProvider<bool>((ref) => false);
+final starsShowHousePosProvider = persistedState<bool>(
+  key: 'stars_show_house_pos',
+  codec: boolPref,
+  initial: false,
+);
 
 /// Whether the Stars card view shows each star's horizontal coordinates
 /// (azimuth, altitude, zenith, meridian distance — swe-dashboard/69). Default
 /// off; the quantities are always present in series mode.
-final starsShowHorizontalProvider = StateProvider<bool>((ref) => false);
+final starsShowHorizontalProvider = persistedState<bool>(
+  key: 'stars_show_horizontal',
+  codec: boolPref,
+  initial: false,
+);
 
 /// Pure compute: resolve a fixed star by name, with Bayer-prefix retry.
 /// Returns null when the search term doesn't match any star (not an error).

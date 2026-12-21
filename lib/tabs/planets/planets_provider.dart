@@ -20,6 +20,8 @@ import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/house_systems.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/true_sidereal.dart';
@@ -79,12 +81,20 @@ class PlanetResult {
 /// Whether the Planets card view shows each body's house position (swetest
 /// `-fGgj`, swe-dashboard/58). Default off to keep cards compact; the
 /// house-system dropdown appears only while this is on.
-final planetsShowHousePosProvider = StateProvider<bool>((ref) => false);
+final planetsShowHousePosProvider = persistedState<bool>(
+  key: 'planets_show_house_pos',
+  codec: boolPref,
+  initial: false,
+);
 
 /// Whether the Planets card view shows each body's horizontal coordinates
 /// (azimuth, altitude, zenith, meridian distance — swe-dashboard/69). Default
 /// off to keep cards compact; the quantities are always present in series mode.
-final planetsShowHorizontalProvider = StateProvider<bool>((ref) => false);
+final planetsShowHorizontalProvider = persistedState<bool>(
+  key: 'planets_show_horizontal',
+  codec: boolPref,
+  initial: false,
+);
 
 /// Pure compute step: runs calcUt for each body, capturing per-body
 /// SweExceptions as an `errorMessage` instead of failing the whole batch.

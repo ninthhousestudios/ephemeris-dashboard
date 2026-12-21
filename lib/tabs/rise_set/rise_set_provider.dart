@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/swe_constants.dart';
 
 import '../../core/calculation/calc_outcome.dart';
@@ -14,6 +17,8 @@ import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/jd_utils.dart';
 import '../../core/output_clock.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/swe_utils.dart';
 import '../../layout/tab_definitions.dart';
 
@@ -96,6 +101,36 @@ class RiseSetModifiers {
   }
 }
 
+/// Stored as one JSON object, by option name. An option that no longer reads
+/// falls back to its default on its own.
+class RiseSetModifiersPrefCodec extends PrefCodec<RiseSetModifiers> {
+  const RiseSetModifiersPrefCodec();
+
+  @override
+  void write(SharedPreferences prefs, String key, RiseSetModifiers value) =>
+      prefs.setString(
+        key,
+        jsonEncode({
+          'disc': value.disc.name,
+          'noRefraction': value.noRefraction,
+          'hinduRising': value.hinduRising,
+          'twilight': value.twilight.name,
+        }),
+      );
+
+  @override
+  RiseSetModifiers? read(SharedPreferences prefs, String key) {
+    final json = readJsonPref(prefs, key);
+    if (json is! Map<String, Object?>) return null;
+    return const RiseSetModifiers().copyWith(
+      disc: enumByName(DiscReference.values, json['disc']),
+      noRefraction: json['noRefraction'] == true,
+      hinduRising: json['hinduRising'] == true,
+      twilight: enumByName(TwilightMode.values, json['twilight']),
+    );
+  }
+}
+
 // ── State providers ───────────────────────────────────────────────────────────
 
 /// One rise/set/transit target: a body or a fixed star.
@@ -138,22 +173,57 @@ const Map<int, String> _bodyNames = {
 
 String _bodyName(int bodyId) => _bodyNames[bodyId] ?? 'Body $bodyId';
 
+/// A body is stored as its id, a star as `*name`. No star name can read as a
+/// body, whatever it is.
+String _encodeTarget(RiseSetTarget t) => switch (t.starName) {
+  final String name => '*$name',
+  null => '${t.bodyId}',
+};
+
+RiseSetTarget? _decodeTarget(String raw) {
+  if (raw.startsWith('*')) {
+    final name = raw.substring(1);
+    return name.trim().isEmpty ? null : RiseSetTarget.star(name);
+  }
+  final id = int.tryParse(raw);
+  return id != null && _bodyNames.containsKey(id)
+      ? RiseSetTarget.body(id)
+      : null;
+}
+
+const riseSetTargetsPref = ListPrefCodec<RiseSetTarget>(
+  encode: _encodeTarget,
+  decode: _decodeTarget,
+);
+
 /// Active rise/set targets (bodies and/or stars), each computed and shown as
 /// its own result group.
-final riseSetTargetsProvider = StateProvider<List<RiseSetTarget>>(
-  (ref) => [const RiseSetTarget.body(seSun)],
+final riseSetTargetsProvider = persistedState<List<RiseSetTarget>>(
+  key: 'riseSet_targets',
+  codec: riseSetTargetsPref,
+  initial: [const RiseSetTarget.body(seSun)],
 );
 
 /// Atmospheric pressure (hPa).
-final riseSetAtpressProvider = StateProvider<double>((ref) => 1013.25);
+final riseSetAtpressProvider = persistedState<double>(
+  key: 'riseSet_pressure',
+  codec: doublePref,
+  initial: 1013.25,
+);
 
 /// Atmospheric temperature (°C).
-final riseSetAttempProvider = StateProvider<double>((ref) => 15.0);
+final riseSetAttempProvider = persistedState<double>(
+  key: 'riseSet_temperature',
+  codec: doublePref,
+  initial: 15.0,
+);
 
 /// Active rise/set modifier options (disc reference, refraction, Hindu Rising,
 /// twilight). The `rsmi` bitmask is derived; event-type bits are added per call.
-final riseSetModifiersProvider = StateProvider<RiseSetModifiers>(
-  (ref) => const RiseSetModifiers(),
+final riseSetModifiersProvider = persistedState<RiseSetModifiers>(
+  key: 'riseSet_modifiers',
+  codec: const RiseSetModifiersPrefCodec(),
+  initial: const RiseSetModifiers(),
 );
 
 // ── Result model ──────────────────────────────────────────────────────────────

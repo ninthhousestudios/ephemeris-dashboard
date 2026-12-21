@@ -17,6 +17,7 @@ import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
+import '../../core/persisted_state.dart';
 import '../../core/sign_names.dart';
 import '../../layout/tab_definitions.dart';
 import '../../widgets/export_button.dart';
@@ -45,7 +46,8 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
     ...BodyCatalog.interpolatedPoints,
   ];
 
-  bool _showExtraBodies = false;
+  bool get _showExtraBodies =>
+      ref.watch(disclosureProvider(Disclosure.planetsBodies));
 
   void _applyPreset(BodyPreset preset) {
     ref.read(bodySelectionProvider(_selection).notifier).setAll(preset.bodies);
@@ -91,8 +93,7 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
             children: [
               const SizedBox(height: 4),
               InkWell(
-                onTap: () =>
-                    setState(() => _showExtraBodies = !_showExtraBodies),
+                onTap: () => toggleDisclosure(ref, Disclosure.planetsBodies),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

@@ -3,7 +3,10 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-18 (swe-dashboard/152: a failed Calculation offers the
+Last updated: 2026-12-21 (swe-dashboard/128: body selections and tab options
+survive a restart; see "Persisted tab state" below).
+
+Earlier (swe-dashboard/152: a failed Calculation offers the
 missing ephemeris file where the error shows; see "Missing-file downloads"
 below).
 
@@ -224,12 +227,35 @@ own a selection core does not see, because there is nowhere else to declare one.
 - **Outside the registry by design**: the Stars tab's `List<String>` names, the
   Eclipses occultation *star*, and Heliacal targets — names, not body ids, and
   they declare no Ephemeris Source files.
-- Body selections are **not persisted** (unlike `SeriesSettings`).
+- Every selection persists (swe-dashboard/128), in `bodySelectionProvider` itself,
+  so a value added to the enum has it already. Key `bodies_<tab>.<role>`. On read,
+  ids `BodyCatalog.isKnown` rejects are dropped; if none are left the selection
+  falls back to `initial`. A list the user emptied stays empty.
 - Chip widgets: `lib/widgets/body_chips.dart` — `BodyChip` / `BodyChoiceChip`
   (single-body) and their `Wrap` / scrolling-`Row` forms. There is deliberately
   no all-encompassing `BodyPicker`: the six picker surfaces differ in real ways
   (presets, progressive disclosure, MPC entry, moon groups, comet lists), and
   the chip is the only piece genuinely shared.
+
+## Persisted tab state (lib/core/persisted_state.dart)
+
+`persistedState(key:, codec:, initial:)` declares a provider used like a
+`StateProvider` whose value survives a restart (swe-dashboard/128). It saves in
+the setter, so no caller can forget to. Use it for any tab option the user sets.
+
+- Nothing is stored until the user sets a value, so a changed `initial` still
+  reaches everyone who never touched the setting.
+- `disclosureProvider(Disclosure.x)` holds a collapsible section's open state.
+- The Horizons draft persists field by field (`horizonsDraftPrefFields`), written
+  with `PersistenceService.saveChanged`.
+- A text field over a persisted value must be seeded from its provider, not from
+  a literal default.
+- `test/persisted_state_test.dart` scans `lib/` and fails on a `persistedState`
+  that has no round-trip case.
+
+**Not persisted, on purpose:** anything that is a Moment (the Context JD, the
+Dates and Differential overrides, the Horizons start/stop/time list), and the
+Coordinates and Math calculator inputs.
 
 ## Ephemeris subsystem (lib/core/ephemeris/)
 

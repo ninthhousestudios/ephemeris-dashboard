@@ -319,7 +319,7 @@ final List<WidgetCase> allWidgetCases = [
     widget: const AyanamsaTab(),
     overrides: [
       ...tabOverrides,
-      ayanamsaCompareModeProvider.overrideWith((ref) => false),
+      ayanamsaCompareModeProvider.overrideWith((ref) => StateController(false)),
     ],
   ),
   // The inline user-defined editors only render when the list is non-empty, so
@@ -330,7 +330,7 @@ final List<WidgetCase> allWidgetCases = [
     widget: const AyanamsaTab(),
     overrides: [
       ...tabOverrides,
-      ayanamsaCompareModeProvider.overrideWith((ref) => false),
+      ayanamsaCompareModeProvider.overrideWith((ref) => StateController(false)),
       userAyanamsasProvider.overrideWith(
         (ref) => UserAyanamsaNotifier(
           initial: const [
@@ -346,7 +346,7 @@ final List<WidgetCase> allWidgetCases = [
     widget: const AyanamsaTab(),
     overrides: [
       ...tabOverrides,
-      ayanamsaCompareModeProvider.overrideWith((ref) => true),
+      ayanamsaCompareModeProvider.overrideWith((ref) => StateController(true)),
     ],
   ),
   (

@@ -10,6 +10,7 @@
 import '../../core/context_state.dart';
 import '../../core/horizons/horizons_request.dart';
 import '../../core/horizons/horizons_types.dart';
+import '../../core/pref_field.dart';
 
 /// How the observing centre is chosen in the UI.
 enum CenterMode { geocentric, heliocentric, ssb, topocentric, custom }
@@ -364,3 +365,261 @@ class HorizonsDraft {
     return map;
   }
 }
+
+/// The persisted fields of the draft. Epochs (start, stop and the time list) are
+/// left out, like the Context Moment: a query set up last month should not come
+/// back asking for last month.
+final horizonsDraftPrefFields = <PrefField<HorizonsDraft>>[
+  TypedPrefField(
+    key: 'horizons_ephem_type',
+    getter: (s) => s.ephemType,
+    setter: (s, v) => s.copyWith(ephemType: v),
+    codec: const EnumPrefCodec(EphemType.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_target',
+    getter: (s) => s.target,
+    setter: (s, v) => s.copyWith(target: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_center_mode',
+    getter: (s) => s.centerMode,
+    setter: (s, v) => s.copyWith(centerMode: v),
+    codec: const EnumPrefCodec(CenterMode.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_custom_center',
+    getter: (s) => s.customCenter,
+    setter: (s, v) => s.copyWith(customCenter: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_topo_body_id',
+    getter: (s) => s.topoBodyId,
+    setter: (s, v) => s.copyWith(topoBodyId: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_coord_type',
+    getter: (s) => s.coordType,
+    setter: (s, v) => s.copyWith(coordType: v),
+    codec: const EnumPrefCodec(CoordType.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_site_coord',
+    getter: (s) => s.siteCoord,
+    setter: (s, v) => s.copyWith(siteCoord: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_time_mode',
+    getter: (s) => s.timeMode,
+    setter: (s, v) => s.copyWith(timeMode: v),
+    codec: const EnumPrefCodec(TimeMode.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_step_size',
+    getter: (s) => s.stepSize,
+    setter: (s, v) => s.copyWith(stepSize: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_tlist_type',
+    getter: (s) => s.tlistType,
+    setter: (s, v) => s.copyWith(tlistType: v),
+    codec: const EnumPrefCodec(TimeListType.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_time_scale',
+    getter: (s) => s.timeScale,
+    setter: (s, v) => s.copyWith(timeScale: v),
+    codec: const EnumPrefCodec(TimeScale.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_calendar_format',
+    getter: (s) => s.calendarFormat,
+    setter: (s, v) => s.copyWith(calendarFormat: v),
+    codec: const EnumPrefCodec(CalendarFormat.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_ref_system',
+    getter: (s) => s.refSystem,
+    setter: (s, v) => s.copyWith(refSystem: v),
+    codec: const EnumPrefCodec(RefSystem.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_quantities',
+    getter: (s) => s.quantities,
+    setter: (s, v) => s.copyWith(quantities: v),
+    codec: intSetPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_extra_quantities_text',
+    getter: (s) => s.extraQuantitiesText,
+    setter: (s, v) => s.copyWith(extraQuantitiesText: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_angle_format',
+    getter: (s) => s.angleFormat,
+    setter: (s, v) => s.copyWith(angleFormat: v),
+    codec: const EnumPrefCodec(AngleFormat.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_apparent',
+    getter: (s) => s.apparent,
+    setter: (s, v) => s.copyWith(apparent: v),
+    codec: const EnumPrefCodec(ApparentType.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_range_units',
+    getter: (s) => s.rangeUnits,
+    setter: (s, v) => s.copyWith(rangeUnits: v),
+    codec: const EnumPrefCodec(RangeUnits.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_suppress_range_rate',
+    getter: (s) => s.suppressRangeRate,
+    setter: (s, v) => s.copyWith(suppressRangeRate: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_skip_daylight',
+    getter: (s) => s.skipDaylight,
+    setter: (s, v) => s.copyWith(skipDaylight: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_rise_transit_set_only',
+    getter: (s) => s.riseTransitSetOnly,
+    setter: (s, v) => s.copyWith(riseTransitSetOnly: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_elev_cut',
+    getter: (s) => s.elevCut,
+    setter: (s, v) => s.copyWith(elevCut: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_airmass',
+    getter: (s) => s.airmass,
+    setter: (s, v) => s.copyWith(airmass: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_lha_cutoff',
+    getter: (s) => s.lhaCutoff,
+    setter: (s, v) => s.copyWith(lhaCutoff: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_ang_rate_cutoff',
+    getter: (s) => s.angRateCutoff,
+    setter: (s, v) => s.copyWith(angRateCutoff: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_solar_elong',
+    getter: (s) => s.solarElong,
+    setter: (s, v) => s.copyWith(solarElong: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_time_zone',
+    getter: (s) => s.timeZone,
+    setter: (s, v) => s.copyWith(timeZone: v),
+    codec: stringPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_vector_table',
+    getter: (s) => s.vectorTable,
+    setter: (s, v) => s.copyWith(vectorTable: v),
+    codec: const EnumPrefCodec(VectorTable.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_vector_correction',
+    getter: (s) => s.vectorCorrection,
+    setter: (s, v) => s.copyWith(vectorCorrection: v),
+    codec: const EnumPrefCodec(VectorCorrection.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_vector_out_units',
+    getter: (s) => s.vectorOutUnits,
+    setter: (s, v) => s.copyWith(vectorOutUnits: v),
+    codec: const EnumPrefCodec(OutUnits.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_vector_ref_plane',
+    getter: (s) => s.vectorRefPlane,
+    setter: (s, v) => s.copyWith(vectorRefPlane: v),
+    codec: const EnumPrefCodec(RefPlane.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_vector_labels',
+    getter: (s) => s.vectorLabels,
+    setter: (s, v) => s.copyWith(vectorLabels: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_vector_delta_t',
+    getter: (s) => s.vectorDeltaT,
+    setter: (s, v) => s.copyWith(vectorDeltaT: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_element_out_units',
+    getter: (s) => s.elementOutUnits,
+    setter: (s, v) => s.copyWith(elementOutUnits: v),
+    codec: const EnumPrefCodec(OutUnits.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_element_ref_plane',
+    getter: (s) => s.elementRefPlane,
+    setter: (s, v) => s.copyWith(elementRefPlane: v),
+    codec: const EnumPrefCodec(RefPlane.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_element_labels',
+    getter: (s) => s.elementLabels,
+    setter: (s, v) => s.copyWith(elementLabels: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_tp_type',
+    getter: (s) => s.tpType,
+    setter: (s, v) => s.copyWith(tpType: v),
+    codec: const EnumPrefCodec(PeriapsisTimeType.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_approach_table_type',
+    getter: (s) => s.approachTableType,
+    setter: (s, v) => s.copyWith(approachTableType: v),
+    codec: const EnumPrefCodec(ApproachTableType.values),
+  ),
+  TypedPrefField(
+    key: 'horizons_csv_format',
+    getter: (s) => s.csvFormat,
+    setter: (s, v) => s.copyWith(csvFormat: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_obj_data',
+    getter: (s) => s.objData,
+    setter: (s, v) => s.copyWith(objData: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_extra_precision',
+    getter: (s) => s.extraPrecision,
+    setter: (s, v) => s.copyWith(extraPrecision: v),
+    codec: boolPref,
+  ),
+  TypedPrefField(
+    key: 'horizons_raw_overrides_text',
+    getter: (s) => s.rawOverridesText,
+    setter: (s, v) => s.copyWith(rawOverridesText: v),
+    codec: stringPref,
+  ),
+];

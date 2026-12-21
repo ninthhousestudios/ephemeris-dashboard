@@ -15,6 +15,8 @@ import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/jd_utils.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils.dart';
 import '../../core/swe_utils_provider.dart';
@@ -26,11 +28,21 @@ import '../../layout/tab_definitions.dart';
 /// through the Ephemeris seam. These are NOT dense indices — MEAN=1, OSCU=2,
 /// OSCU_BAR=4 — and 0 (empty) is treated by the engine as MEAN, so it must not
 /// be used as a distinct "osculating" value.
-final nodesMethodProvider = StateProvider<int>((ref) => seNodBitMean);
+final nodesMethodProvider = persistedState<int>(
+  key: 'nodesApsides_method',
+  codec: const IntChoicePrefCodec([
+    seNodBitMean,
+    seNodBitOscu,
+    seNodBitOscuBar,
+  ]),
+  initial: seNodBitMean,
+);
 
 /// Display format for this tab.
-final nodesFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final nodesFormatProvider = persistedState<DisplayFormat>(
+  key: 'nodesApsides_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 /// Full result for the Nodes & Apsides tab.

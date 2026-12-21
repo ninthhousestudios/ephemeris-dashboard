@@ -15,6 +15,7 @@ import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
+import '../../core/persisted_state.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
@@ -55,7 +56,8 @@ class _NodesApsidesTabState extends ConsumerState<NodesApsidesTab> {
 
   static const _extraBodies = <int>[seEarth, ...BodyCatalog.centaursAndMinors];
 
-  bool _showExtraBodies = false;
+  bool get _showExtraBodies =>
+      ref.watch(disclosureProvider(Disclosure.nodesApsidesBodies));
   final _asteroidController = TextEditingController();
 
   @override
@@ -115,7 +117,7 @@ class _NodesApsidesTabState extends ConsumerState<NodesApsidesTab> {
             children: [
               InkWell(
                 onTap: () =>
-                    setState(() => _showExtraBodies = !_showExtraBodies),
+                    toggleDisclosure(ref, Disclosure.nodesApsidesBodies),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

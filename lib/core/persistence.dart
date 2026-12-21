@@ -31,7 +31,7 @@ class PersistenceService {
 
   /// Fold the stored values back onto [state]. A field with nothing usable
   /// stored leaves the state alone, so [state]'s own values are the defaults.
-  S _restoreAll<S>(List<PrefField<S>> fields, S state) =>
+  S restoreAll<S>(List<PrefField<S>> fields, S state) =>
       fields.fold(state, (s, field) => field.restore(_prefs, s));
 
   /// Store one standalone value — state that lives in its own provider rather
@@ -43,6 +43,14 @@ class PersistenceService {
   T? loadValue<T extends Object>(PrefCodec<T> codec, String key) =>
       codec.read(_prefs, key);
 
+  /// Write the fields of [fields] that changed between [before] and [after].
+  /// For a state with many fields edited a keystroke at a time.
+  void saveChanged<S>(List<PrefField<S>> fields, S before, S after) =>
+      _saveAll([
+        for (final field in fields)
+          if (field.differs(before, after)) field,
+      ], after);
+
   // ── Context Bar ──
 
   /// dateTime/jdUt are NOT persisted — always start at "now". See
@@ -50,14 +58,14 @@ class PersistenceService {
   void saveContextBar(ContextBarState s) => _saveAll(contextBarPrefFields, s);
 
   ContextBarState restoreContextBar(ContextBarState s) =>
-      _restoreAll(contextBarPrefFields, s);
+      restoreAll(contextBarPrefFields, s);
 
   // ── Flag Bar ──
 
   void saveFlagBar(FlagBarState s) => _saveAll(flagBarPrefFields, s);
 
   FlagBarState restoreFlagBar(FlagBarState s) =>
-      _restoreAll(flagBarPrefFields, s);
+      restoreAll(flagBarPrefFields, s);
 
   // ── Theme ──
 

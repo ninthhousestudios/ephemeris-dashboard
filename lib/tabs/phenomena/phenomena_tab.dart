@@ -14,6 +14,7 @@ import '../../core/calculation/series_settings_provider.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/export_service.dart';
+import '../../core/persisted_state.dart';
 import '../../layout/tab_definitions.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/result_card_grid.dart';
@@ -39,7 +40,8 @@ class _PhenomenaTabState extends ConsumerState<PhenomenaTab> {
     ...BodyCatalog.centaursAndMinors,
   ];
 
-  bool _showExtra = false;
+  bool get _showExtra =>
+      ref.watch(disclosureProvider(Disclosure.phenomenaBodies));
   final _asteroidController = TextEditingController();
   final _cometController = TextEditingController();
 
@@ -127,7 +129,7 @@ class _PhenomenaTabState extends ConsumerState<PhenomenaTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               InkWell(
-                onTap: () => setState(() => _showExtra = !_showExtra),
+                onTap: () => toggleDisclosure(ref, Disclosure.phenomenaBodies),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

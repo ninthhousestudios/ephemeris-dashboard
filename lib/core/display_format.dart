@@ -7,17 +7,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'context_provider.dart';
 import 'output_clock.dart';
+import 'persisted_state.dart';
+import 'pref_field.dart';
 import 'swe_constants.dart';
 
 /// Per-tab display format provider (currently used by Planets tab).
-final planetsFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final planetsFormatProvider = persistedState<DisplayFormat>(
+  key: 'planets_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 /// Global output-clock choice: which clock event times and Moments render in.
 /// A display concern (sibling to [DisplayFormat]), not a computation flag.
-final outputClockProvider = StateProvider<OutputClock>(
-  (ref) => OutputClock.standard,
+final outputClockProvider = persistedState<OutputClock>(
+  key: 'output_clock',
+  codec: const EnumPrefCodec(OutputClock.values),
+  initial: OutputClock.standard,
 );
 
 /// The [ClockView] to hand [formatJdDateTime], assembled from the current clock

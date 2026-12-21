@@ -14,14 +14,18 @@ import '../../core/display_format.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_section.dart';
 
 /// Display format for Phenomena tab.
-final phenomenaFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.decimal,
+final phenomenaFormatProvider = persistedState<DisplayFormat>(
+  key: 'phenomena_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.decimal,
 );
 
 /// Result for a single body's phenomena calculation.

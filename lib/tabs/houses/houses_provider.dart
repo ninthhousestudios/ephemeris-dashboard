@@ -11,6 +11,8 @@ import '../../core/display_format.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/house_systems.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/true_sidereal.dart';
@@ -22,8 +24,10 @@ import '../../layout/tab_definitions.dart';
 export '../../core/house_systems.dart';
 
 /// Display format for Houses tab (promoted from local state).
-final housesFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final housesFormatProvider = persistedState<DisplayFormat>(
+  key: 'houses_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 /// Result of a house calculation.

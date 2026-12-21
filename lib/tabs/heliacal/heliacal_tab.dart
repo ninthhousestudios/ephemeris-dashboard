@@ -11,6 +11,7 @@ import '../../core/calculation/calc_outcome.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/output_clock.dart';
+import '../../core/persisted_state.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
 import '../../widgets/export_button.dart';
@@ -49,8 +50,10 @@ class HeliacalTab extends ConsumerStatefulWidget {
 }
 
 class _HeliacalTabState extends ConsumerState<HeliacalTab> {
-  bool _showAtmospheric = false;
-  bool _showStarInput = false;
+  bool get _showAtmospheric =>
+      ref.watch(disclosureProvider(Disclosure.heliacalConditions));
+  bool get _showStarInput =>
+      ref.watch(disclosureProvider(Disclosure.heliacalStar));
 
   late final TextEditingController _pressureController;
   late final TextEditingController _temperatureController;
@@ -71,16 +74,20 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
   @override
   void initState() {
     super.initState();
-    _pressureController = TextEditingController(text: '1013.25');
-    _temperatureController = TextEditingController(text: '25.0');
-    _humidityController = TextEditingController(text: '50.0');
-    _extinctionController = TextEditingController(text: '0.2');
-    _ageController = TextEditingController(text: '36.0');
-    _snellenController = TextEditingController(text: '1.0');
-    _magnificationController = TextEditingController(text: '0');
-    _apertureController = TextEditingController(text: '0');
-    _transmissionController = TextEditingController(text: '0');
+    _pressureController = _seeded(heliacalPressureProvider);
+    _temperatureController = _seeded(heliacalTemperatureProvider);
+    _humidityController = _seeded(heliacalHumidityProvider);
+    _extinctionController = _seeded(heliacalExtinctionProvider);
+    _ageController = _seeded(heliacalObserverAgeProvider);
+    _snellenController = _seeded(heliacalSnellenRatioProvider);
+    _magnificationController = _seeded(heliacalMagnificationProvider);
+    _apertureController = _seeded(heliacalApertureProvider);
+    _transmissionController = _seeded(heliacalTransmissionProvider);
   }
+
+  /// A field showing its provider's current value, which may be a restored one.
+  TextEditingController _seeded(PersistedProvider<double> provider) =>
+      TextEditingController(text: '${ref.read(provider)}');
 
   @override
   void dispose() {
@@ -165,6 +172,19 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                     ),
                   ),
                 ),
+                // Stars added by name. Without a chip there is no way to take
+                // one off, and the target list outlives the session.
+                for (final name in targets)
+                  if (!_heliacalBodies.any((b) => b.$2 == name))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: InputChip(
+                        label: Text(name),
+                        selected: true,
+                        onDeleted: () => _removeTarget(name),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
               ],
             ),
           ),
@@ -176,7 +196,7 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               InkWell(
-                onTap: () => setState(() => _showStarInput = !_showStarInput),
+                onTap: () => toggleDisclosure(ref, Disclosure.heliacalStar),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -267,7 +287,7 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
             children: [
               InkWell(
                 onTap: () =>
-                    setState(() => _showAtmospheric = !_showAtmospheric),
+                    toggleDisclosure(ref, Disclosure.heliacalConditions),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -407,7 +427,7 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
   Widget _paramRow(
     String label,
     TextEditingController ctrl,
-    StateProvider<double> provider,
+    PersistedProvider<double> provider,
     ThemeData theme,
     TextStyle? labelStyle,
   ) {

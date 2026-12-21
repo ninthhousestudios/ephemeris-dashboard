@@ -15,6 +15,7 @@ import '../../core/display_format.dart';
 import '../../core/ephe/catalog.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
+import '../../core/persisted_state.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
@@ -64,7 +65,8 @@ class _PlanetoCentricTabState extends ConsumerState<PlanetoCentricTab> {
     ...BodyCatalog.uranian,
   ];
 
-  bool _showExtraBodies = false;
+  bool get _showExtraBodies =>
+      ref.watch(disclosureProvider(Disclosure.planetocentricBodies));
   final _asteroidController = TextEditingController();
 
   @override
@@ -163,7 +165,7 @@ class _PlanetoCentricTabState extends ConsumerState<PlanetoCentricTab> {
             children: [
               InkWell(
                 onTap: () =>
-                    setState(() => _showExtraBodies = !_showExtraBodies),
+                    toggleDisclosure(ref, Disclosure.planetocentricBodies),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

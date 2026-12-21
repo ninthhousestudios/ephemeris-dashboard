@@ -10,6 +10,8 @@ import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../widgets/result_card.dart';
 
 // ── Operation enum ─────────────────────────────────────────────────────────
@@ -27,8 +29,10 @@ enum CoordOp {
 
 // ── Shared UI state ───────────────────────────────────────────────────────
 
-final coordFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final coordFormatProvider = persistedState<DisplayFormat>(
+  key: 'coordinates_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 // ── Per-card input records ────────────────────────────────────────────────

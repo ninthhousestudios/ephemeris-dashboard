@@ -11,13 +11,17 @@ import '../../core/display_format.dart';
 import '../../core/ephemeris/applied_globals.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/swe_constants.dart' show SweException;
 import '../../core/user_ayanamsa.dart';
 import '../../layout/tab_definitions.dart';
 
 /// Display format for Ayanamsa tab (promoted from local state).
-final ayanamsaFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final ayanamsaFormatProvider = persistedState<DisplayFormat>(
+  key: 'ayanamsa_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 /// Result for a single ayanamsa calculation.
@@ -56,12 +60,18 @@ Map<int, String> ayanamsaModesFor() {
 }
 
 /// Selected built-in ayanamsas.
-final selectedAyanamsasProvider = StateProvider<List<int>>(
-  (ref) => [1],
+final selectedAyanamsasProvider = persistedState<List<int>>(
+  key: 'ayanamsa_selected',
+  codec: IntListPrefCodec(ayanamsaModesFor().containsKey),
+  initial: [1],
 ); // Lahiri default
 
 /// Compare mode toggle.
-final ayanamsaCompareModeProvider = StateProvider<bool>((ref) => false);
+final ayanamsaCompareModeProvider = persistedState<bool>(
+  key: 'ayanamsa_compare',
+  codec: boolPref,
+  initial: false,
+);
 
 /// Signature the tab's compute takes: it may reconfigure the engine per
 /// ayanamsha, since each mode is a different sidereal configuration. This runs

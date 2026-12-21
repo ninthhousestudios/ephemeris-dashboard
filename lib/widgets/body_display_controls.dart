@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/calculation/series_settings_provider.dart';
+import '../core/persisted_state.dart';
 import 'house_system_dropdown.dart';
 
 /// The body tabs' card-view display controls, hosted on the Series row
@@ -30,8 +31,8 @@ class BodyDisplayControls extends ConsumerWidget {
   });
 
   final String tabId;
-  final StateProvider<bool> housePosToggle;
-  final StateProvider<bool> horizontalToggle;
+  final PersistedProvider<bool> housePosToggle;
+  final PersistedProvider<bool> horizontalToggle;
 
   static const _houseLabels = {'House', 'House Pos'};
 

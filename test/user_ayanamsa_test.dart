@@ -371,7 +371,9 @@ void main() {
           sharedPrefsProvider.overrideWithValue(prefs),
           epheBootstrapOverride,
           ...tabOverrides,
-          ayanamsaCompareModeProvider.overrideWith((ref) => false),
+          ayanamsaCompareModeProvider.overrideWith(
+            (ref) => StateController(false),
+          ),
         ],
       );
       addTearDown(container.dispose);

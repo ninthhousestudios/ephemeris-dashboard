@@ -14,6 +14,8 @@ import '../../core/display_format.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/true_sidereal.dart';
@@ -22,8 +24,10 @@ import '../../widgets/result_card.dart';
 import '../../widgets/result_section.dart';
 
 /// Display format for this tab.
-final diffFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final diffFormatProvider = persistedState<DisplayFormat>(
+  key: 'differential_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 /// Optional override JD — when non-null, use this instead of the context bar JD.

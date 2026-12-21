@@ -177,7 +177,7 @@ class _EclipsesTabState extends ConsumerState<EclipsesTab> {
                 const SizedBox(width: 12),
                 Text('Count ', style: theme.textTheme.labelLarge),
                 const SizedBox(width: 4),
-                ...([1, 3, 5, 10]).map(
+                ...eclipseCounts.map(
                   (n) => Padding(
                     padding: const EdgeInsets.only(right: 4),
                     child: ChoiceChip(

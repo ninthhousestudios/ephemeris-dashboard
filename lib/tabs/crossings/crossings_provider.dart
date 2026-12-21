@@ -14,6 +14,8 @@ import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/jd_utils.dart';
 import '../../core/output_clock.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
@@ -30,16 +32,26 @@ enum CrossingType {
 }
 
 /// Which crossing type to compute.
-final crossingTypeProvider = StateProvider<CrossingType>(
-  (ref) => CrossingType.sunCross,
+final crossingTypeProvider = persistedState<CrossingType>(
+  key: 'crossings_type',
+  codec: const EnumPrefCodec(CrossingType.values),
+  initial: CrossingType.sunCross,
 );
 
 /// Target longitude in degrees (0–360).
-final crossingLonProvider = StateProvider<double>((ref) => 0.0);
+final crossingLonProvider = persistedState<double>(
+  key: 'crossings_lon',
+  codec: doublePref,
+  initial: 0.0,
+);
 
 /// Direction: 1 = forward (next crossing), -1 = backward (previous crossing).
 /// Applies to all four crossing types.
-final crossingDirProvider = StateProvider<int>((ref) => 1);
+final crossingDirProvider = persistedState<int>(
+  key: 'crossings_direction',
+  codec: const IntChoicePrefCodec([1, -1]),
+  initial: 1,
+);
 
 // swisseph's sol/moon/node crossings search forward only. The previous crossing
 // is two forward searches: find the next crossing, then search forward again

@@ -16,6 +16,8 @@ import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/jd_utils.dart';
 import '../../core/output_clock.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
 import '../../widgets/result_card.dart';
@@ -55,15 +57,23 @@ const eclipseFilters = <(String, int)>[
 
 // ── State providers ──────────────────────────────────────────────────────────
 
-final eclipseTypeProvider = StateProvider<EclipseType>(
-  (ref) => EclipseType.solar,
+final eclipseTypeProvider = persistedState<EclipseType>(
+  key: 'eclipses_type',
+  codec: const EnumPrefCodec(EclipseType.values),
+  initial: EclipseType.solar,
 );
 
-final eclipseScopeProvider = StateProvider<EclipseScope>(
-  (ref) => EclipseScope.global,
+final eclipseScopeProvider = persistedState<EclipseScope>(
+  key: 'eclipses_scope',
+  codec: const EnumPrefCodec(EclipseScope.values),
+  initial: EclipseScope.global,
 );
 
-final eclipseFilterProvider = StateProvider<int>((ref) => 0);
+final eclipseFilterProvider = persistedState<int>(
+  key: 'eclipses_filter',
+  codec: IntChoicePrefCodec([for (final f in eclipseFilters) f.$2]),
+  initial: 0,
+);
 
 /// Whether the eclipse-type filter reaches the engine at all under [scope].
 ///
@@ -75,16 +85,29 @@ final eclipseFilterProvider = StateProvider<int>((ref) => 0);
 /// ignores them read off one fact.
 bool eclipseFilterApplies(EclipseScope scope) => scope == EclipseScope.global;
 
+/// The counts the tab offers.
+const eclipseCounts = <int>[1, 3, 5, 10];
+
 /// How many eclipses to search for in a single Calculate press.
-final eclipseCountProvider = StateProvider<int>((ref) => 5);
+final eclipseCountProvider = persistedState<int>(
+  key: 'eclipses_count',
+  codec: const IntChoicePrefCodec(eclipseCounts),
+  initial: 5,
+);
 
 /// Occultation target selection (only consulted when [eclipseTypeProvider] is
 /// [EclipseType.occultation]).
-final occultTargetKindProvider = StateProvider<OccultTarget>(
-  (ref) => OccultTarget.planet,
+final occultTargetKindProvider = persistedState<OccultTarget>(
+  key: 'eclipses_occult_kind',
+  codec: const EnumPrefCodec(OccultTarget.values),
+  initial: OccultTarget.planet,
 );
 
-final occultStarProvider = StateProvider<String>((ref) => 'Aldebaran');
+final occultStarProvider = persistedState<String>(
+  key: 'eclipses_occult_star',
+  codec: stringPref,
+  initial: 'Aldebaran',
+);
 
 // ── Result models ────────────────────────────────────────────────────────────
 

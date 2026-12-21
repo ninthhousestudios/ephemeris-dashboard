@@ -23,6 +23,8 @@ import '../../core/export_service.dart';
 import '../../core/flag_provider.dart';
 import '../../core/ephe/catalog.dart';
 import '../../core/house_systems.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/true_sidereal.dart';
@@ -87,12 +89,20 @@ class OtherBodyResult {
 /// Whether the Other Bodies card view shows each body's house position
 /// (swe-dashboard/58). Default off; the house-system dropdown appears only when
 /// on.
-final otherBodiesShowHousePosProvider = StateProvider<bool>((ref) => false);
+final otherBodiesShowHousePosProvider = persistedState<bool>(
+  key: 'otherBodies_show_house_pos',
+  codec: boolPref,
+  initial: false,
+);
 
 /// Whether the Other Bodies card view shows each body's horizontal coordinates
 /// (azimuth, altitude, zenith, meridian distance — swe-dashboard/69). Default
 /// off; the quantities are always present in series mode.
-final otherBodiesShowHorizontalProvider = StateProvider<bool>((ref) => false);
+final otherBodiesShowHorizontalProvider = persistedState<bool>(
+  key: 'otherBodies_show_horizontal',
+  codec: boolPref,
+  initial: false,
+);
 
 // ── Computation ──
 
@@ -331,8 +341,10 @@ final otherBodiesSeriesProvider =
       );
     });
 
-final otherBodiesFormatProvider = StateProvider<DisplayFormat>(
-  (ref) => DisplayFormat.dms,
+final otherBodiesFormatProvider = persistedState<DisplayFormat>(
+  key: 'otherBodies_format',
+  codec: const EnumPrefCodec(DisplayFormat.values),
+  initial: DisplayFormat.dms,
 );
 
 List<ExportRow> otherBodiesToExportRows(

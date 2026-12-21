@@ -15,6 +15,7 @@ import '../../core/date_time_input.dart';
 import '../../core/display_format.dart';
 import '../../core/export_service.dart';
 import '../../core/jd_utils.dart';
+import '../../core/persisted_state.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
@@ -40,8 +41,10 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
     ...BodyCatalog.interpolatedPoints,
   ];
 
-  bool _showExtraBodies = false;
-  bool _showAsteroids = false;
+  bool get _showExtraBodies =>
+      ref.watch(disclosureProvider(Disclosure.differentialBodies));
+  bool get _showAsteroids =>
+      ref.watch(disclosureProvider(Disclosure.differentialAsteroids));
   bool _isCustomTime = false;
   final _asteroidCtrlA = TextEditingController();
   final _asteroidCtrlB = TextEditingController();
@@ -299,7 +302,7 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
             children: [
               InkWell(
                 onTap: () =>
-                    setState(() => _showExtraBodies = !_showExtraBodies),
+                    toggleDisclosure(ref, Disclosure.differentialBodies),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -462,7 +465,7 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
         const SizedBox(height: 4),
         // Asteroids disclosure
         InkWell(
-          onTap: () => setState(() => _showAsteroids = !_showAsteroids),
+          onTap: () => toggleDisclosure(ref, Disclosure.differentialAsteroids),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

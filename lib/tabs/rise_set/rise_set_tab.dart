@@ -9,6 +9,7 @@ import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/jd_utils.dart';
+import '../../core/persisted_state.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
 import '../../widgets/export_button.dart';
@@ -53,9 +54,21 @@ class RiseSetTab extends ConsumerStatefulWidget {
 }
 
 class _RiseSetTabState extends ConsumerState<RiseSetTab> {
-  bool _showAtmospheric = false;
-  final _atpressController = TextEditingController(text: '1013.25');
-  final _attempController = TextEditingController(text: '15.0');
+  bool get _showAtmospheric =>
+      ref.watch(disclosureProvider(Disclosure.riseSetConditions));
+  late final TextEditingController _atpressController;
+  late final TextEditingController _attempController;
+
+  @override
+  void initState() {
+    super.initState();
+    _atpressController = TextEditingController(
+      text: '${ref.read(riseSetAtpressProvider)}',
+    );
+    _attempController = TextEditingController(
+      text: '${ref.read(riseSetAttempProvider)}',
+    );
+  }
 
   @override
   void dispose() {
@@ -299,7 +312,7 @@ class _RiseSetTabState extends ConsumerState<RiseSetTab> {
             children: [
               InkWell(
                 onTap: () =>
-                    setState(() => _showAtmospheric = !_showAtmospheric),
+                    toggleDisclosure(ref, Disclosure.riseSetConditions),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

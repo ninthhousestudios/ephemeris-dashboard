@@ -13,6 +13,8 @@ import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
 import '../../core/jd_utils.dart';
 import '../../core/output_clock.dart';
+import '../../core/persisted_state.dart';
+import '../../core/pref_field.dart';
 import '../../core/swe_utils.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_section.dart';
@@ -20,47 +22,98 @@ import '../../widgets/result_section.dart';
 // ── Input providers ──────────────────────────────────────────────────────────
 
 /// Selected bodies/stars for heliacal calculation.
-final heliacalTargetsProvider = StateProvider<List<String>>(
-  (ref) => const ['Venus'],
+final heliacalTargetsProvider = persistedState<List<String>>(
+  key: 'heliacal_targets',
+  codec: nameListPref,
+  initial: const ['Venus'],
 );
 
 /// Heliacal event type:
 /// 1 = seHeliacalRising, 2 = seHeliacalSetting,
 /// 3 = seEveningFirst,   4 = seMorningLast
-final heliacalEventTypeProvider = StateProvider<int>((ref) => seHeliacalRising);
+final heliacalEventTypeProvider = persistedState<int>(
+  key: 'heliacal_event_type',
+  codec: const IntChoicePrefCodec([
+    seHeliacalRising,
+    seHeliacalSetting,
+    seEveningFirst,
+    seMorningLast,
+  ]),
+  initial: seHeliacalRising,
+);
 
 // ── Atmospheric condition providers ──────────────────────────────────────────
 
-final heliacalPressureProvider = StateProvider<double>((ref) => 1013.25);
+final heliacalPressureProvider = persistedState<double>(
+  key: 'heliacal_pressure',
+  codec: doublePref,
+  initial: 1013.25,
+);
 
-final heliacalTemperatureProvider = StateProvider<double>((ref) => 25.0);
+final heliacalTemperatureProvider = persistedState<double>(
+  key: 'heliacal_temperature',
+  codec: doublePref,
+  initial: 25.0,
+);
 
-final heliacalHumidityProvider = StateProvider<double>((ref) => 50.0);
+final heliacalHumidityProvider = persistedState<double>(
+  key: 'heliacal_humidity',
+  codec: doublePref,
+  initial: 50.0,
+);
 
 /// Atmospheric extinction coefficient (typically 0.2 for clear sky).
-final heliacalExtinctionProvider = StateProvider<double>((ref) => 0.2);
+final heliacalExtinctionProvider = persistedState<double>(
+  key: 'heliacal_extinction',
+  codec: doublePref,
+  initial: 0.2,
+);
 
 // ── Observer condition providers ─────────────────────────────────────────────
 
-final heliacalObserverAgeProvider = StateProvider<double>((ref) => 36.0);
+final heliacalObserverAgeProvider = persistedState<double>(
+  key: 'heliacal_observer_age',
+  codec: doublePref,
+  initial: 36.0,
+);
 
-final heliacalSnellenRatioProvider = StateProvider<double>((ref) => 1.0);
+final heliacalSnellenRatioProvider = persistedState<double>(
+  key: 'heliacal_snellen_ratio',
+  codec: doublePref,
+  initial: 1.0,
+);
 
 // ── Optical-instrument providers (swetest -opt) ───────────────────────────────
 // dobs[2..5]: 0=monocular/1=binocular, magnification, aperture (mm), transmission.
 // Defaults are the naked-eye values, so results are unchanged unless edited.
 
 /// 0 = monocular, 1 = binocular. Naked-eye default is binocular (both eyes).
-final heliacalMonoNoBinoProvider = StateProvider<double>((ref) => 1.0);
+final heliacalMonoNoBinoProvider = persistedState<double>(
+  key: 'heliacal_mono_no_bino',
+  codec: doublePref,
+  initial: 1.0,
+);
 
 /// Telescope magnification (0 = naked eye).
-final heliacalMagnificationProvider = StateProvider<double>((ref) => 0.0);
+final heliacalMagnificationProvider = persistedState<double>(
+  key: 'heliacal_magnification',
+  codec: doublePref,
+  initial: 0.0,
+);
 
 /// Optical aperture in mm (0 = naked eye).
-final heliacalApertureProvider = StateProvider<double>((ref) => 0.0);
+final heliacalApertureProvider = persistedState<double>(
+  key: 'heliacal_aperture',
+  codec: doublePref,
+  initial: 0.0,
+);
 
 /// Optical transmission (0 = naked eye).
-final heliacalTransmissionProvider = StateProvider<double>((ref) => 0.0);
+final heliacalTransmissionProvider = persistedState<double>(
+  key: 'heliacal_transmission',
+  codec: doublePref,
+  initial: 0.0,
+);
 
 // ── Result class ─────────────────────────────────────────────────────────────
 
