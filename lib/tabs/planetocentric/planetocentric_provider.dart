@@ -32,6 +32,8 @@ class PlanetoCentricResult {
     required this.speedLat,
     required this.speedDist,
     required this.returnFlag,
+    this.errorMessage,
+    this.missingFile = false,
   });
 
   final int body;
@@ -45,6 +47,10 @@ class PlanetoCentricResult {
   final double speedLat;
   final double speedDist;
   final int returnFlag;
+  final String? errorMessage;
+
+  /// The failure was for want of ephemeris data: this body's or the center's.
+  final bool missingFile;
 }
 
 /// Display format for this tab.
@@ -52,6 +58,9 @@ final planetocentricFormatProvider = StateProvider<DisplayFormat>(
   (ref) => DisplayFormat.dms,
 );
 
+/// Pure compute step: one calcPctr per target. A target lacking its file gets
+/// an error row wherever it comes in the list, so its download can be offered;
+/// any other failure of the first target fails the whole Calculation.
 List<PlanetoCentricResult> computePlanetocentric({
   required Ephemeris eph,
   required double jdEt,
@@ -82,8 +91,8 @@ List<PlanetoCentricResult> computePlanetocentric({
           returnFlag: r.returnFlag,
         ),
       );
-    } on SweException {
-      if (results.isEmpty) rethrow;
+    } on SweException catch (e) {
+      if (results.isEmpty && !e.isMissingFile) rethrow;
       results.add(
         PlanetoCentricResult(
           body: body,
@@ -97,6 +106,8 @@ List<PlanetoCentricResult> computePlanetocentric({
           speedLat: double.nan,
           speedDist: double.nan,
           returnFlag: -1,
+          errorMessage: e.message,
+          missingFile: e.isMissingFile,
         ),
       );
     }
@@ -161,55 +172,61 @@ List<ExportRow> planetocentricToExportRows(
       .map(
         (r) => ExportRow(
           header: '${r.bodyName} from ${r.centerName}',
-          fields: [
-            (
-              lbl.c1,
-              isXyz
-                  ? formatAu(r.longitude, fmt)
-                  : formatAngle(r.longitude, fmt),
-            ),
-            ?inSignField(
-              r.longitude,
-              coordValue,
-              scheme,
-              signSet,
-              fmt,
-              binning,
-            ),
-            (
-              lbl.c2,
-              isXyz ? formatAu(r.latitude, fmt) : formatAngle(r.latitude, fmt),
-            ),
-            (
-              lbl.c3,
-              isXyz
-                  ? formatAu(r.distance, fmt)
-                  : formatDistance(r.distance, fmt),
-            ),
-            if (isXyz)
-              (
-                'Distance',
-                formatEuclidean(r.longitude, r.latitude, r.distance, fmt),
-              ),
-            (
-              lbl.sc1,
-              isXyz
-                  ? formatAuSpeed(r.speedLon, fmt)
-                  : formatSpeed(r.speedLon, fmt),
-            ),
-            (
-              lbl.sc2,
-              isXyz
-                  ? formatAuSpeed(r.speedLat, fmt)
-                  : formatSpeed(r.speedLat, fmt),
-            ),
-            (
-              lbl.sc3,
-              isXyz
-                  ? formatAuSpeed(r.speedDist, fmt)
-                  : formatSpeed(r.speedDist, fmt),
-            ),
-          ],
+          // Mirror the card view: a failed body shows its error string, not
+          // quantities formatted from NaN fields.
+          fields: r.errorMessage != null
+              ? [('Error', r.errorMessage!)]
+              : [
+                  (
+                    lbl.c1,
+                    isXyz
+                        ? formatAu(r.longitude, fmt)
+                        : formatAngle(r.longitude, fmt),
+                  ),
+                  ?inSignField(
+                    r.longitude,
+                    coordValue,
+                    scheme,
+                    signSet,
+                    fmt,
+                    binning,
+                  ),
+                  (
+                    lbl.c2,
+                    isXyz
+                        ? formatAu(r.latitude, fmt)
+                        : formatAngle(r.latitude, fmt),
+                  ),
+                  (
+                    lbl.c3,
+                    isXyz
+                        ? formatAu(r.distance, fmt)
+                        : formatDistance(r.distance, fmt),
+                  ),
+                  if (isXyz)
+                    (
+                      'Distance',
+                      formatEuclidean(r.longitude, r.latitude, r.distance, fmt),
+                    ),
+                  (
+                    lbl.sc1,
+                    isXyz
+                        ? formatAuSpeed(r.speedLon, fmt)
+                        : formatSpeed(r.speedLon, fmt),
+                  ),
+                  (
+                    lbl.sc2,
+                    isXyz
+                        ? formatAuSpeed(r.speedLat, fmt)
+                        : formatSpeed(r.speedLat, fmt),
+                  ),
+                  (
+                    lbl.sc3,
+                    isXyz
+                        ? formatAuSpeed(r.speedDist, fmt)
+                        : formatSpeed(r.speedDist, fmt),
+                  ),
+                ],
         ),
       )
       .toList();

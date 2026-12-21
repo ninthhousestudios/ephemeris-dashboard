@@ -10,6 +10,7 @@ import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/export_service.dart';
 import '../../widgets/export_button.dart';
+import '../../widgets/missing_file_download.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_card_grid.dart';
 import 'coordinates_provider.dart';
@@ -432,12 +433,9 @@ Widget _resultSection(
   ColorScheme colorScheme,
 ) {
   return switch (outcome) {
-    CalcError(:final message) => Padding(
+    final CalcError<Object?> e => Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Text(
-        'Error: $message',
-        style: TextStyle(color: colorScheme.error),
-      ),
+      child: CalcErrorView(e),
     ),
     CalcOk(value: final result) => Column(
       mainAxisSize: MainAxisSize.min,

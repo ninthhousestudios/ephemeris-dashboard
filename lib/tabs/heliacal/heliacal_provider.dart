@@ -72,6 +72,7 @@ class HeliacalCalcResult {
     required this.bestVisibleJd,
     required this.endVisibleJd,
     this.error,
+    this.missingFile = false,
   });
 
   final String objectName;
@@ -80,6 +81,9 @@ class HeliacalCalcResult {
   final double bestVisibleJd;
   final double endVisibleJd;
   final String? error;
+
+  /// [error] was for want of ephemeris data, so a download can cure it.
+  final bool missingFile;
 
   bool get hasError => error != null;
 
@@ -175,6 +179,7 @@ HeliacalCalcResult _computeOne(
       bestVisibleJd: double.nan,
       endVisibleJd: double.nan,
       error: e.message,
+      missingFile: e.isMissingFile,
     );
   } catch (e) {
     return HeliacalCalcResult(

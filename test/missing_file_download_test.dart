@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/context_state.dart';
@@ -17,7 +18,19 @@ import 'package:swe_dashboard/core/ephe/scanner.dart';
 import 'package:swe_dashboard/core/ephe/types.dart';
 import 'package:swe_dashboard/core/ephemeris/applied_globals.dart';
 import 'package:swe_dashboard/core/ephemeris/applied_globals_provider.dart';
+import 'package:swe_dashboard/core/ephemeris/fake_ephemeris.dart';
+import 'package:swe_dashboard/core/swe_constants.dart';
+import 'package:swe_dashboard/tabs/coordinates/coordinates_provider.dart';
+import 'package:swe_dashboard/tabs/coordinates/coordinates_tab.dart';
+import 'package:swe_dashboard/tabs/heliacal/heliacal_provider.dart';
+import 'package:swe_dashboard/tabs/heliacal/heliacal_tab.dart';
+import 'package:swe_dashboard/tabs/planetocentric/planetocentric_provider.dart';
+import 'package:swe_dashboard/tabs/planetocentric/planetocentric_tab.dart';
+import 'package:swe_dashboard/tabs/rise_set/rise_set_provider.dart';
+import 'package:swe_dashboard/tabs/rise_set/rise_set_tab.dart';
 import 'package:swe_dashboard/widgets/missing_file_download.dart';
+import 'package:swisseph_rs/swisseph_rs.dart'
+    show CErrorException, EphemerisNotAvailableException;
 
 import 'support/fake_downloader.dart';
 import 'support/fake_manifest_source.dart';
@@ -44,6 +57,7 @@ void main() {
     Widget widget, {
     AppliedGlobals? globals,
     List<String> installed = const [],
+    List<Override> overrides = const [],
   }) async {
     downloader = FakeDownloader();
     manifests = FakeManifestSource(
@@ -108,6 +122,7 @@ void main() {
         manifestSourceProvider.overrideWithValue(manifests),
         downloaderProvider.overrideWithValue(downloader),
         if (globals != null) appliedGlobalsProvider.overrideWithValue(globals),
+        ...overrides,
       ],
     );
     await tester.pumpAndSettle();
@@ -230,5 +245,196 @@ void main() {
       globals: _globals(EpheSource.swissEph),
     );
     expect(find.text('Download sepm9401.se1'), findsOneWidget);
+  });
+
+  // swe-dashboard/156: the tabs whose errors are per row, or drawn by hand.
+  group('tab error views', () {
+    final swiss = _globals(EpheSource.swissEph);
+    const missing = EphemerisNotAvailableException('no Sun');
+
+    /// The `.se3` the button should name: the default Context is now, inside
+    /// 1800-2400.
+    final se3Button = find.text('Download sepl_18.se3');
+
+    HeliacalCalcResult heliacalRow({required bool missingFile}) =>
+        HeliacalCalcResult(
+          objectName: 'Sirius',
+          eventType: seHeliacalRising,
+          startVisibleJd: double.nan,
+          bestVisibleJd: double.nan,
+          endVisibleJd: double.nan,
+          error: 'failed',
+          missingFile: missingFile,
+        );
+
+    testWidgets('Heliacal: a whole-tab error', (tester) async {
+      await pump(
+        tester,
+        const HeliacalTab(),
+        globals: swiss,
+        overrides: [
+          heliacalResultProvider.overrideWithValue(
+            const CalcError('failed', missingFile: true),
+          ),
+        ],
+      );
+      expect(find.text('Calculation error: failed'), findsOneWidget);
+      expect(se3Button, findsOneWidget);
+    });
+
+    testWidgets('Heliacal: only a row that lacked data', (tester) async {
+      await pump(
+        tester,
+        const HeliacalTab(),
+        globals: swiss,
+        overrides: [
+          heliacalResultProvider.overrideWithValue(
+            CalcOk([
+              heliacalRow(missingFile: true),
+              heliacalRow(missingFile: false),
+            ]),
+          ),
+        ],
+      );
+      expect(se3Button, findsOneWidget);
+    });
+
+    testWidgets('Coordinates: the JPL file', (tester) async {
+      await pump(
+        tester,
+        const CoordinatesTab(),
+        globals: _globals(EpheSource.jpl, jplFile: 'de441.eph'),
+        overrides: [
+          azAltResultProvider.overrideWithValue(
+            const CalcError('failed', missingFile: true),
+          ),
+        ],
+      );
+      expect(find.text('Download de441.eph'), findsWidgets);
+    });
+
+    for (final target in const [
+      RiseSetTarget.body(seMoon),
+      RiseSetTarget.star('Sirius'),
+    ]) {
+      testWidgets('Rise/Set: once for ${target.label}', (tester) async {
+        await pump(
+          tester,
+          const RiseSetTab(),
+          globals: swiss,
+          overrides: [
+            riseSetResultProvider.overrideWithValue(
+              CalcOk([
+                RiseSetGroupResult(
+                  target: target,
+                  result: const RiseSetResult(riseError: 'x', setError: 'x'),
+                ),
+              ]),
+            ),
+          ],
+        );
+        expect(se3Button, findsOneWidget);
+      });
+    }
+
+    testWidgets(
+      'Rise/Set: a polar day with the file installed offers nothing',
+      (tester) async {
+        await pump(
+          tester,
+          const RiseSetTab(),
+          globals: swiss,
+          installed: ['sepl_18.se3'],
+          overrides: [
+            riseSetResultProvider.overrideWithValue(
+              const CalcOk([
+                RiseSetGroupResult(
+                  target: RiseSetTarget.body(seSun),
+                  result: RiseSetResult(riseError: 'circumpolar'),
+                ),
+              ]),
+            ),
+          ],
+        );
+        expect(find.byType(OutlinedButton), findsNothing);
+      },
+    );
+
+    List<PlanetoCentricResult> planetocentric(SweException error) =>
+        computePlanetocentric(
+          eph: FakeEphemeris()..onCalcPctr = (_, _, _, _) => throw error,
+          jdEt: 2461041.5,
+          iflag: seFlgSwiEph,
+          centerBody: seJupiter,
+          centerName: 'Jupiter',
+          targetBodies: const [9401],
+          getName: (b) => 'Body $b',
+        );
+
+    testWidgets("Planetocentric: the body's file and the center's", (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const PlanetoCentricTab(),
+        globals: swiss,
+        overrides: [
+          planetocentricResultsProvider.overrideWithValue(
+            CalcOk(planetocentric(missing)),
+          ),
+        ],
+      );
+      expect(find.text('no Sun'), findsOneWidget);
+      expect(find.text('Download 2 files'), findsOneWidget);
+    });
+
+    test('Planetocentric: a refusal still fails the whole Calculation', () {
+      expect(
+        () => planetocentric(const CErrorException('not supported')),
+        throwsA(isA<CErrorException>()),
+      );
+    });
+
+    test('Heliacal: the row takes the kind from the exception', () {
+      HeliacalCalcResult run(Exception error) => computeHeliacal(
+        eph: FakeEphemeris()
+          ..onHeliacalUt =
+              ((
+                _, {
+                required geolon,
+                required geolat,
+                geoalt = 0,
+                required atmo,
+                required observer,
+                required objectName,
+                required typeEvent,
+                flags = 0,
+              }) => throw error),
+        jdUt: 2461041.5,
+        targets: const ['Venus'],
+        typeEvent: seHeliacalRising,
+        geolon: 0,
+        geolat: 0,
+        geoalt: 0,
+        atmo: const AtmoConditions(
+          pressure: 1013.25,
+          temperature: 25,
+          humidity: 50,
+          extinction: 0.2,
+        ),
+        observer: const ObserverConditions(
+          age: 36,
+          snellenRatio: 1,
+          monoNoBino: 1,
+          telescopeMag: 0,
+          telescopeDia: 0,
+          transmission: 0,
+        ),
+        epheflag: seFlgSwiEph,
+      ).single;
+      expect(run(missing).missingFile, isTrue);
+      expect(run(const CErrorException('x')).missingFile, isFalse);
+      expect(run(const FormatException('x')).missingFile, isFalse);
+    });
   });
 }

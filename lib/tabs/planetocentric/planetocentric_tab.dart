@@ -20,6 +20,7 @@ import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
 import '../../layout/tab_definitions.dart';
 import '../../widgets/export_button.dart';
+import '../../widgets/missing_file_download.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
@@ -303,6 +304,12 @@ class _PlanetoCentricTabState extends ConsumerState<PlanetoCentricTab> {
       steps: [
         for (final (moment, outcome) in steps) (moment, outcome.map(rows)),
       ],
+      failedBodies: [
+        for (final (moment, outcome) in steps)
+          if (outcome case CalcOk(:final value))
+            for (final r in value)
+              if (r.missingFile) ...[(r.body, moment), (r.centerBody, moment)],
+      ],
     );
   }
 
@@ -348,66 +355,80 @@ class _PlanetoCentricTabState extends ConsumerState<PlanetoCentricTab> {
       title: r.bodyName,
       subtitle: 'calcPctr(${r.body}, ${r.centerBody})',
       flagHex: '0x${r.returnFlag.toRadixString(16).toUpperCase()}',
-      fields: [
-        ResultField(
-          label: lbl.c1,
-          value: isXyz
-              ? formatAu(r.longitude, format)
-              : formatAngle(r.longitude, format),
-          rawValue: r.longitude,
-        ),
-        if (signField != null)
-          ResultField(
-            label: signField.$1,
-            value: signField.$2,
-            rawValue: inSignLongitudeFor(
-              r.longitude,
-              signs.scheme,
-              signs.binning,
-            ),
-          ),
-        ResultField(
-          label: lbl.c2,
-          value: isXyz
-              ? formatAu(r.latitude, format)
-              : formatAngle(r.latitude, format),
-          rawValue: r.latitude,
-        ),
-        ResultField(
-          label: lbl.c3,
-          value: isXyz
-              ? formatAu(r.distance, format)
-              : formatDistance(r.distance, format),
-          rawValue: r.distance,
-        ),
-        if (isXyz)
-          ResultField(
-            label: 'Distance',
-            value: formatEuclidean(r.longitude, r.latitude, r.distance, format),
-            rawValue: euclideanDistance(r.longitude, r.latitude, r.distance),
-          ),
-        ResultField(
-          label: lbl.sc1,
-          value: isXyz
-              ? formatAuSpeed(r.speedLon, format)
-              : formatSpeed(r.speedLon, format),
-          rawValue: r.speedLon,
-        ),
-        ResultField(
-          label: lbl.sc2,
-          value: isXyz
-              ? formatAuSpeed(r.speedLat, format)
-              : formatSpeed(r.speedLat, format),
-          rawValue: r.speedLat,
-        ),
-        ResultField(
-          label: lbl.sc3,
-          value: isXyz
-              ? formatAuSpeed(r.speedDist, format)
-              : formatSpeed(r.speedDist, format),
-          rawValue: r.speedDist,
-        ),
-      ],
+      footer: r.missingFile
+          ? BodyFileDownload(body: r.body, centerBody: r.centerBody)
+          : null,
+      fields: r.errorMessage != null
+          ? [ResultField(label: 'Error', value: r.errorMessage!)]
+          : [
+              ResultField(
+                label: lbl.c1,
+                value: isXyz
+                    ? formatAu(r.longitude, format)
+                    : formatAngle(r.longitude, format),
+                rawValue: r.longitude,
+              ),
+              if (signField != null)
+                ResultField(
+                  label: signField.$1,
+                  value: signField.$2,
+                  rawValue: inSignLongitudeFor(
+                    r.longitude,
+                    signs.scheme,
+                    signs.binning,
+                  ),
+                ),
+              ResultField(
+                label: lbl.c2,
+                value: isXyz
+                    ? formatAu(r.latitude, format)
+                    : formatAngle(r.latitude, format),
+                rawValue: r.latitude,
+              ),
+              ResultField(
+                label: lbl.c3,
+                value: isXyz
+                    ? formatAu(r.distance, format)
+                    : formatDistance(r.distance, format),
+                rawValue: r.distance,
+              ),
+              if (isXyz)
+                ResultField(
+                  label: 'Distance',
+                  value: formatEuclidean(
+                    r.longitude,
+                    r.latitude,
+                    r.distance,
+                    format,
+                  ),
+                  rawValue: euclideanDistance(
+                    r.longitude,
+                    r.latitude,
+                    r.distance,
+                  ),
+                ),
+              ResultField(
+                label: lbl.sc1,
+                value: isXyz
+                    ? formatAuSpeed(r.speedLon, format)
+                    : formatSpeed(r.speedLon, format),
+                rawValue: r.speedLon,
+              ),
+              ResultField(
+                label: lbl.sc2,
+                value: isXyz
+                    ? formatAuSpeed(r.speedLat, format)
+                    : formatSpeed(r.speedLat, format),
+                rawValue: r.speedLat,
+              ),
+              ResultField(
+                label: lbl.sc3,
+                value: isXyz
+                    ? formatAuSpeed(r.speedDist, format)
+                    : formatSpeed(r.speedDist, format),
+                rawValue: r.speedDist,
+              ),
+            ],
     );
   }
 }

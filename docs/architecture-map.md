@@ -340,12 +340,12 @@ finishes. Queued files reach it once, when the queue ends, because each change
 recomputes the open tab; the scan still lists every file as it arrives.
 Likewise `DownloadHost` reports a queue's first failure, then the total.
 
-### Missing-file downloads (swe-dashboard/152)
+### Missing-file downloads (swe-dashboard/152, 156)
 
 | File | Key symbols | Role |
 |------|-------------|------|
 | `core/ephe/needed_files.dart` | `se3FilenameFor`, `neededFileForBody`, `neededFilesForCalculation` | Pure: the file a failure lacked, from body + Moment + Ephemeris Source, never from the engine's message. |
-| `widgets/missing_file_download.dart` | `MissingFileDownload`, `BodyFileDownload`, `CalcErrorView` | The button, with progress and cancel in place. Offers only files not installed and in `localManifestProvider` (never online until pressed); nothing on web. |
+| `widgets/missing_file_download.dart` | `MissingFileDownload`, `BodyFileDownload`, `CalculationFileDownload`, `CalcErrorView` | The button, with progress and cancel in place. Offers only files not installed and in `localManifestProvider` (never online until pressed); nothing on web. |
 
 `CalcError.missingFile` is set in `run_tab_calc.dart` from the exception's type
 (`EphemerisNotAvailable`, `BeyondEphemerisLimits`, `FileNotFound`). A failure of
@@ -354,7 +354,12 @@ the whole Calculation has no body, so its file is a guess (JPL file, or the
 per-body failure needs no flag: a body whose needed file is absent cannot have
 computed. Cards: `ResultCardGrid` and the tabs' own error views use
 `CalcErrorView`; Planets, Phenomena and Other Bodies rows use `BodyFileDownload`
-(Other Bodies keeps its own asteroid footer from 148). Series: `SeriesView`
+(Other Bodies keeps its own asteroid footer from 148), as does a Rise/Set target
+(once for its four events; a star stands on the Sun's file). Heliacal and
+Planetocentric rows catch per row, so they carry their own `missingFile` from
+`SweException.isMissingFile`: Heliacal targets are names, not bodies
+(`CalculationFileDownload`), and Planetocentric is refused outright under
+Moshier, where an absent file is not the cause. Series: `SeriesView`
 offers every file its steps lacked in one press, from step errors and the tab's
 `failedBodies`.
 

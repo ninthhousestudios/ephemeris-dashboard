@@ -38,17 +38,20 @@ CalcOutcome<T> _runTabCalc<T>(
   }
 }
 
-/// [e] as a [CalcError], marked [CalcError.missingFile] when its type says
-/// ephemeris data was missing.
-CalcError<T> _calcError<T>(SweException e) => CalcError(
-  e.message,
-  missingFile: switch (e) {
+/// Whether an engine failure was for want of ephemeris data, read from its type.
+/// For a tab that catches per row; a whole Calculation's failure carries the
+/// answer as [CalcError.missingFile].
+extension MissingEphemerisData on SweException {
+  bool get isMissingFile => switch (this) {
     EphemerisNotAvailableException() ||
     BeyondEphemerisLimitsException() ||
     FileNotFoundException() => true,
     _ => false,
-  },
-);
+  };
+}
+
+CalcError<T> _calcError<T>(SweException e) =>
+    CalcError(e.message, missingFile: e.isMissingFile);
 
 CalcOutcome<T> runTabCalc<T>(
   Ref ref, {

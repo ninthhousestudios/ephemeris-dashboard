@@ -103,6 +103,9 @@ class RiseSetTarget {
   const RiseSetTarget.body(this.bodyId) : starName = null;
   const RiseSetTarget.star(this.starName) : bodyId = seSun;
 
+  /// The Sun for a star. The engine ignores it there, but the ephemeris file it
+  /// names is still the one a star's rise/set reads (for the Earth), so a
+  /// failed target's download can be worked out from this either way.
   final int bodyId;
   final String? starName;
 
@@ -176,6 +179,12 @@ class RiseSetResult {
   final String? setError;
   final String? upperTransitError;
   final String? lowerTransitError;
+
+  bool get hasError =>
+      riseError != null ||
+      setError != null ||
+      upperTransitError != null ||
+      lowerTransitError != null;
 }
 
 // ── Computation ───────────────────────────────────────────────────────────────

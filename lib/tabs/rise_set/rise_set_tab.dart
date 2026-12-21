@@ -441,6 +441,12 @@ class _RiseSetTabState extends ConsumerState<RiseSetTab> {
             for (final (moment, outcome) in steps)
               (moment, outcome.map((r) => riseSetSeriesToExportRows(r, cell))),
           ],
+          failedBodies: [
+            if (target != null)
+              for (final (moment, outcome) in steps)
+                if (outcome case CalcOk(:final value) when value.hasError)
+                  (target.bodyId, moment),
+          ],
         ),
       ],
     );
@@ -522,6 +528,8 @@ class _RiseSetTabState extends ConsumerState<RiseSetTab> {
               ),
             ],
           ),
+          // Once per target: its four events read the same file.
+          if (result.hasError) BodyFileDownload(body: group.target.bodyId),
         ],
       ),
     );

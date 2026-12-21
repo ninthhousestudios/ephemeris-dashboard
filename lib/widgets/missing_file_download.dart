@@ -144,11 +144,16 @@ class _InProgress extends StatelessWidget {
 /// (`SeriesView.neededFiles`).
 ///
 /// No check of the error's kind is needed: a body whose needed file is absent
-/// cannot have computed, so an absent one is the cause.
+/// cannot have computed, so an absent one is the cause. The exception is a row
+/// the engine can refuse outright whatever is installed (Planetocentric under
+/// Moshier); such a tab checks the kind before showing this.
 class BodyFileDownload extends ConsumerWidget {
-  const BodyFileDownload({super.key, required this.body});
+  const BodyFileDownload({super.key, required this.body, this.centerBody});
 
   final int body;
+
+  /// The body [body] is seen from, whose file is needed as well.
+  final int? centerBody;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,28 +162,41 @@ class BodyFileDownload extends ConsumerWidget {
       appliedGlobalsProvider.select((g) => g.epheSource),
     );
     return MissingFileDownload(
-      filenames: {?neededFileForBody(body, jdUt, source)},
+      filenames: {
+        ?neededFileForBody(body, jdUt, source),
+        if (centerBody case final center?)
+          ?neededFileForBody(center, jdUt, source),
+      },
     );
   }
 }
 
-/// The files a Calculation that failed as a whole at [jdUt] was missing, or
-/// none when [error] was not for want of ephemeris data. With no body to
-/// blame, the file is a guess, so the error's kind gates it.
-Set<String> neededFilesForError(
-  WidgetRef ref,
-  CalcError<Object?> error,
-  double jdUt,
-) {
-  if (!error.missingFile) return const {};
-  final globals = ref.watch(appliedGlobalsProvider);
-  return neededFilesForCalculation(jdUt, globals.epheSource, globals.jplFile);
+/// The download for a Calculation that failed at the Context Moment for want of
+/// ephemeris data, with no body to blame ([neededFilesForCalculation]).
+///
+/// The file is a guess, so show this only when the error's type says data was
+/// missing ([CalcError.missingFile], `SweException.isMissingFile`).
+class CalculationFileDownload extends ConsumerWidget {
+  const CalculationFileDownload({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final jdUt = ref.watch(effectiveContextProvider.select((c) => c.jdUt));
+    final globals = ref.watch(appliedGlobalsProvider);
+    return MissingFileDownload(
+      filenames: neededFilesForCalculation(
+        jdUt,
+        globals.epheSource,
+        globals.jplFile,
+      ),
+    );
+  }
 }
 
 /// A Calculation's failure: its message, and a download when a missing file
 /// caused it. For the card path, where the Calculation ran at the Context
 /// Moment.
-class CalcErrorView extends ConsumerWidget {
+class CalcErrorView extends StatelessWidget {
   const CalcErrorView(
     this.error, {
     super.key,
@@ -189,14 +207,13 @@ class CalcErrorView extends ConsumerWidget {
   final String prefix;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final jdUt = ref.watch(effectiveContextProvider.select((c) => c.jdUt));
+  Widget build(BuildContext context) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('$prefix${error.message}', textAlign: TextAlign.center),
-          MissingFileDownload(filenames: neededFilesForError(ref, error, jdUt)),
+          if (error.missingFile) const CalculationFileDownload(),
         ],
       ),
     );

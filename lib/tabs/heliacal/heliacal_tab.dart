@@ -14,6 +14,7 @@ import '../../core/output_clock.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
 import '../../widgets/export_button.dart';
+import '../../widgets/missing_file_download.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/star_search_field.dart';
 import 'heliacal_provider.dart';
@@ -473,19 +474,13 @@ class _ResultsView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final results = switch (ref.watch(heliacalResultProvider)) {
-      CalcOk(:final value) => value,
-      CalcError(:final message) => <HeliacalCalcResult>[
-        HeliacalCalcResult(
-          objectName: '(error)',
-          eventType: ref.read(heliacalEventTypeProvider),
-          startVisibleJd: double.nan,
-          bestVisibleJd: double.nan,
-          endVisibleJd: double.nan,
-          error: message,
-        ),
-      ],
-    };
+    final List<HeliacalCalcResult> results;
+    switch (ref.watch(heliacalResultProvider)) {
+      case final CalcError<Object?> e:
+        return CalcErrorView(e);
+      case CalcOk(:final value):
+        results = value;
+    }
 
     if (results.isEmpty) {
       return const Center(child: Text('Select a body or star.'));
@@ -551,7 +546,14 @@ class _ResultsView extends ConsumerWidget {
             ),
           ),
           if (r.hasError)
-            SizedBox(width: cardWidth, child: sections.single.toCard())
+            SizedBox(
+              width: cardWidth,
+              // Every target, star or planet, reads the Moment's `.se3` under
+              // Swiss (a star's search needs the Sun), so no body is needed.
+              child: sections.single.toCard(
+                footer: r.missingFile ? const CalculationFileDownload() : null,
+              ),
+            )
           else
             Wrap(
               spacing: 4,
