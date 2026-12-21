@@ -10,8 +10,10 @@ import '../../core/calculation/series_settings_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/jd_utils.dart';
 import '../../core/persisted_state.dart';
+import '../../core/resettable.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
+import '../../widgets/disclosure_header.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/result_card.dart';
@@ -59,15 +61,14 @@ class _RiseSetTabState extends ConsumerState<RiseSetTab> {
   late final TextEditingController _atpressController;
   late final TextEditingController _attempController;
 
+  String get _atpressText => '${ref.read(riseSetAtpressProvider)}';
+  String get _attempText => '${ref.read(riseSetAttempProvider)}';
+
   @override
   void initState() {
     super.initState();
-    _atpressController = TextEditingController(
-      text: '${ref.read(riseSetAtpressProvider)}',
-    );
-    _attempController = TextEditingController(
-      text: '${ref.read(riseSetAttempProvider)}',
-    );
+    _atpressController = TextEditingController(text: _atpressText);
+    _attempController = TextEditingController(text: _attempText);
   }
 
   @override
@@ -157,6 +158,10 @@ class _RiseSetTabState extends ConsumerState<RiseSetTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(tabResetProvider(AppTab.riseSet.name), (_, _) {
+      _atpressController.text = _atpressText;
+      _attempController.text = _attempText;
+    });
     final theme = Theme.of(context);
     final targets = ref.watch(riseSetTargetsProvider);
     final modifiers = ref.watch(riseSetModifiersProvider);
@@ -310,27 +315,13 @@ class _RiseSetTabState extends ConsumerState<RiseSetTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () =>
-                    toggleDisclosure(ref, Disclosure.riseSetConditions),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showAtmospheric ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        'Twilight & Atmospheric Parameters',
-                        style: labelStyle,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+              DisclosureHeader(
+                section: Disclosure.riseSetConditions,
+                label: 'Twilight & Atmospheric Parameters',
+                changed:
+                    modifiers.twilight != TwilightMode.none ||
+                    watchChanged(ref, riseSetAtpressProvider) ||
+                    watchChanged(ref, riseSetAttempProvider),
               ),
               if (_showAtmospheric) ...[
                 const SizedBox(height: 4),

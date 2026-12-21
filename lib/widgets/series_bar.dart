@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/resettable.dart';
 import '../core/calculation/series_settings.dart';
 import '../core/calculation/series_settings_provider.dart';
 import '../core/calculation/series_spec.dart';
@@ -69,6 +70,13 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
     );
   }
 
+  void _onTabReset() {
+    _stepValueDebounce?.cancel();
+    _rowCountDebounce?.cancel();
+    _stepValueController.text = _formatStepValue(_settings.stepValue);
+    _rowCountController.text = '${_settings.rowCount}';
+  }
+
   @override
   void dispose() {
     _stepValueDebounce?.cancel();
@@ -120,6 +128,7 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(tabResetProvider(widget.tabId), (_, _) => _onTabReset());
     final theme = Theme.of(context);
     final settings = ref.watch(seriesSettingsProvider(widget.tabId));
     final labelStyle = theme.textTheme.labelSmall?.copyWith(

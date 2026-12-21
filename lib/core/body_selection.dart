@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'swe_constants.dart';
 import 'body_catalog.dart';
 import 'ephe/catalog.dart';
 import 'ephe/scanner.dart';
+import 'persisted_state.dart';
 import 'persistence.dart';
 import 'pref_field.dart';
 
@@ -80,7 +82,8 @@ enum BodySelection {
 
   const BodySelection(this.tab, this.role, this.initial);
 
-  /// Which tab owns this selection.
+  /// Which tab owns this selection, by `AppTab` name. A tab reset finds its
+  /// selections by it.
   final String tab;
 
   /// Which role within that tab — several tabs hold more than one selection,
@@ -96,6 +99,11 @@ enum BodySelection {
   String get id => '$tab.$role';
 
   String get prefKey => 'bodies_$id';
+
+  /// Whether [bodies] differs from [initial] among the bodies [inside] accepts
+  /// — a collapsed section's, say.
+  bool differsWithin(List<int> bodies, bool Function(int body) inside) =>
+      !setEquals(bodies.where(inside).toSet(), initial.where(inside).toSet());
 }
 
 /// The edit surface of one body selection.
@@ -103,20 +111,14 @@ enum BodySelection {
 /// The toggle/add/remove logic lived as a near-identical private method in six
 /// tab files; a selection owns it now, so a picker is a chip row and nothing
 /// else.
-class BodySelectionNotifier extends StateNotifier<List<int>> {
-  BodySelectionNotifier(this.selection, {List<int>? restored, this.onChanged})
-    : super(restored ?? selection.initial);
-
-  final BodySelection selection;
-
-  /// Fires on every write; the provider uses it to store the selection.
-  final void Function(List<int> bodies)? onChanged;
-
-  @override
-  set state(List<int> value) {
-    super.state = value;
-    onChanged?.call(value);
-  }
+class BodySelectionNotifier extends PersistedController<List<int>> {
+  BodySelectionNotifier(BodySelection selection, PersistenceService persistence)
+    : super(
+        persistence: persistence,
+        codec: bodySelectionPref,
+        prefKey: selection.prefKey,
+        initial: selection.initial,
+      );
 
   /// Replace the whole selection (chip presets, "select all").
   void setAll(Iterable<int> bodies) => state = List<int>.unmodifiable(bodies);
@@ -136,8 +138,6 @@ class BodySelectionNotifier extends StateNotifier<List<int>> {
   void toggle(int body) => state.contains(body) ? remove(body) : add(body);
 
   void clear() => state = const <int>[];
-
-  void reset() => state = selection.initial;
 }
 
 /// Unknown ids are dropped on read (swe-dashboard/128).
@@ -152,15 +152,10 @@ final bodySelectionProvider =
       BodySelectionNotifier,
       List<int>,
       BodySelection
-    >((ref, selection) {
-      final persistence = ref.watch(persistenceProvider);
-      return BodySelectionNotifier(
-        selection,
-        restored: persistence.loadValue(bodySelectionPref, selection.prefKey),
-        onChanged: (bodies) =>
-            persistence.saveValue(bodySelectionPref, selection.prefKey, bodies),
-      );
-    });
+    >(
+      (ref, selection) =>
+          BodySelectionNotifier(selection, ref.watch(persistenceProvider)),
+    );
 
 /// A single-body selection read as a scalar.
 ///

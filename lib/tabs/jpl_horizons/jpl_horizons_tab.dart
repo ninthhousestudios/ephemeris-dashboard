@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/resettable.dart';
+import '../../layout/tab_definitions.dart';
 import '../../core/export_service.dart';
 import '../../core/horizons/horizons_bodies.dart';
 import '../../core/horizons/horizons_response.dart';
@@ -38,25 +40,41 @@ class _JplHorizonsTabState extends ConsumerState<JplHorizonsTab> {
   @override
   void initState() {
     super.initState();
-    final d = ref.read(horizonsTabProvider).draft;
     _controllers = {
-      'target': TextEditingController(text: d.target),
-      'customCenter': TextEditingController(text: d.customCenter),
-      'topoBodyId': TextEditingController(text: d.topoBodyId),
-      'siteCoord': TextEditingController(text: d.siteCoord),
-      'startTime': TextEditingController(text: d.startTime),
-      'stopTime': TextEditingController(text: d.stopTime),
-      'stepSize': TextEditingController(text: d.stepSize),
-      'tlist': TextEditingController(text: d.tlistText),
-      'extraQuantities': TextEditingController(text: d.extraQuantitiesText),
-      'elevCut': TextEditingController(text: d.elevCut),
-      'airmass': TextEditingController(text: d.airmass),
-      'lhaCutoff': TextEditingController(text: d.lhaCutoff),
-      'angRateCutoff': TextEditingController(text: d.angRateCutoff),
-      'solarElong': TextEditingController(text: d.solarElong),
-      'timeZone': TextEditingController(text: d.timeZone),
-      'overrides': TextEditingController(text: d.rawOverridesText),
+      for (final MapEntry(:key, :value) in _draftTexts().entries)
+        key: TextEditingController(text: value),
     };
+  }
+
+  /// What each text field shows of the draft.
+  Map<String, String> _draftTexts() {
+    final d = ref.read(horizonsTabProvider).draft;
+    return {
+      'target': d.target,
+      'customCenter': d.customCenter,
+      'topoBodyId': d.topoBodyId,
+      'siteCoord': d.siteCoord,
+      'startTime': d.startTime,
+      'stopTime': d.stopTime,
+      'stepSize': d.stepSize,
+      'tlist': d.tlistText,
+      'extraQuantities': d.extraQuantitiesText,
+      'elevCut': d.elevCut,
+      'airmass': d.airmass,
+      'lhaCutoff': d.lhaCutoff,
+      'angRateCutoff': d.angRateCutoff,
+      'solarElong': d.solarElong,
+      'timeZone': d.timeZone,
+      'overrides': d.rawOverridesText,
+    };
+  }
+
+  /// Shows the draft again after something other than typing changed it. The
+  /// dropdowns read the draft directly and need no sync.
+  void _syncControllers() {
+    for (final MapEntry(:key, :value) in _draftTexts().entries) {
+      if (_c(key).text != value) _c(key).text = value;
+    }
   }
 
   @override
@@ -74,12 +92,7 @@ class _JplHorizonsTabState extends ConsumerState<JplHorizonsTab> {
 
   void _loadFromContext() {
     _notifier.loadFromContext();
-    // Sync the text controllers the pre-fill touched (dropdowns read the draft
-    // directly and need no sync).
-    final d = ref.read(horizonsTabProvider).draft;
-    _c('siteCoord').text = d.siteCoord;
-    _c('tlist').text = d.tlistText;
-    _c('topoBodyId').text = d.topoBodyId;
+    _syncControllers();
   }
 
   /// Set the target COMMAND from a picked body, syncing the text controller.
@@ -120,6 +133,10 @@ class _JplHorizonsTabState extends ConsumerState<JplHorizonsTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      tabResetProvider(AppTab.jplHorizons.name),
+      (_, _) => _syncControllers(),
+    );
     final theme = Theme.of(context);
     final state = ref.watch(horizonsTabProvider);
     final draft = state.draft;

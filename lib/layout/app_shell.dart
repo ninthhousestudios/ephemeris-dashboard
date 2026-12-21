@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'tab_definitions.dart';
 import 'tab_registry.dart';
+import 'tab_reset.dart';
 import 'responsive_layout.dart';
 import '../core/active_tab.dart';
 import '../core/calculation/series_settings_provider.dart';
@@ -89,12 +90,14 @@ class _AppShellState extends ConsumerState<AppShell>
       _armSeriesIfEnabled(tab);
     });
     final selectedTab = ref.watch(activeTabProvider);
+    final descriptor = tabDescriptorMap[selectedTab]!;
     final screenSize = ResponsiveLayout.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Ephemeris Dashboard'),
         actions: [
+          if (descriptor.settings != null) TabResetButton(tab: descriptor),
           // Zoom controls
           IconButton(
             icon: const Icon(Icons.remove, size: 18),

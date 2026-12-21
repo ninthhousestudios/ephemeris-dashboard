@@ -20,6 +20,7 @@ import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
 import '../../layout/tab_definitions.dart';
+import '../../widgets/disclosure_header.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/missing_file_download.dart';
 import '../../widgets/result_card.dart';
@@ -163,25 +164,12 @@ class _PlanetoCentricTabState extends ConsumerState<PlanetoCentricTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () =>
-                    toggleDisclosure(ref, Disclosure.planetocentricBodies),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showExtraBodies ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'More targets',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+              DisclosureHeader(
+                section: Disclosure.planetocentricBodies,
+                label: 'More targets',
+                changed: _targets.differsWithin(
+                  ref.watch(bodySelectionProvider(_targets)),
+                  (b) => !_defaultTargets.contains(b),
                 ),
               ),
               if (_showExtraBodies) ...[

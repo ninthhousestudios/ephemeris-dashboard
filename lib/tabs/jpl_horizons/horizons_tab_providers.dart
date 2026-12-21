@@ -11,6 +11,7 @@ import '../../core/context_provider.dart';
 import '../../core/horizons/horizons_client.dart';
 import '../../core/horizons/horizons_response.dart';
 import '../../core/persistence.dart';
+import '../../core/resettable.dart';
 import 'horizons_draft.dart';
 
 class HorizonsTabState {
@@ -51,7 +52,8 @@ class HorizonsTabState {
   }
 }
 
-class HorizonsTabNotifier extends StateNotifier<HorizonsTabState> {
+class HorizonsTabNotifier extends StateNotifier<HorizonsTabState>
+    implements Resettable {
   HorizonsTabNotifier(this._ref)
     : super(
         HorizonsTabState(
@@ -70,6 +72,23 @@ class HorizonsTabNotifier extends StateNotifier<HorizonsTabState> {
     _ref
         .read(persistenceProvider)
         .saveChanged(horizonsDraftPrefFields, before, after);
+  }
+
+  /// The whole draft, the epochs that are never stored included: a half-blank
+  /// form is not a default. The last response stays, as after any edit.
+  @override
+  void Function() reset() {
+    const defaults = HorizonsDraft();
+    final before = state.draft;
+    state = state.copyWith(draft: defaults);
+    final persistence = _ref.read(persistenceProvider);
+    for (final field in horizonsDraftPrefFields) {
+      persistence.erase(field.key);
+    }
+    return () {
+      state = state.copyWith(draft: before);
+      persistence.saveChanged(horizonsDraftPrefFields, defaults, before);
+    };
   }
 
   /// Pre-fill the draft from the current app Context (Moment + location).

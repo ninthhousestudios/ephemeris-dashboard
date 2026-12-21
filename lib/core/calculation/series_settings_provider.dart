@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../persistence.dart';
+import '../resettable.dart';
 import 'series_layout.dart';
 import 'series_settings.dart';
 import 'series_spec.dart';
@@ -13,7 +14,8 @@ import 'series_spec.dart';
 /// The step-value rules live here rather than in the widget so the invariant
 /// "the stored step value is one the unit accepts" holds no matter which
 /// surface set it.
-class SeriesSettingsNotifier extends StateNotifier<SeriesSettings> {
+class SeriesSettingsNotifier extends StateNotifier<SeriesSettings>
+    implements Resettable {
   SeriesSettingsNotifier(this._persistence, this._tabId)
     : super(_persistence.loadSeriesSettings(_tabId));
 
@@ -23,6 +25,18 @@ class SeriesSettingsNotifier extends StateNotifier<SeriesSettings> {
   void _set(SeriesSettings next) {
     state = next;
     _persistence.saveSeriesSettings(_tabId, next);
+  }
+
+  @override
+  void Function() reset() {
+    final before = state;
+    final wasStored = _persistence.hasSeriesSettings(_tabId);
+    state = const SeriesSettings();
+    _persistence.eraseSeriesSettings(_tabId);
+    return () {
+      state = before;
+      if (wasStored) _persistence.saveSeriesSettings(_tabId, before);
+    };
   }
 
   void setEnabled(bool enabled) => _set(state.copyWith(enabled: enabled));

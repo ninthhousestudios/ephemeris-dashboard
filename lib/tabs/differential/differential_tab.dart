@@ -19,6 +19,7 @@ import '../../core/persisted_state.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
+import '../../widgets/disclosure_header.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
@@ -177,6 +178,11 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
     }
   }
 
+  bool _bodyChanged(bool Function(int body) inside) => [
+    BodySelection.differentialBodyA,
+    BodySelection.differentialBodyB,
+  ].any((s) => s.differsWithin(ref.watch(bodySelectionProvider(s)), inside));
+
   @override
   Widget build(BuildContext context) {
     // Sync time fields from context when not custom
@@ -300,21 +306,10 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () =>
-                    toggleDisclosure(ref, Disclosure.differentialBodies),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showExtraBodies ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Text('More bodies', style: labelStyle),
-                  ],
-                ),
+              DisclosureHeader(
+                section: Disclosure.differentialBodies,
+                label: 'More bodies',
+                changed: _bodyChanged((b) => !BodyCatalog.full.contains(b)),
               ),
               if (_showExtraBodies) ...[
                 const SizedBox(height: 4),
@@ -464,20 +459,10 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
         ),
         const SizedBox(height: 4),
         // Asteroids disclosure
-        InkWell(
-          onTap: () => toggleDisclosure(ref, Disclosure.differentialAsteroids),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _showAsteroids ? Icons.expand_less : Icons.expand_more,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 4),
-              Text('Asteroids (by MPC number)', style: labelStyle),
-            ],
-          ),
+        DisclosureHeader(
+          section: Disclosure.differentialAsteroids,
+          label: 'Asteroids (by MPC number)',
+          changed: _bodyChanged((b) => b >= seAstOffset),
         ),
         if (_showAsteroids) ...[
           const SizedBox(height: 4),

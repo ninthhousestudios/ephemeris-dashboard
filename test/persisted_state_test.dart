@@ -3,7 +3,7 @@
 
 /// Tab state that survives a restart (swe-dashboard/128).
 ///
-/// [_cases] must name every `persistedState` declared under `lib/`: the source
+/// [persistedCases] must name every `persistedState` declared under `lib/`: the source
 /// scan below fails on one that is missing, so a new setting cannot arrive
 /// without a round trip.
 library;
@@ -16,132 +16,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swe_dashboard/core/display_format.dart';
 import 'package:swe_dashboard/core/horizons/horizons_types.dart';
-import 'package:swe_dashboard/core/output_clock.dart';
 import 'package:swe_dashboard/core/persisted_state.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/pref_field.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
 import 'package:swe_dashboard/tabs/ayanamsa/ayanamsa_provider.dart';
-import 'package:swe_dashboard/tabs/coordinates/coordinates_provider.dart';
-import 'package:swe_dashboard/tabs/crossings/crossings_provider.dart';
-import 'package:swe_dashboard/tabs/differential/differential_provider.dart';
 import 'package:swe_dashboard/tabs/eclipses/eclipses_provider.dart';
 import 'package:swe_dashboard/tabs/heliacal/heliacal_provider.dart';
 import 'package:swe_dashboard/tabs/heliacal/heliacal_tab.dart';
-import 'package:swe_dashboard/tabs/houses/houses_provider.dart';
 import 'package:swe_dashboard/tabs/jpl_horizons/horizons_draft.dart';
 import 'package:swe_dashboard/tabs/jpl_horizons/horizons_tab_providers.dart';
 import 'package:swe_dashboard/tabs/nodes_apsides/nodes_apsides_provider.dart';
-import 'package:swe_dashboard/tabs/other_bodies/other_bodies_provider.dart';
-import 'package:swe_dashboard/tabs/phenomena/phenomena_provider.dart';
-import 'package:swe_dashboard/tabs/planetocentric/planetocentric_provider.dart';
-import 'package:swe_dashboard/tabs/planets/planets_provider.dart';
 import 'package:swe_dashboard/tabs/rise_set/rise_set_provider.dart';
 import 'package:swe_dashboard/tabs/rise_set/rise_set_tab.dart';
 import 'package:swe_dashboard/tabs/stars/stars_provider.dart';
 
+import 'support/persisted_cases.dart';
 import 'support/widget_fixtures.dart';
-
-/// One setting and an off-default value for it.
-class _Case<T extends Object> {
-  const _Case(this.provider, this.value);
-
-  final PersistedProvider<T> provider;
-  final T value;
-
-  T read(ProviderContainer c) => c.read(provider);
-  void set(ProviderContainer c) => c.read(provider.notifier).state = value;
-}
-
-final _cases = <String, _Case<Object>>{
-  'planetsFormatProvider': _Case(planetsFormatProvider, DisplayFormat.decimal),
-  'outputClockProvider': _Case(outputClockProvider, OutputClock.lmt),
-  'planetsShowHousePosProvider': _Case(planetsShowHousePosProvider, true),
-  'planetsShowHorizontalProvider': _Case(planetsShowHorizontalProvider, true),
-  'housesFormatProvider': _Case(housesFormatProvider, DisplayFormat.decimal),
-  'nodesMethodProvider': _Case(nodesMethodProvider, seNodBitOscu),
-  'nodesFormatProvider': _Case(nodesFormatProvider, DisplayFormat.decimal),
-  'heliacalTargetsProvider': _Case(heliacalTargetsProvider, const [
-    'Mars',
-    'Sirius',
-  ]),
-  'heliacalEventTypeProvider': _Case(heliacalEventTypeProvider, seMorningLast),
-  'heliacalPressureProvider': _Case(heliacalPressureProvider, 900.5),
-  'heliacalTemperatureProvider': _Case(heliacalTemperatureProvider, -4.0),
-  'heliacalHumidityProvider': _Case(heliacalHumidityProvider, 71.0),
-  'heliacalExtinctionProvider': _Case(heliacalExtinctionProvider, 0.31),
-  'heliacalObserverAgeProvider': _Case(heliacalObserverAgeProvider, 62.0),
-  'heliacalSnellenRatioProvider': _Case(heliacalSnellenRatioProvider, 1.4),
-  'heliacalMonoNoBinoProvider': _Case(heliacalMonoNoBinoProvider, 0.0),
-  'heliacalMagnificationProvider': _Case(heliacalMagnificationProvider, 40.0),
-  'heliacalApertureProvider': _Case(heliacalApertureProvider, 80.0),
-  'heliacalTransmissionProvider': _Case(heliacalTransmissionProvider, 0.8),
-  'phenomenaFormatProvider': _Case(phenomenaFormatProvider, DisplayFormat.dms),
-  'planetocentricFormatProvider': _Case(
-    planetocentricFormatProvider,
-    DisplayFormat.decimal,
-  ),
-  'otherBodiesShowHousePosProvider': _Case(
-    otherBodiesShowHousePosProvider,
-    true,
-  ),
-  'otherBodiesShowHorizontalProvider': _Case(
-    otherBodiesShowHorizontalProvider,
-    true,
-  ),
-  'otherBodiesFormatProvider': _Case(
-    otherBodiesFormatProvider,
-    DisplayFormat.decimal,
-  ),
-  'diffFormatProvider': _Case(diffFormatProvider, DisplayFormat.decimal),
-  'crossingTypeProvider': _Case(crossingTypeProvider, CrossingType.moonNode),
-  'crossingLonProvider': _Case(crossingLonProvider, 123.5),
-  'crossingDirProvider': _Case(crossingDirProvider, -1),
-  'eclipseTypeProvider': _Case(eclipseTypeProvider, EclipseType.lunar),
-  'eclipseScopeProvider': _Case(eclipseScopeProvider, EclipseScope.local),
-  'eclipseFilterProvider': _Case(eclipseFilterProvider, seEclTotal),
-  'eclipseCountProvider': _Case(eclipseCountProvider, 10),
-  'occultTargetKindProvider': _Case(
-    occultTargetKindProvider,
-    OccultTarget.star,
-  ),
-  'occultStarProvider': _Case(occultStarProvider, 'Regulus'),
-  'riseSetTargetsProvider': _Case(riseSetTargetsProvider, const [
-    RiseSetTarget.star('Sirius'),
-    RiseSetTarget.body(seMoon),
-    RiseSetTarget.star('4'),
-  ]),
-  'riseSetAtpressProvider': _Case(riseSetAtpressProvider, 850.0),
-  'riseSetAttempProvider': _Case(riseSetAttempProvider, 3.5),
-  'riseSetModifiersProvider': _Case(
-    riseSetModifiersProvider,
-    const RiseSetModifiers(
-      disc: DiscReference.bottom,
-      noRefraction: true,
-      hinduRising: true,
-      twilight: TwilightMode.nautical,
-    ),
-  ),
-  'selectedStarsProvider': _Case(selectedStarsProvider, const [
-    'Sirius',
-    ',alLeo',
-  ]),
-  'starsFormatProvider': _Case(starsFormatProvider, DisplayFormat.decimal),
-  'starsShowHousePosProvider': _Case(starsShowHousePosProvider, true),
-  'starsShowHorizontalProvider': _Case(starsShowHorizontalProvider, true),
-  'ayanamsaFormatProvider': _Case(
-    ayanamsaFormatProvider,
-    DisplayFormat.decimal,
-  ),
-  'selectedAyanamsasProvider': _Case(selectedAyanamsasProvider, const [3, 0]),
-  'ayanamsaCompareModeProvider': _Case(ayanamsaCompareModeProvider, true),
-  'coordFormatProvider': _Case(coordFormatProvider, DisplayFormat.decimal),
-};
-
-/// Modifiers have no value equality; compare what they hold.
-Object _comparable(Object value) => value is RiseSetModifiers
-    ? (value.disc, value.noRefraction, value.hinduRising, value.twilight)
-    : value;
 
 /// Every declaration in `lib/`: provider name to stored key.
 Map<String, String> _declared() {
@@ -179,31 +70,31 @@ void main() {
 
   test('every persisted setting is covered here, under its own key', () {
     final declared = _declared();
-    expect(_cases.keys.toSet(), declared.keys.toSet());
+    expect(persistedCases.keys.toSet(), declared.keys.toSet());
     expect(declared.values.toSet(), hasLength(declared.length));
   });
 
   test('every setting survives a restart, without disturbing another', () {
     final before = launch();
-    for (final MapEntry(key: name, value: c) in _cases.entries) {
+    for (final MapEntry(key: name, value: c) in persistedCases.entries) {
       expect(
-        _comparable(c.read(before)),
-        isNot(_comparable(c.value)),
+        comparable(c.read(before)),
+        isNot(comparable(c.value)),
         reason: '$name needs an off-default value here',
       );
     }
-    for (final c in _cases.values) {
+    for (final c in persistedCases.values) {
       c.set(before);
     }
     final after = launch();
-    for (final MapEntry(key: name, value: c) in _cases.entries) {
-      expect(_comparable(c.read(after)), _comparable(c.value), reason: name);
+    for (final MapEntry(key: name, value: c) in persistedCases.entries) {
+      expect(comparable(c.read(after)), comparable(c.value), reason: name);
     }
   });
 
   test('a setting that was only read stores nothing', () {
     final container = launch();
-    for (final c in _cases.values) {
+    for (final c in persistedCases.values) {
       c.read(container);
     }
     container.read(horizonsTabProvider);

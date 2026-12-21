@@ -16,6 +16,7 @@ import '../../core/display_format.dart';
 import '../../core/export_service.dart';
 import '../../core/persisted_state.dart';
 import '../../layout/tab_definitions.dart';
+import '../../widgets/disclosure_header.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/result_section.dart';
@@ -128,19 +129,12 @@ class _PhenomenaTabState extends ConsumerState<PhenomenaTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () => toggleDisclosure(ref, Disclosure.phenomenaBodies),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showExtra ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Text('More bodies', style: labelStyle),
-                  ],
+              DisclosureHeader(
+                section: Disclosure.phenomenaBodies,
+                label: 'More bodies',
+                changed: _selection.differsWithin(
+                  ref.watch(bodySelectionProvider(_selection)),
+                  (b) => !BodyCatalog.classical.contains(b),
                 ),
               ),
               if (_showExtra) ...[

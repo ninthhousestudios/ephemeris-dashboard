@@ -12,8 +12,11 @@ import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/output_clock.dart';
 import '../../core/persisted_state.dart';
+import '../../core/resettable.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../core/swe_utils.dart';
+import '../../layout/tab_definitions.dart';
+import '../../widgets/disclosure_header.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/missing_file_download.dart';
 import '../../widgets/result_card_grid.dart';
@@ -50,20 +53,28 @@ class HeliacalTab extends ConsumerStatefulWidget {
 }
 
 class _HeliacalTabState extends ConsumerState<HeliacalTab> {
+  /// The settings behind "Atmospheric & Observer Conditions".
+  static final _conditions = <PersistedProvider<double>>[
+    heliacalPressureProvider,
+    heliacalTemperatureProvider,
+    heliacalHumidityProvider,
+    heliacalExtinctionProvider,
+    heliacalObserverAgeProvider,
+    heliacalSnellenRatioProvider,
+    heliacalMonoNoBinoProvider,
+    heliacalMagnificationProvider,
+    heliacalApertureProvider,
+    heliacalTransmissionProvider,
+  ];
+
   bool get _showAtmospheric =>
       ref.watch(disclosureProvider(Disclosure.heliacalConditions));
   bool get _showStarInput =>
       ref.watch(disclosureProvider(Disclosure.heliacalStar));
 
-  late final TextEditingController _pressureController;
-  late final TextEditingController _temperatureController;
-  late final TextEditingController _humidityController;
-  late final TextEditingController _extinctionController;
-  late final TextEditingController _ageController;
-  late final TextEditingController _snellenController;
-  late final TextEditingController _magnificationController;
-  late final TextEditingController _apertureController;
-  late final TextEditingController _transmissionController;
+  /// One field per numeric condition, seeded from its provider, which may hold
+  /// a restored value.
+  late final Map<PersistedProvider<double>, TextEditingController> _fields;
 
   /// Coalesces rapid field edits: heliacalUt is a heavyweight iterative FFI
   /// search, so a reactive recompute fires only after typing pauses rather than
@@ -74,33 +85,19 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
   @override
   void initState() {
     super.initState();
-    _pressureController = _seeded(heliacalPressureProvider);
-    _temperatureController = _seeded(heliacalTemperatureProvider);
-    _humidityController = _seeded(heliacalHumidityProvider);
-    _extinctionController = _seeded(heliacalExtinctionProvider);
-    _ageController = _seeded(heliacalObserverAgeProvider);
-    _snellenController = _seeded(heliacalSnellenRatioProvider);
-    _magnificationController = _seeded(heliacalMagnificationProvider);
-    _apertureController = _seeded(heliacalApertureProvider);
-    _transmissionController = _seeded(heliacalTransmissionProvider);
+    _fields = {
+      for (final p in _conditions)
+        if (p != heliacalMonoNoBinoProvider)
+          p: TextEditingController(text: '${ref.read(p)}'),
+    };
   }
-
-  /// A field showing its provider's current value, which may be a restored one.
-  TextEditingController _seeded(PersistedProvider<double> provider) =>
-      TextEditingController(text: '${ref.read(provider)}');
 
   @override
   void dispose() {
     _recomputeDebounce?.cancel();
-    _pressureController.dispose();
-    _temperatureController.dispose();
-    _humidityController.dispose();
-    _extinctionController.dispose();
-    _ageController.dispose();
-    _snellenController.dispose();
-    _magnificationController.dispose();
-    _apertureController.dispose();
-    _transmissionController.dispose();
+    for (final field in _fields.values) {
+      field.dispose();
+    }
     super.dispose();
   }
 
@@ -139,8 +136,16 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
     _addTarget(name);
   }
 
+  void _onReset() {
+    _recomputeDebounce?.cancel();
+    for (final MapEntry(key: provider, value: field) in _fields.entries) {
+      field.text = '${ref.read(provider)}';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(tabResetProvider(AppTab.heliacal.name), (_, _) => _onReset());
     final eventType = ref.watch(heliacalEventTypeProvider);
     final theme = Theme.of(context);
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
@@ -195,28 +200,10 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () => toggleDisclosure(ref, Disclosure.heliacalStar),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showStarInput ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        'Fixed Star by Name',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+              // Never marked: a star added here shows as a chip in the row above.
+              const DisclosureHeader(
+                section: Disclosure.heliacalStar,
+                label: 'Fixed Star by Name',
               ),
               if (_showStarInput) ...[
                 const SizedBox(height: 4),
@@ -285,27 +272,10 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () =>
-                    toggleDisclosure(ref, Disclosure.heliacalConditions),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showAtmospheric ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        'Atmospheric & Observer Conditions',
-                        style: labelStyle,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+              DisclosureHeader(
+                section: Disclosure.heliacalConditions,
+                label: 'Atmospheric & Observer Conditions',
+                changed: _conditions.any((p) => watchChanged(ref, p)),
               ),
               if (_showAtmospheric) ...[
                 const SizedBox(height: 8),
@@ -321,7 +291,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Pressure (mbar)',
-                  _pressureController,
                   heliacalPressureProvider,
                   theme,
                   labelStyle,
@@ -329,7 +298,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Temperature (°C)',
-                  _temperatureController,
                   heliacalTemperatureProvider,
                   theme,
                   labelStyle,
@@ -337,7 +305,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Humidity (%)',
-                  _humidityController,
                   heliacalHumidityProvider,
                   theme,
                   labelStyle,
@@ -345,7 +312,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Extinction coeff.',
-                  _extinctionController,
                   heliacalExtinctionProvider,
                   theme,
                   labelStyle,
@@ -363,7 +329,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Age (years)',
-                  _ageController,
                   heliacalObserverAgeProvider,
                   theme,
                   labelStyle,
@@ -371,7 +336,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Snellen ratio',
-                  _snellenController,
                   heliacalSnellenRatioProvider,
                   theme,
                   labelStyle,
@@ -391,7 +355,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Magnification',
-                  _magnificationController,
                   heliacalMagnificationProvider,
                   theme,
                   labelStyle,
@@ -399,7 +362,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Aperture (mm)',
-                  _apertureController,
                   heliacalApertureProvider,
                   theme,
                   labelStyle,
@@ -407,7 +369,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
                 const SizedBox(height: 4),
                 _paramRow(
                   'Transmission',
-                  _transmissionController,
                   heliacalTransmissionProvider,
                   theme,
                   labelStyle,
@@ -426,7 +387,6 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
 
   Widget _paramRow(
     String label,
-    TextEditingController ctrl,
     PersistedProvider<double> provider,
     ThemeData theme,
     TextStyle? labelStyle,
@@ -437,7 +397,7 @@ class _HeliacalTabState extends ConsumerState<HeliacalTab> {
         const SizedBox(width: 8),
         Expanded(
           child: TextField(
-            controller: ctrl,
+            controller: _fields[provider],
             style: theme.textTheme.bodySmall,
             keyboardType: const TextInputType.numberWithOptions(
               decimal: true,

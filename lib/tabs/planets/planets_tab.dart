@@ -12,6 +12,7 @@ import '../../core/calculation/house_pos.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../widgets/body_chips.dart';
 import '../../widgets/body_display_controls.dart';
+import '../../widgets/disclosure_header.dart';
 import '../../widgets/horizontal_fields.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
@@ -92,24 +93,12 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 4),
-              InkWell(
-                onTap: () => toggleDisclosure(ref, Disclosure.planetsBodies),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showExtraBodies ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'More bodies',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+              DisclosureHeader(
+                section: Disclosure.planetsBodies,
+                label: 'More bodies',
+                changed: _selection.differsWithin(
+                  ref.watch(bodySelectionProvider(_selection)),
+                  (b) => !BodyCatalog.full.contains(b),
                 ),
               ),
               if (_showExtraBodies) ...[

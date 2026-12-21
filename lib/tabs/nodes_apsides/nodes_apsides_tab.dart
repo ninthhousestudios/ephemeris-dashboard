@@ -19,6 +19,7 @@ import '../../core/persisted_state.dart';
 import '../../core/sign_names.dart';
 import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
+import '../../widgets/disclosure_header.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_card_grid.dart';
@@ -115,20 +116,12 @@ class _NodesApsidesTabState extends ConsumerState<NodesApsidesTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () =>
-                    toggleDisclosure(ref, Disclosure.nodesApsidesBodies),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showExtraBodies ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Text('More bodies', style: labelStyle),
-                  ],
+              DisclosureHeader(
+                section: Disclosure.nodesApsidesBodies,
+                label: 'More bodies',
+                changed: _selection.differsWithin(
+                  ref.watch(bodySelectionProvider(_selection)),
+                  (b) => !_defaultBodies.contains(b),
                 ),
               ),
               if (_showExtraBodies) ...[

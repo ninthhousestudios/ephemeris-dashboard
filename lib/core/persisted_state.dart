@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'persistence.dart';
 import 'pref_field.dart';
+import 'resettable.dart';
 
 /// A `StateProvider` whose value survives a restart. Read and written the same
 /// way: `ref.watch(p)`, `ref.read(p.notifier).state = x`.
-typedef PersistedProvider<T> = StateNotifierProvider<StateController<T>, T>;
+typedef PersistedProvider<T extends Object> =
+    StateNotifierProvider<PersistedController<T>, T>;
 
 /// Declares one persisted piece of user state: a tab option, a display format,
 /// a list of stars (swe-dashboard/128).
@@ -17,32 +19,65 @@ typedef PersistedProvider<T> = StateNotifierProvider<StateController<T>, T>;
 /// never touched has no key, so changing [initial] in a later release still
 /// reaches them.
 ///
+/// A tab's setting must also be listed in its `TabDescriptor.settings`, which
+/// is what a tab reset covers.
+///
 /// Not for a Moment (an override JD, say): the app always opens on now.
 PersistedProvider<T> persistedState<T extends Object>({
   required String key,
   required PrefCodec<T> codec,
   required T initial,
-}) => StateNotifierProvider<StateController<T>, T>((ref) {
-  final persistence = ref.watch(persistenceProvider);
-  return _PersistedController(
-    persistence.loadValue(codec, key) ?? initial,
-    (value) => persistence.saveValue(codec, key, value),
-  );
-});
+}) => StateNotifierProvider<PersistedController<T>, T>(
+  (ref) => PersistedController(
+    persistence: ref.watch(persistenceProvider),
+    codec: codec,
+    prefKey: key,
+    initial: initial,
+  ),
+);
 
 /// Saves in the setter, the one path every write takes, so no caller can change
 /// the value and forget to store it.
-class _PersistedController<T> extends StateController<T> {
-  _PersistedController(super.state, this._save);
+class PersistedController<T extends Object> extends StateController<T>
+    implements Resettable {
+  PersistedController({
+    required PersistenceService persistence,
+    required PrefCodec<T> codec,
+    required this.prefKey,
+    required this.initial,
+  }) : _persistence = persistence,
+       _codec = codec,
+       super(persistence.loadValue(codec, prefKey) ?? initial);
 
-  final void Function(T value) _save;
+  final PersistenceService _persistence;
+  final PrefCodec<T> _codec;
+  final String prefKey;
+
+  /// The value until the user sets one.
+  final T initial;
 
   @override
   set state(T value) {
     super.state = value;
-    _save(value);
+    _persistence.saveValue(_codec, prefKey, value);
+  }
+
+  @override
+  void Function() reset() {
+    final before = state;
+    final wasStored = _persistence.isStored(prefKey);
+    super.state = initial;
+    _persistence.erase(prefKey);
+    return () {
+      super.state = before;
+      if (wasStored) _persistence.saveValue(_codec, prefKey, before);
+    };
   }
 }
+
+/// Whether a numeric setting is off its default.
+bool watchChanged(WidgetRef ref, PersistedProvider<double> setting) =>
+    ref.watch(setting) != ref.read(setting.notifier).initial;
 
 /// The collapsible sections whose open/closed state is remembered.
 ///
@@ -62,18 +97,18 @@ enum Disclosure {
 }
 
 /// Whether one [Disclosure] is open. All start closed.
+///
+/// A tab reset leaves these alone: they arrange the tab, and closing the
+/// section the user is looking at would hide what the reset just did.
 final disclosureProvider =
-    StateNotifierProvider.family<StateController<bool>, bool, Disclosure>((
-      ref,
-      section,
-    ) {
-      final persistence = ref.watch(persistenceProvider);
-      final key = 'open_${section.name}';
-      return _PersistedController(
-        persistence.loadValue(boolPref, key) ?? false,
-        (open) => persistence.saveValue(boolPref, key, open),
-      );
-    });
+    StateNotifierProvider.family<PersistedController<bool>, bool, Disclosure>(
+      (ref, section) => PersistedController(
+        persistence: ref.watch(persistenceProvider),
+        codec: boolPref,
+        prefKey: 'open_${section.name}',
+        initial: false,
+      ),
+    );
 
 void toggleDisclosure(WidgetRef ref, Disclosure section) =>
     ref.read(disclosureProvider(section).notifier).update((open) => !open);

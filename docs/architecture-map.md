@@ -3,7 +3,11 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-21 (swe-dashboard/128: body selections and tab options
+Last updated: 2026-12-21 (swe-dashboard/158: a tab can be reset to its
+defaults, and a closed section is marked when it holds a changed setting; see
+"Persisted tab state" below).
+
+Earlier (swe-dashboard/128: body selections and tab options
 survive a restart; see "Persisted tab state" below).
 
 Earlier (swe-dashboard/152: a failed Calculation offers the
@@ -252,6 +256,20 @@ the setter, so no caller can forget to. Use it for any tab option the user sets.
   a literal default.
 - `test/persisted_state_test.dart` scans `lib/` and fails on a `persistedState`
   that has no round-trip case.
+
+**Reset (swe-dashboard/158).** `resetTab` (`lib/layout/tab_reset.dart`, the app
+bar's button) returns the active tab to its defaults and offers an undo.
+
+- `Resettable.reset()` restores the default, *erases* the stored key and returns
+  its undo. `PersistedController`, `BodySelectionNotifier`,
+  `SeriesSettingsNotifier` and `HorizonsTabNotifier` implement it.
+- A tab's `persistedState` settings are listed in its `TabDescriptor.settings`.
+  Its body selections (by `BodySelection.tab`) and series settings are found by
+  the tab id. `test/tab_reset_test.dart` fails on a setting left out.
+- A text field over a persisted value must listen to `tabResetProvider(tabId)`
+  and show its provider's value again, cancelling any pending debounce.
+- Section headers are `DisclosureHeader`; its `changed` marks a closed section
+  that holds an off-default setting. Open/closed state is not reset.
 
 **Not persisted, on purpose:** anything that is a Moment (the Context JD, the
 Dates and Differential overrides, the Horizons start/stop/time list), and the
@@ -636,7 +654,7 @@ start). Since swe-dashboard/84 the wiring is three lines in three places:
 | File | Key types | Role |
 |------|-----------|------|
 | `tab_definitions.dart` | `AppTab` | Enum: label, icon, hasFlags, isMore. Identity for persistence. |
-| `tab_descriptor.dart` | `TabDescriptor` | Runtime wiring: content builder, flagBarTrailing. Delegates label/icon/hasFlags to AppTab. |
+| `tab_descriptor.dart` | `TabDescriptor` | Runtime wiring: content builder, flagBarTrailing, `settings` (what a tab reset covers). Delegates label/icon/hasFlags to AppTab. |
 | `tab_registry.dart` | `tabRegistry`, `tabDescriptorMap` | Ordered list + lookup map. Single source of truth for tab ordering and wiring. Only file that imports tab widgets/providers. |
 
 The shell (`app_shell.dart`) iterates the registry — no tab-specific imports,

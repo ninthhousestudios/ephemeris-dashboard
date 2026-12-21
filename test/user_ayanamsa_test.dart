@@ -19,7 +19,6 @@ import 'package:swe_dashboard/core/ephemeris/runner.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/swe_utils.dart';
 import 'package:swe_dashboard/core/user_ayanamsa.dart';
-import 'package:swe_dashboard/tabs/ayanamsa/ayanamsa_provider.dart';
 import 'package:swe_dashboard/tabs/ayanamsa/ayanamsa_tab.dart';
 import 'package:swe_dashboard/theme/app_themes.dart';
 import 'package:swe_dashboard/widgets/context_bar/ayanamsa_selector.dart';
@@ -371,9 +370,7 @@ void main() {
           sharedPrefsProvider.overrideWithValue(prefs),
           epheBootstrapOverride,
           ...tabOverrides,
-          ayanamsaCompareModeProvider.overrideWith(
-            (ref) => StateController(false),
-          ),
+          ayanamsaCompareOverride(compare: false),
         ],
       );
       addTearDown(container.dispose);

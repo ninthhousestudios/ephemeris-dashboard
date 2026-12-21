@@ -43,6 +43,10 @@ class PersistenceService {
   T? loadValue<T extends Object>(PrefCodec<T> codec, String key) =>
       codec.read(_prefs, key);
 
+  bool isStored(String key) => _prefs.containsKey(key);
+
+  void erase(String key) => _prefs.remove(key);
+
   /// Write the fields of [fields] that changed between [before] and [after].
   /// For a state with many fields edited a keystroke at a time.
   void saveChanged<S>(List<PrefField<S>> fields, S before, S after) =>
@@ -123,6 +127,25 @@ class PersistenceService {
       )
       ..setString(_seriesKey(tabId, 'layout'), s.layout.name);
   }
+
+  /// `export_layout` is the replaced key [_seriesLayout] still reads: left
+  /// behind, it would bring the old layout back.
+  Iterable<String> _seriesKeys(String tabId) => [
+    for (final field in const [
+      'enabled',
+      'step_value',
+      'step_unit',
+      'row_count',
+      'hidden_labels',
+      'layout',
+      'export_layout',
+    ])
+      _seriesKey(tabId, field),
+  ];
+
+  bool hasSeriesSettings(String tabId) => _seriesKeys(tabId).any(isStored);
+
+  void eraseSeriesSettings(String tabId) => _seriesKeys(tabId).forEach(erase);
 
   /// The layout, from the current key or migrated once from the one it
   /// replaced.

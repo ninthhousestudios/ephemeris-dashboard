@@ -21,7 +21,9 @@ import 'package:swe_dashboard/core/ephe/scanner.dart';
 import 'package:swe_dashboard/core/ephe/types.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/display_format.dart';
+import 'package:swe_dashboard/core/persisted_state.dart';
 import 'package:swe_dashboard/core/persistence.dart';
+import 'package:swe_dashboard/core/pref_field.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
 import 'package:swe_dashboard/layout/app_shell.dart';
 import 'package:swe_dashboard/core/user_ayanamsa.dart';
@@ -183,6 +185,16 @@ final ayanamsaResultsOverride = ayanamsaResultsProvider.overrideWith(
   (ref) => CalcOk(fakeAyanamsaResults),
 );
 
+Override ayanamsaCompareOverride({required bool compare}) =>
+    ayanamsaCompareModeProvider.overrideWith(
+      (ref) => PersistedController(
+        persistence: ref.watch(persistenceProvider),
+        codec: boolPref,
+        prefKey: 'test_ayanamsa_compare',
+        initial: compare,
+      ),
+    );
+
 final heliacalResultOverride = heliacalResultProvider.overrideWith(
   (ref) => const CalcOk(fakeHeliacalResults),
 );
@@ -317,10 +329,7 @@ final List<WidgetCase> allWidgetCases = [
   (
     name: 'ayanamsa_tab_list',
     widget: const AyanamsaTab(),
-    overrides: [
-      ...tabOverrides,
-      ayanamsaCompareModeProvider.overrideWith((ref) => StateController(false)),
-    ],
+    overrides: [...tabOverrides, ayanamsaCompareOverride(compare: false)],
   ),
   // The inline user-defined editors only render when the list is non-empty, so
   // an empty one left the row the mobile label clipping lived on (name, t0 and
@@ -330,7 +339,7 @@ final List<WidgetCase> allWidgetCases = [
     widget: const AyanamsaTab(),
     overrides: [
       ...tabOverrides,
-      ayanamsaCompareModeProvider.overrideWith((ref) => StateController(false)),
+      ayanamsaCompareOverride(compare: false),
       userAyanamsasProvider.overrideWith(
         (ref) => UserAyanamsaNotifier(
           initial: const [
@@ -344,10 +353,7 @@ final List<WidgetCase> allWidgetCases = [
   (
     name: 'ayanamsa_tab_compare',
     widget: const AyanamsaTab(),
-    overrides: [
-      ...tabOverrides,
-      ayanamsaCompareModeProvider.overrideWith((ref) => StateController(true)),
-    ],
+    overrides: [...tabOverrides, ayanamsaCompareOverride(compare: true)],
   ),
   (
     name: 'coordinates_tab',

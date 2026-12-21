@@ -7,11 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 import '../../core/body_catalog.dart';
 import '../../core/body_selection.dart';
+import '../../layout/tab_definitions.dart';
 import '../../widgets/body_chips.dart';
 
 import '../../core/calculation/calc_outcome.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
+import '../../core/resettable.dart';
 import '../../core/sign_names.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/result_card.dart';
@@ -39,13 +41,15 @@ class _CrossingsTabState extends ConsumerState<CrossingsTab> {
 
   late final TextEditingController _lonController;
 
+  String get _lonText {
+    final lon = ref.read(crossingLonProvider);
+    return lon == 0 ? '' : '$lon';
+  }
+
   @override
   void initState() {
     super.initState();
-    final lon = ref.read(crossingLonProvider);
-    _lonController = TextEditingController(
-      text: lon == 0 ? '' : lon.toString(),
-    );
+    _lonController = TextEditingController(text: _lonText);
   }
 
   @override
@@ -56,6 +60,10 @@ class _CrossingsTabState extends ConsumerState<CrossingsTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      tabResetProvider(AppTab.crossings.name),
+      (_, _) => _lonController.text = _lonText,
+    );
     final type = ref.watch(crossingTypeProvider);
     final dir = ref.watch(crossingDirProvider);
     final theme = Theme.of(context);
