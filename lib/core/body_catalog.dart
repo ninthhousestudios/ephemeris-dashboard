@@ -159,6 +159,13 @@ abstract final class BodyCatalog {
     sePoseidon: 'Poseidon',
   };
 
+  /// Whether [body] is an id the app can still offer: a named body, a planet
+  /// moon, or a numbered asteroid or comet. What a stored selection is checked
+  /// against. Whether its file is installed is a separate question, answered
+  /// where the engine config is built.
+  static bool isKnown(int body) =>
+      names.containsKey(body) || body >= sePlmoonOffset;
+
   /// Short label for a body constant. A numbered asteroid the app does not
   /// name itself takes its name from [asteroidNames] (the asteroid data pack,
   /// `asteroidNamesProvider`), then falls back to `#<mpc>`; anything else falls

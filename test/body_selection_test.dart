@@ -3,10 +3,12 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swe_dashboard/core/body_catalog.dart';
 import 'package:swe_dashboard/core/body_selection.dart';
 import 'package:swe_dashboard/core/ephe/scanner.dart';
 import 'package:swe_dashboard/core/ephe/types.dart';
+import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
 
 /// The selection → declared-Ephemeris-Source-files aggregation, which before
@@ -34,9 +36,16 @@ void main() {
     '/ephe',
   );
 
+  late SharedPreferences prefs;
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+  });
+
   ProviderContainer containerWith(List<String> installed) {
     final container = ProviderContainer(
       overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
         ephemerisScanProvider.overrideWith((ref) async => scanOf(installed)),
       ],
     );
@@ -81,6 +90,94 @@ void main() {
       ]) {
         expect(selection.initial, hasLength(1), reason: selection.id);
       }
+    });
+  });
+
+  // Each `containerWith` is a launch: they share one store.
+  group('persistence', () {
+    test('every selection survives a restart, in order', () {
+      const picked = [seMars, erosBody, sePlmoonOffset + 501, seSun];
+      for (final selection in BodySelection.values) {
+        containerWith(
+          const [],
+        ).read(bodySelectionProvider(selection).notifier).setAll(picked);
+        expect(
+          containerWith(const []).read(bodySelectionProvider(selection)),
+          picked,
+          reason: selection.id,
+        );
+      }
+    });
+
+    test('every way of editing a selection stores it', () {
+      const selection = BodySelection.planetsBodies;
+      final edits = <String, void Function(BodySelectionNotifier)>{
+        'add': (n) => n.add(seChiron),
+        'remove': (n) => n.remove(seSun),
+        'toggle': (n) => n.toggle(seMoon),
+        'setSingle': (n) => n.setSingle(seMars),
+        'clear': (n) => n.clear(),
+        'reset': (n) => n.reset(),
+      };
+      for (final MapEntry(key: name, value: edit) in edits.entries) {
+        final container = containerWith(const []);
+        final before = container.read(bodySelectionProvider(selection));
+        edit(container.read(bodySelectionProvider(selection).notifier));
+        final after = container.read(bodySelectionProvider(selection));
+        expect(after, isNot(before), reason: name);
+        expect(
+          containerWith(const []).read(bodySelectionProvider(selection)),
+          after,
+          reason: name,
+        );
+      }
+    });
+
+    test('an untouched selection stores nothing', () {
+      final container = containerWith(const []);
+      for (final selection in BodySelection.values) {
+        container.read(bodySelectionProvider(selection));
+      }
+      expect(prefs.getKeys(), isEmpty);
+    });
+
+    test('unknown ids are dropped and the rest kept', () async {
+      const selection = BodySelection.planetsBodies;
+      await prefs.setStringList(selection.prefKey, ['$seMars', '8999', 'x']);
+      expect(containerWith(const []).read(bodySelectionProvider(selection)), [
+        seMars,
+      ]);
+    });
+
+    test('nothing usable stored falls back to the initial value', () async {
+      for (final selection in BodySelection.values) {
+        await prefs.setStringList(selection.prefKey, ['8999', '-5', 'x', '']);
+        expect(
+          containerWith(const []).read(bodySelectionProvider(selection)),
+          selection.initial,
+          reason: selection.id,
+        );
+      }
+    });
+
+    test('a selection the user emptied stays empty', () {
+      const selection = BodySelection.planetsBodies;
+      containerWith(
+        const [],
+      ).read(bodySelectionProvider(selection).notifier).clear();
+      expect(
+        containerWith(const []).read(bodySelectionProvider(selection)),
+        isEmpty,
+      );
+    });
+
+    test('a restored asteroid is declared to the engine', () async {
+      containerWith(const [])
+          .read(bodySelectionProvider(BodySelection.otherBodies).notifier)
+          .add(erosBody);
+      final next = containerWith([erosFile]);
+      await settle(next);
+      expect(next.read(selectedAsteroidMpcProvider), [erosMpc]);
     });
   });
 

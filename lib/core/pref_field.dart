@@ -20,6 +20,9 @@ abstract class PrefField<S> {
 
   void save(SharedPreferences prefs, S state);
 
+  /// Whether this field's value differs between [a] and [b].
+  bool differs(S a, S b);
+
   /// Returns [state] with this field replaced by the stored value, or [state]
   /// unchanged when nothing usable is stored.
   S restore(SharedPreferences prefs, S state);
@@ -59,6 +62,9 @@ class TypedPrefField<S, T extends Object> extends PrefField<S> {
   }
 
   @override
+  bool differs(S a, S b) => getter(a) != getter(b);
+
+  @override
   S restore(SharedPreferences prefs, S state) {
     final value = codec.read(prefs, key);
     return value == null ? state : setter(state, value);
@@ -79,12 +85,17 @@ abstract class PrefCodec<T extends Object> {
   T? read(SharedPreferences prefs, String key);
 }
 
+/// Finite values only. `double.tryParse` accepts "NaN" and "Infinity", so a
+/// number field can produce them, and the desktop store is one JSON file:
+/// a value JSON cannot encode would fail the write for every setting in it. A
+/// non-finite value leaves the last stored one in place.
 class _DoublePrefCodec extends PrefCodec<double> {
   const _DoublePrefCodec();
 
   @override
-  void write(SharedPreferences prefs, String key, double value) =>
-      prefs.setDouble(key, value);
+  void write(SharedPreferences prefs, String key, double value) {
+    if (value.isFinite) prefs.setDouble(key, value);
+  }
 
   @override
   double? read(SharedPreferences prefs, String key) => prefs.getDouble(key);
@@ -99,6 +110,24 @@ class _IntPrefCodec extends PrefCodec<int> {
 
   @override
   int? read(SharedPreferences prefs, String key) => prefs.getInt(key);
+}
+
+/// An int that is one of a fixed set of options (an SE constant, a count). A
+/// stored value no longer offered reads as absent.
+class IntChoicePrefCodec extends PrefCodec<int> {
+  const IntChoicePrefCodec(this.choices);
+
+  final List<int> choices;
+
+  @override
+  void write(SharedPreferences prefs, String key, int value) =>
+      prefs.setInt(key, value);
+
+  @override
+  int? read(SharedPreferences prefs, String key) {
+    final value = prefs.getInt(key);
+    return choices.contains(value) ? value : null;
+  }
 }
 
 class _BoolPrefCodec extends PrefCodec<bool> {
@@ -178,6 +207,63 @@ class _IntSetPrefCodec extends PrefCodec<Set<int>> {
     return {for (final s in stored) ?int.tryParse(s)};
   }
 }
+
+/// The usable entries of a stored list, in order. Entries [decode] rejects are
+/// dropped. Null when nothing is stored, or when a non-empty list has nothing
+/// usable left in it, so the caller falls back to its default. A list stored
+/// empty stays empty: the user cleared it.
+List<T>? _decodeList<T extends Object>(
+  List<String>? stored,
+  T? Function(String raw) decode,
+) {
+  if (stored == null) return null;
+  final usable = List<T>.unmodifiable([for (final s in stored) ?decode(s)]);
+  return usable.isEmpty && stored.isNotEmpty ? null : usable;
+}
+
+/// An ordered list of ids, keeping only those [isKnown] accepts.
+class IntListPrefCodec extends PrefCodec<List<int>> {
+  const IntListPrefCodec(this.isKnown);
+
+  final bool Function(int id) isKnown;
+
+  @override
+  void write(SharedPreferences prefs, String key, List<int> value) =>
+      prefs.setStringList(key, [for (final v in value) '$v']);
+
+  @override
+  List<int>? read(SharedPreferences prefs, String key) =>
+      _decodeList(prefs.getStringList(key), (raw) {
+        final id = int.tryParse(raw);
+        return id != null && isKnown(id) ? id : null;
+      });
+}
+
+/// An ordered list of values with their own string form. [decode] returns null
+/// for one that is no longer usable.
+class ListPrefCodec<T extends Object> extends PrefCodec<List<T>> {
+  const ListPrefCodec({required this.encode, required this.decode});
+
+  final String Function(T value) encode;
+  final T? Function(String raw) decode;
+
+  @override
+  void write(SharedPreferences prefs, String key, List<T> value) =>
+      prefs.setStringList(key, [for (final v in value) encode(v)]);
+
+  @override
+  List<T>? read(SharedPreferences prefs, String key) =>
+      _decodeList(prefs.getStringList(key), decode);
+}
+
+String _nameAsIs(String name) => name;
+String? _nonBlankName(String raw) => raw.trim().isEmpty ? null : raw;
+
+/// Star and body names, as the user picked them.
+const nameListPref = ListPrefCodec<String>(
+  encode: _nameAsIs,
+  decode: _nonBlankName,
+);
 
 const doublePref = _DoublePrefCodec();
 const intPref = _IntPrefCodec();

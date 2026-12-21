@@ -6,6 +6,8 @@ import 'swe_constants.dart';
 import 'body_catalog.dart';
 import 'ephe/catalog.dart';
 import 'ephe/scanner.dart';
+import 'persistence.dart';
+import 'pref_field.dart';
 
 /// Every body selection in the app, declared in core.
 ///
@@ -85,11 +87,15 @@ enum BodySelection {
   /// so the tab alone is not an identity.
   final String role;
 
-  /// The selection's value at startup. Body selections are not persisted.
+  /// The value until the user changes it, and the fallback when what is stored
+  /// holds no usable body.
   final List<int> initial;
 
-  /// Stable `(tab, role)` id, for debugging and test failure messages.
+  /// Stable `(tab, role)` id. Part of the stored key, so renaming a tab or role
+  /// here resets that selection for existing users.
   String get id => '$tab.$role';
+
+  String get prefKey => 'bodies_$id';
 }
 
 /// The edit surface of one body selection.
@@ -98,9 +104,19 @@ enum BodySelection {
 /// tab files; a selection owns it now, so a picker is a chip row and nothing
 /// else.
 class BodySelectionNotifier extends StateNotifier<List<int>> {
-  BodySelectionNotifier(this.selection) : super(selection.initial);
+  BodySelectionNotifier(this.selection, {List<int>? restored, this.onChanged})
+    : super(restored ?? selection.initial);
 
   final BodySelection selection;
+
+  /// Fires on every write; the provider uses it to store the selection.
+  final void Function(List<int> bodies)? onChanged;
+
+  @override
+  set state(List<int> value) {
+    super.state = value;
+    onChanged?.call(value);
+  }
 
   /// Replace the whole selection (chip presets, "select all").
   void setAll(Iterable<int> bodies) => state = List<int>.unmodifiable(bodies);
@@ -124,14 +140,27 @@ class BodySelectionNotifier extends StateNotifier<List<int>> {
   void reset() => state = selection.initial;
 }
 
+/// Unknown ids are dropped on read (swe-dashboard/128).
+const bodySelectionPref = IntListPrefCodec(BodyCatalog.isKnown);
+
 /// One selection's live value. Keyed by the registry enum, not a free-form
 /// string: naming a selection core has not declared is a compile error.
+///
+/// Persistence lives here, so a selection added to the enum has it already.
 final bodySelectionProvider =
     StateNotifierProvider.family<
       BodySelectionNotifier,
       List<int>,
       BodySelection
-    >((ref, selection) => BodySelectionNotifier(selection));
+    >((ref, selection) {
+      final persistence = ref.watch(persistenceProvider);
+      return BodySelectionNotifier(
+        selection,
+        restored: persistence.loadValue(bodySelectionPref, selection.prefKey),
+        onChanged: (bodies) =>
+            persistence.saveValue(bodySelectionPref, selection.prefKey, bodies),
+      );
+    });
 
 /// A single-body selection read as a scalar.
 ///
