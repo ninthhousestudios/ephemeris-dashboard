@@ -63,17 +63,29 @@ class _DatesTabState extends ConsumerState<DatesTab> {
 
   Calendar get _calendar => ref.read(contextBarProvider).calendar;
 
+  void _showMoment(double jd) {
+    _showCivil(jd);
+    final jdStr = jd.toStringAsFixed(8);
+    if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
+  }
+
+  /// The Date and Time half of [_showMoment].
+  ///
   /// The tab's own JD editor renders on the Context's Calendar, like every
   /// other civil date in the app. Raw civil fields rather than a [DateTime], so
   /// a Julian-only date (29 Feb 1900) survives instead of rolling to 1 Mar.
-  void _showMoment(double jd) {
+  void _showCivil(double jd) {
+    if (!isRepresentableJd(jd)) {
+      // No civil date to name; blank beats naming some other Moment.
+      _dateCtrl.clear();
+      _timeCtrl.clear();
+      return;
+    }
     final civil = _jdUtils.civilFieldsOn(jd, _calendar);
     final dateStr = fmtDateFields(civil.year, civil.month, civil.day);
     final timeStr = fmtHms(civil.hour, civil.minute, civil.second);
-    final jdStr = jd.toStringAsFixed(8);
     if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
     if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
-    if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
   }
 
   /// Commits the JD editor into the per-tab override JD, which the result
@@ -81,6 +93,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
   void _commitJd() {
     final jd = double.tryParse(_jdCtrl.text);
     if (jd != null) {
+      _showCivil(jd);
       ref.read(datesOverrideJdProvider.notifier).state = jd;
     }
   }

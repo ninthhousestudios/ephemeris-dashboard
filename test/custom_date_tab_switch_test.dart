@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Ninth House Studios LLC
 
 /// The date fields of Differential and Dates name the Moment their results are
-/// for, across a tab switch (swe-dashboard/159).
+/// for, across a tab switch (swe-dashboard/159) and after a JD entry
+/// (swe-dashboard/160).
 ///
 /// The shell mounts only the active tab, so widget state dies on a switch while
 /// the override JD does not.
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swe_dashboard/core/active_tab.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
+import 'package:swe_dashboard/core/calendar.dart';
 import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/layout/app_shell.dart';
@@ -134,6 +136,54 @@ void main() {
         expect(reset, findsNothing);
       });
 
+      testWidgets('a JD entry moves the Date and Time fields', (tester) async {
+        final c = await pump(tester);
+        await tester.enterText(field(2), '2433448.25');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(c.read(override), 2433448.25);
+        expect(text(tester, 0), '1950-06-15');
+        expect(text(tester, 1), '18:00:00');
+
+        // And back: a date entry still moves the JD, keeping the new time.
+        await tester.enterText(field(0), '1950-06-16');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(double.parse(text(tester, 2)), 2433449.25);
+        expect(c.read(override), 2433449.25);
+      });
+
+      testWidgets('typing a JD leaves its text and cursor alone', (
+        tester,
+      ) async {
+        await pump(tester);
+        await tester.showKeyboard(field(2));
+        const typed = TextEditingValue(
+          text: '2433448.25',
+          selection: TextSelection.collapsed(offset: 4),
+        );
+        tester.testTextInput.updateEditingValue(typed);
+        await tester.pumpAndSettle();
+        final value = tester.widget<TextField>(field(2)).controller!.value;
+        expect(value.text, typed.text);
+        expect(value.selection, typed.selection);
+      });
+
+      testWidgets('a JD with no civil date blanks Date and Time', (
+        tester,
+      ) async {
+        final c = await pump(tester);
+        await tester.enterText(field(2), '999999999999');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(text(tester, 0), isEmpty);
+        expect(text(tester, 1), isEmpty);
+
+        await leaveAndReturn(tester, c);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('Now moves the results with the fields', (tester) async {
         final c = await pump(tester);
         final contextValue = value(c);
@@ -171,4 +221,30 @@ void main() {
       });
     });
   }
+
+  testWidgets('Dates shows a JD entry on the Context Calendar', (tester) async {
+    await pumpAppWidget(
+      tester,
+      const AppShell(),
+      size: kDesktop,
+      isLight: true,
+      overrides: tabOverrides,
+    );
+    final c = ProviderScope.containerOf(tester.element(find.byType(AppShell)));
+    c.read(contextBarProvider.notifier).setCalendar(Calendar.julian);
+    c.read(activeTabProvider.notifier).state = AppTab.dates;
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(DatesTab),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(2), '2433448.25');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    // 13 days behind the Gregorian 1950-06-15.
+    expect(
+      tester.widget<TextField>(fields.at(0)).controller!.text,
+      '1950-06-02',
+    );
+  });
 }

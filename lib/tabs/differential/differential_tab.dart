@@ -83,13 +83,25 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
   JdUtils get _jdUtils => JdUtils(ref.read(sweProvider));
 
   void _showMoment(double jd) {
+    _showCivil(jd);
+    final jdStr = jd.toStringAsFixed(8);
+    if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
+  }
+
+  /// The Date and Time half of [_showMoment]. A JD being typed syncs through
+  /// this alone: rewriting the JD text would fight the user mid-entry.
+  void _showCivil(double jd) {
+    if (!isRepresentableJd(jd)) {
+      // No civil date to name; blank beats naming some other Moment.
+      _dateCtrl.clear();
+      _timeCtrl.clear();
+      return;
+    }
     final dt = _jdUtils.jdToDateTime(jd);
     final dateStr = fmtDate(dt);
     final timeStr = fmtTime(dt);
-    final jdStr = jd.toStringAsFixed(8);
     if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
     if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
-    if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
   }
 
   double? _parseDateTime() {
@@ -269,8 +281,10 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                   ],
-                  onChanged: (_) {
+                  onChanged: (text) {
                     setState(() => _edited = true);
+                    final jd = double.tryParse(text);
+                    if (jd != null) _showCivil(jd);
                     _commitTimeOverride();
                   },
                 ),
