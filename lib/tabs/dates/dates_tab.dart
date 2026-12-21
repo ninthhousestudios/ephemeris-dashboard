@@ -40,6 +40,11 @@ class _DatesTabState extends ConsumerState<DatesTab> {
   /// (swe-dashboard/159).
   bool get _isCustom => _edited || ref.watch(datesOverrideJdProvider) != null;
 
+  /// The Moment the Date field's text stands for; null while it holds an
+  /// uncommitted edit. A Calendar switch re-renders the former and leaves the
+  /// latter as typed, to be read on the new Calendar (swe-dashboard/161).
+  double? _dateFieldJd;
+
   final _dateCtrl = TextEditingController();
   final _timeCtrl = TextEditingController();
   final _jdCtrl = TextEditingController();
@@ -75,6 +80,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
   /// other civil date in the app. Raw civil fields rather than a [DateTime], so
   /// a Julian-only date (29 Feb 1900) survives instead of rolling to 1 Mar.
   void _showCivil(double jd) {
+    _dateFieldJd = jd;
     if (!isRepresentableJd(jd)) {
       // No civil date to name; blank beats naming some other Moment.
       _dateCtrl.clear();
@@ -86,6 +92,15 @@ class _DatesTabState extends ConsumerState<DatesTab> {
     final timeStr = fmtHms(civil.hour, civil.minute, civil.second);
     if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
     if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
+  }
+
+  /// Re-renders the Date field on the Context's Calendar. Date only: Time and
+  /// JD read the same on every calendar, and may hold uncommitted edits.
+  void _rerenderDate() {
+    final jd = _dateFieldJd;
+    if (jd == null || !isRepresentableJd(jd)) return;
+    final civil = _jdUtils.civilFieldsOn(jd, _calendar);
+    _dateCtrl.text = fmtDateFields(civil.year, civil.month, civil.day);
   }
 
   /// Commits the JD editor into the per-tab override JD, which the result
@@ -107,6 +122,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
   void _commitCivil() {
     final jd = _parseDateTime();
     if (jd == null) return;
+    _dateFieldJd = jd;
     _jdCtrl.text = jd.toStringAsFixed(8);
     ref.read(datesOverrideJdProvider.notifier).state = jd;
   }
@@ -189,6 +205,10 @@ class _DatesTabState extends ConsumerState<DatesTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      contextBarProvider.select((s) => s.calendar),
+      (_, _) => _rerenderDate(),
+    );
     // Keep fields synced with context bar unless user has customized
     if (!_isCustom) _showMoment(ref.watch(contextBarProvider).jdUt);
 
@@ -218,7 +238,10 @@ class _DatesTabState extends ConsumerState<DatesTab> {
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[\d-]')),
                       ],
-                      onChanged: (_) => setState(() => _edited = true),
+                      onChanged: (_) => setState(() {
+                        _edited = true;
+                        _dateFieldJd = null;
+                      }),
                       onSubmitted: (_) => _commitCivil(),
                     ),
                   ),

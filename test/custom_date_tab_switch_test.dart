@@ -3,7 +3,7 @@
 
 /// The date fields of Differential and Dates name the Moment their results are
 /// for, across a tab switch (swe-dashboard/159) and after a JD entry
-/// (swe-dashboard/160).
+/// (swe-dashboard/160) or a Calendar switch (swe-dashboard/161).
 ///
 /// The shell mounts only the active tab, so widget state dies on a switch while
 /// the override JD does not.
@@ -246,5 +246,99 @@ void main() {
       tester.widget<TextField>(fields.at(0)).controller!.text,
       '1950-06-02',
     );
+  });
+
+  group('Dates, switching the Context Calendar', () {
+    final fields = find.descendant(
+      of: find.byType(DatesTab),
+      matching: find.byType(TextField),
+    );
+    String text(WidgetTester tester, int i) =>
+        tester.widget<TextField>(fields.at(i)).controller!.text;
+
+    Future<void> submit(WidgetTester tester, int i, String value) async {
+      await tester.enterText(fields.at(i), value);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> switchTo(
+      WidgetTester tester,
+      ProviderContainer c,
+      Calendar calendar,
+    ) async {
+      c.read(contextBarProvider.notifier).setCalendar(calendar);
+      await tester.pumpAndSettle();
+    }
+
+    /// Dates on the Gregorian calendar, overridden to 1950-06-15 18:00 UT.
+    Future<ProviderContainer> pumpOverridden(WidgetTester tester) async {
+      await pumpAppWidget(
+        tester,
+        const AppShell(),
+        size: kDesktop,
+        isLight: true,
+        overrides: tabOverrides,
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(AppShell)),
+      );
+      c.read(contextBarProvider.notifier).setCalendar(Calendar.gregorian);
+      c.read(activeTabProvider.notifier).state = AppTab.dates;
+      await tester.pumpAndSettle();
+      await submit(tester, 2, '2433448.25');
+      expect(text(tester, 0), '1950-06-15');
+      return c;
+    }
+
+    testWidgets('re-renders the Date and keeps the Moment', (tester) async {
+      final c = await pumpOverridden(tester);
+      await switchTo(tester, c, Calendar.julian);
+      expect(text(tester, 0), '1950-06-02');
+      expect(text(tester, 1), '18:00:00');
+      expect(double.parse(text(tester, 2)), 2433448.25);
+      expect(c.read(datesOverrideJdProvider), 2433448.25);
+
+      // Resubmitting the untouched Date is a no-op.
+      await tester.showKeyboard(fields.at(0));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(c.read(datesOverrideJdProvider), 2433448.25);
+    });
+
+    testWidgets('re-renders a Date that was typed and submitted', (
+      tester,
+    ) async {
+      final c = await pumpOverridden(tester);
+      await submit(tester, 0, '1950-06-16');
+      await switchTo(tester, c, Calendar.julian);
+      expect(text(tester, 0), '1950-06-03');
+      expect(c.read(datesOverrideJdProvider), 2433449.25);
+    });
+
+    testWidgets('leaves an uncommitted Date as typed', (tester) async {
+      final c = await pumpOverridden(tester);
+      await tester.enterText(fields.at(0), '1950-06-03');
+      await switchTo(tester, c, Calendar.julian);
+      expect(text(tester, 0), '1950-06-03');
+      expect(c.read(datesOverrideJdProvider), 2433448.25);
+
+      // Read on the calendar now showing.
+      await submit(tester, 0, '1950-06-03');
+      expect(c.read(datesOverrideJdProvider), 2433449.25);
+    });
+
+    testWidgets('keeps an uncommitted Time and re-renders the Date', (
+      tester,
+    ) async {
+      final c = await pumpOverridden(tester);
+      await tester.enterText(fields.at(1), '12:00:00');
+      await switchTo(tester, c, Calendar.julian);
+      expect(text(tester, 0), '1950-06-02');
+      expect(text(tester, 1), '12:00:00');
+
+      await submit(tester, 1, '12:00:00');
+      expect(c.read(datesOverrideJdProvider), 2433448.0);
+    });
   });
 }
