@@ -30,11 +30,26 @@ class DatesTab extends ConsumerStatefulWidget {
 }
 
 class _DatesTabState extends ConsumerState<DatesTab> {
-  bool _isCustom = false;
+  /// The user typed in a field without the entry (yet) becoming the override.
+  /// Deliberately widget state: an uncommitted entry dies with the tab.
+  bool _edited = false;
+
+  /// The fields show the tab's own Moment, not the Context's. Derived from the
+  /// override, which outlives this widget: a flag kept here alone was lost on a
+  /// tab switch while the override went on driving the results
+  /// (swe-dashboard/159).
+  bool get _isCustom => _edited || ref.watch(datesOverrideJdProvider) != null;
 
   final _dateCtrl = TextEditingController();
   final _timeCtrl = TextEditingController();
   final _jdCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final jd = ref.read(datesOverrideJdProvider);
+    if (jd != null) _showMoment(jd);
+  }
 
   @override
   void dispose() {
@@ -51,12 +66,14 @@ class _DatesTabState extends ConsumerState<DatesTab> {
   /// The tab's own JD editor renders on the Context's Calendar, like every
   /// other civil date in the app. Raw civil fields rather than a [DateTime], so
   /// a Julian-only date (29 Feb 1900) survives instead of rolling to 1 Mar.
-  void _syncFromContext() {
-    final ctx = ref.read(contextBarProvider);
-    final civil = _jdUtils.civilFieldsOn(ctx.jdUt, ctx.calendar);
-    _dateCtrl.text = fmtDateFields(civil.year, civil.month, civil.day);
-    _timeCtrl.text = fmtHms(civil.hour, civil.minute, civil.second);
-    _jdCtrl.text = ctx.jdUt.toStringAsFixed(8);
+  void _showMoment(double jd) {
+    final civil = _jdUtils.civilFieldsOn(jd, _calendar);
+    final dateStr = fmtDateFields(civil.year, civil.month, civil.day);
+    final timeStr = fmtHms(civil.hour, civil.minute, civil.second);
+    final jdStr = jd.toStringAsFixed(8);
+    if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
+    if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
+    if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
   }
 
   /// Commits the JD editor into the per-tab override JD, which the result
@@ -108,23 +125,15 @@ class _DatesTabState extends ConsumerState<DatesTab> {
   }
 
   void _setNow() {
-    final now = DateTime.now().toUtc();
-    final jd = _jdUtils.dateTimeToJd(now);
-    final civil = _jdUtils.civilFieldsOn(jd, _calendar);
-    _dateCtrl.text = fmtDateFields(civil.year, civil.month, civil.day);
-    _timeCtrl.text = fmtHms(civil.hour, civil.minute, civil.second);
-    _jdCtrl.text = jd.toStringAsFixed(8);
-    setState(() => _isCustom = true);
+    _showMoment(_jdUtils.dateTimeToJd(DateTime.now().toUtc()));
     _commitJd();
   }
 
   void _resetToContext() {
     // Clear the override so the result provider tracks the context JD again.
     ref.read(datesOverrideJdProvider.notifier).state = null;
-    setState(() {
-      _isCustom = false;
-      _syncFromContext();
-    });
+    // The next build shows the Context Moment again.
+    setState(() => _edited = false);
   }
 
   Future<void> _pickDate() async {
@@ -142,7 +151,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
     // Commit, not just sync: a picked date that only refreshed the JD text left
     // the Calendar card showing the previous Moment until some later submit.
     _commitCivil();
-    setState(() => _isCustom = true);
+    setState(() => _edited = true);
   }
 
   Future<void> _pickTime() async {
@@ -156,7 +165,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
     if (picked == null) return;
     _timeCtrl.text = fmtHms(picked.$1, picked.$2, picked.$3);
     _commitCivil();
-    setState(() => _isCustom = true);
+    setState(() => _edited = true);
   }
 
   DateTime? _parseDateFromCtrl() {
@@ -168,16 +177,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
   @override
   Widget build(BuildContext context) {
     // Keep fields synced with context bar unless user has customized
-    if (!_isCustom) {
-      final ctx = ref.watch(contextBarProvider);
-      final civil = _jdUtils.civilFieldsOn(ctx.jdUt, ctx.calendar);
-      final dateStr = fmtDateFields(civil.year, civil.month, civil.day);
-      final timeStr = fmtHms(civil.hour, civil.minute, civil.second);
-      final jdStr = ctx.jdUt.toStringAsFixed(8);
-      if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
-      if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
-      if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
-    }
+    if (!_isCustom) _showMoment(ref.watch(contextBarProvider).jdUt);
 
     final theme = Theme.of(context);
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
@@ -205,7 +205,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[\d-]')),
                       ],
-                      onChanged: (_) => setState(() => _isCustom = true),
+                      onChanged: (_) => setState(() => _edited = true),
                       onSubmitted: (_) => _commitCivil(),
                     ),
                   ),
@@ -225,7 +225,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[\d:]')),
                       ],
-                      onChanged: (_) => setState(() => _isCustom = true),
+                      onChanged: (_) => setState(() => _edited = true),
                       onSubmitted: (_) => _commitCivil(),
                     ),
                   ),
@@ -241,7 +241,7 @@ class _DatesTabState extends ConsumerState<DatesTab> {
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                       ],
-                      onChanged: (_) => setState(() => _isCustom = true),
+                      onChanged: (_) => setState(() => _edited = true),
                       onSubmitted: (_) => _commitJd(),
                     ),
                   ),

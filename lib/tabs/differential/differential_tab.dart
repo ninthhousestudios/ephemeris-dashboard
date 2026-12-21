@@ -46,12 +46,29 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
       ref.watch(disclosureProvider(Disclosure.differentialBodies));
   bool get _showAsteroids =>
       ref.watch(disclosureProvider(Disclosure.differentialAsteroids));
-  bool _isCustomTime = false;
+
+  /// The user typed in a field without the entry (yet) becoming the override.
+  /// Deliberately widget state: an uncommitted entry dies with the tab.
+  bool _edited = false;
+
+  /// The fields show the tab's own Moment, not the Context's. Derived from the
+  /// override, which outlives this widget: a flag kept here alone was lost on a
+  /// tab switch while the override went on driving the results
+  /// (swe-dashboard/159).
+  bool get _isCustom => _edited || ref.watch(diffOverrideJdProvider) != null;
+
   final _asteroidCtrlA = TextEditingController();
   final _asteroidCtrlB = TextEditingController();
   final _dateCtrl = TextEditingController();
   final _timeCtrl = TextEditingController();
   final _jdCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final jd = ref.read(diffOverrideJdProvider);
+    if (jd != null) _showMoment(jd);
+  }
 
   @override
   void dispose() {
@@ -65,12 +82,14 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
 
   JdUtils get _jdUtils => JdUtils(ref.read(sweProvider));
 
-  void _syncTimeFromContext() {
-    final ctx = ref.read(contextBarProvider);
-    final dt = _jdUtils.jdToDateTime(ctx.jdUt);
-    _dateCtrl.text = fmtDate(dt);
-    _timeCtrl.text = fmtTime(dt);
-    _jdCtrl.text = ctx.jdUt.toStringAsFixed(8);
+  void _showMoment(double jd) {
+    final dt = _jdUtils.jdToDateTime(jd);
+    final dateStr = fmtDate(dt);
+    final timeStr = fmtTime(dt);
+    final jdStr = jd.toStringAsFixed(8);
+    if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
+    if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
+    if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
   }
 
   double? _parseDateTime() {
@@ -99,19 +118,14 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
   }
 
   void _setNow() {
-    final now = DateTime.now().toUtc();
-    _dateCtrl.text = fmtDate(now);
-    _timeCtrl.text = fmtTime(now);
-    _jdCtrl.text = _jdUtils.dateTimeToJd(now).toStringAsFixed(8);
-    setState(() => _isCustomTime = true);
+    _showMoment(_jdUtils.dateTimeToJd(DateTime.now().toUtc()));
+    _commitTimeOverride();
   }
 
   void _resetToContext() {
-    setState(() {
-      _isCustomTime = false;
-      _syncTimeFromContext();
-    });
     ref.read(diffOverrideJdProvider.notifier).state = null;
+    // The next build shows the Context Moment again.
+    setState(() => _edited = false);
   }
 
   void _commitTimeOverride() {
@@ -133,7 +147,7 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
     if (picked == null) return;
     _dateCtrl.text = fmtDate(picked);
     _syncJdFromDateTimeFields();
-    setState(() => _isCustomTime = true);
+    setState(() => _edited = true);
     _commitTimeOverride();
   }
 
@@ -148,7 +162,7 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
     if (picked == null) return;
     _timeCtrl.text = fmtHms(picked.$1, picked.$2, picked.$3);
     _syncJdFromDateTimeFields();
-    setState(() => _isCustomTime = true);
+    setState(() => _edited = true);
     _commitTimeOverride();
   }
 
@@ -186,16 +200,7 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
   @override
   Widget build(BuildContext context) {
     // Sync time fields from context when not custom
-    if (!_isCustomTime) {
-      final ctx = ref.watch(contextBarProvider);
-      final dt = _jdUtils.jdToDateTime(ctx.jdUt);
-      final dateStr = fmtDate(dt);
-      final timeStr = fmtTime(dt);
-      final jdStr = ctx.jdUt.toStringAsFixed(8);
-      if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
-      if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
-      if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
-    }
+    if (!_isCustom) _showMoment(ref.watch(contextBarProvider).jdUt);
 
     final bodyA = ref.watch(
       singleBodyProvider(BodySelection.differentialBodyA),
@@ -229,7 +234,7 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
                     FilteringTextInputFormatter.allow(RegExp(r'[\d-]')),
                   ],
                   onChanged: (_) {
-                    setState(() => _isCustomTime = true);
+                    setState(() => _edited = true);
                     _syncJdFromDateTimeFields();
                     _commitTimeOverride();
                   },
@@ -247,7 +252,7 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
                     FilteringTextInputFormatter.allow(RegExp(r'[\d:]')),
                   ],
                   onChanged: (_) {
-                    setState(() => _isCustomTime = true);
+                    setState(() => _edited = true);
                     _syncJdFromDateTimeFields();
                     _commitTimeOverride();
                   },
@@ -265,12 +270,12 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
                     FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                   ],
                   onChanged: (_) {
-                    setState(() => _isCustomTime = true);
+                    setState(() => _edited = true);
                     _commitTimeOverride();
                   },
                 ),
               ),
-              if (_isCustomTime) ...[
+              if (_isCustom) ...[
                 const SizedBox(width: 4),
                 dateTimeIconButton(
                   Icons.sync,
