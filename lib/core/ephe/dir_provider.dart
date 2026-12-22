@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,12 +59,22 @@ const Object _sentinel = Object();
 const _kUseManagedKey = 'ephe.useManaged';
 const _kCustomPathKey = 'ephe.customPath';
 
+/// Whether the user may point the app at an ephemeris directory of their own.
+///
+/// Not on Android: the engine opens files by path, and scoped storage does not
+/// let the app read other apps' files that way, whatever folder is picked.
+bool get customEpheDirSupported =>
+    defaultTargetPlatform != TargetPlatform.android;
+
 class EphemerisDirectoryNotifier
     extends StateNotifier<EphemerisDirectorySettings> {
   EphemerisDirectoryNotifier(this._prefs, EpheBootstrap bootstrap)
     : super(
         EphemerisDirectorySettings(
-          useManaged: _prefs.getBool(_kUseManagedKey) ?? true,
+          // A custom directory saved by an older Android version is ignored.
+          useManaged:
+              !customEpheDirSupported ||
+              (_prefs.getBool(_kUseManagedKey) ?? true),
           customPath: _prefs.getString(_kCustomPathKey),
           managedPath: bootstrap.managedPath,
         ),

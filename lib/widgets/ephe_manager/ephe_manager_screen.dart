@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/asteroids/asteroid_pack_store.dart';
@@ -730,21 +731,34 @@ class _EphemerisManagerScreenState
                 onSelected: (_) =>
                     ref.read(ephemerisDirectoryProvider.notifier).useManaged(),
               ),
-              FilterChip(
-                label: Text(
-                  settings.useManaged
-                      ? 'Custom…'
-                      : 'Custom: ${settings.customPath ?? '(not set)'}',
+              if (customEpheDirSupported)
+                FilterChip(
+                  label: Text(
+                    settings.useManaged
+                        ? 'Custom…'
+                        : 'Custom: ${settings.customPath ?? '(not set)'}',
+                  ),
+                  selected: !settings.useManaged,
+                  onSelected: (_) async {
+                    final picked = await FilePicker.pickDirectory();
+                    if (picked == null || !mounted) return;
+                    // A directory Uri ends in a slash; normalize drops it.
+                    final path = p.normalize(picked.toFilePath());
+                    ref
+                        .read(ephemerisDirectoryProvider.notifier)
+                        .useCustom(path);
+                  },
                 ),
-                selected: !settings.useManaged,
-                onSelected: (_) async {
-                  final path = await FilePicker.getDirectoryPath();
-                  if (path == null || !mounted) return;
-                  ref.read(ephemerisDirectoryProvider.notifier).useCustom(path);
-                },
-              ),
             ],
           ),
+          if (!customEpheDirSupported) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Android does not let the app read ephemeris files from other '
+              'folders, so it uses its own.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 8),
           _buildManifestStatus(manifestState),
         ],
