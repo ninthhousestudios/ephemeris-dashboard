@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- A file export that cannot be written now reports the failure, instead of saving to a folder you did not choose
 - DE440 downloads again; its old address was gone
 - Downloaded ephemeris files can be deleted again on Android, iOS and macOS
 - Downloaded or deleted ephemeris files take effect at once, instead of after the next settings change or restart

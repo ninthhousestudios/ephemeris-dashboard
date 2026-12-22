@@ -7,8 +7,6 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'desktop_saver_stub.dart' if (dart.library.io) 'desktop_saver_io.dart';
-
 /// A single exportable row — one per result card.
 class ExportRow {
   const ExportRow({required this.header, required this.fields});
@@ -150,36 +148,21 @@ class ExportService {
     mime: mime,
   );
 
-  /// Save raw [bytes] to `<stem>.<ext>`, offering a save-as dialog on desktop
-  /// and falling back to a browser download on web (where `saveAs` throws).
-  /// Returns a human-readable status for a SnackBar. Shared by the text
-  /// exporters above and by binary payloads (e.g. a Horizons SPK `.bsp`).
+  /// Save raw [bytes] to `<stem>.<ext>`: a save-as dialog on native platforms,
+  /// a browser download on web. Returns a human-readable status for a SnackBar.
+  /// Shared by the text exporters above and by binary payloads (e.g. a Horizons
+  /// SPK `.bsp`).
+  ///
+  /// A failed dialog save is reported, never retried through `saveFile`: that
+  /// would write to a directory the user did not choose.
   static Future<String> saveBytes(
     Uint8List bytes,
     String stem,
     String ext, {
     MimeType mime = MimeType.other,
   }) async {
-    // Linux: file_saver 0.3.1 left saveAs unimplemented and silently dumped to
-    // the Downloads directory, so we route through file_selector's GTK save
-    // dialog. file_saver 0.7 adds a native Linux saveAs (swe-dashboard/130).
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
-      return saveViaDialog(bytes, stem, ext);
-    }
     try {
-      // saveAs shows a file dialog on desktop; throws on web.
-      final path = await FileSaver.instance.saveAs(
-        name: stem,
-        bytes: bytes,
-        fileExtension: ext,
-        mimeType: mime,
-      );
-      if (path != null) return 'Saved $stem.$ext';
-      return 'Save cancelled';
-    } catch (_) {
-      // Fallback (web): auto-download. Since file_saver 0.5, saveFile throws
-      // on failure (Android) instead of returning an error string as the path.
-      try {
+      if (kIsWeb) {
         await FileSaver.instance.saveFile(
           name: stem,
           bytes: bytes,
@@ -187,9 +170,16 @@ class ExportService {
           mimeType: mime,
         );
         return 'Downloaded $stem.$ext';
-      } catch (e) {
-        return 'Save failed: $e';
       }
+      final path = await FileSaver.instance.saveAs(
+        name: stem,
+        bytes: bytes,
+        fileExtension: ext,
+        mimeType: mime,
+      );
+      return path == null ? 'Save cancelled' : 'Saved $stem.$ext';
+    } catch (e) {
+      return 'Save failed: $e';
     }
   }
 
