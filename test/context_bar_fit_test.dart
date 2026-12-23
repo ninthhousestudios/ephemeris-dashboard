@@ -23,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:swe_dashboard/widgets/context_bar/context_bar.dart';
+import 'package:swe_dashboard/widgets/context_bar/labeled_dropdown.dart';
 
 import 'support/widget_fixtures.dart';
 
@@ -114,6 +115,25 @@ Future<List<String>> _pumpAndMeasure(
   return _clipped(tester);
 }
 
+/// Each dropdown's label, with the width of its cell and of its box.
+Map<String, ({double cell, double box})> _dropdownWidths(WidgetTester tester) {
+  final dropdowns = find.byWidgetPredicate((w) => w is LabeledDropdown);
+  return {
+    for (final element in dropdowns.evaluate())
+      (element.widget as LabeledDropdown).label: (
+        cell: element.size!.width,
+        box: tester
+            .getSize(
+              find.descendant(
+                of: find.byWidget(element.widget),
+                matching: find.byType(InputDecorator),
+              ),
+            )
+            .width,
+      ),
+  };
+}
+
 void main() {
   setUpAll(_loadRoboto);
 
@@ -142,4 +162,32 @@ void main() {
     expect(find.text('OPTIONS'), findsOneWidget);
     expect(find.byIcon(Icons.expand_less), findsNothing);
   });
+
+  // Phones at high zoom: an inline label left Ayanamsa 71 of its 184 px
+  // (swe-dashboard/164).
+  for (final (width, scale) in [(400.0, 1.7), (400.0, 2.0), (360.0, 2.0)]) {
+    testWidgets('dropdowns fill their cell at ${width}px, ${scale}x', (
+      tester,
+    ) async {
+      await _pumpAndMeasure(tester, width, scale);
+      final widths = _dropdownWidths(tester);
+      expect(widths, contains('Ayanamsa'));
+      for (final MapEntry(key: label, value: w) in widths.entries) {
+        expect(w.box, w.cell, reason: label);
+      }
+    });
+  }
+
+  for (final width in [360.0, 400.0, ContextBar.desktopMinWidth]) {
+    testWidgets('dropdown labels stay inline at ${width}px, 1x', (
+      tester,
+    ) async {
+      await _pumpAndMeasure(tester, width, 1.0);
+      final widths = _dropdownWidths(tester);
+      expect(widths, contains('Ayanamsa'));
+      for (final MapEntry(key: label, value: w) in widths.entries) {
+        expect(w.box, lessThan(w.cell), reason: label);
+      }
+    });
+  }
 }

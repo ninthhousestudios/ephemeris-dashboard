@@ -3,8 +3,9 @@
 
 import 'package:flutter/material.dart';
 
-/// Reusable labeled dropdown with consistent layout.
-/// Fixed-width label + expanding dropdown, for grid alignment.
+/// Reusable labeled dropdown with consistent layout: an inline label and an
+/// expanding dropdown. On a phone at high zoom the label moves above, because
+/// inline it would leave the dropdown too narrow to read (swe-dashboard/164).
 class LabeledDropdown<T> extends StatelessWidget {
   const LabeledDropdown({
     required this.label,
@@ -16,7 +17,14 @@ class LabeledDropdown<T> extends StatelessWidget {
     super.key,
   });
 
-  /// Put the label on its own line, for long labels and values: the label wraps
+  /// Narrowest window (logical px at 1x zoom) that keeps the label inline.
+  ///
+  /// Read from the window and not a `LayoutBuilder`, which throws inside the
+  /// desktop context bar's `IntrinsicHeight`. It also flips every dropdown
+  /// together, so the two in a row stay aligned.
+  static const inlineLabelMinWidth = 300.0;
+
+  /// Always put the label on its own line, for long labels and values: the label wraps
   /// and a value too wide for the box is ellipsized.
   final bool labelAbove;
 
@@ -28,6 +36,10 @@ class LabeledDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final above =
+        labelAbove ||
+        MediaQuery.sizeOf(context).width <
+            inlineLabelMinWidth * MediaQuery.textScalerOf(context).scale(1.0);
     final dropdown = InputDecorator(
       decoration: const InputDecoration(
         isDense: true,
@@ -43,7 +55,7 @@ class LabeledDropdown<T> extends StatelessWidget {
           items: items
               .map((v) => DropdownMenuItem(value: v, child: Text(itemLabel(v))))
               .toList(),
-          selectedItemBuilder: labelAbove
+          selectedItemBuilder: above
               ? (_) => [
                   for (final v in items)
                     Align(
@@ -65,7 +77,7 @@ class LabeledDropdown<T> extends StatelessWidget {
         ),
       ),
     );
-    if (labelAbove) return LabelAbove(label: label, child: dropdown);
+    if (above) return LabelAbove(label: label, child: dropdown);
     return Row(
       children: [
         _labelText(context, label),
