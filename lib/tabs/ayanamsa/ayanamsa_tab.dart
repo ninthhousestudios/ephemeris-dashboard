@@ -8,6 +8,7 @@ import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
+import '../../core/ephemeris/star_anchor.dart';
 import '../../core/export_service.dart';
 import '../../core/user_ayanamsa.dart';
 import '../../layout/tab_definitions.dart';
@@ -16,6 +17,7 @@ import '../../widgets/result_card.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
+import '../../widgets/star_search_field.dart';
 import 'ayanamsa_provider.dart';
 
 /// The engine mode token shown for a result. Presets carry a negative
@@ -258,12 +260,15 @@ class _AyanamsaTabState extends ConsumerState<AyanamsaTab> {
       ),
       cardBuilder: (r) => ResultCard(
         title: r.name,
-        subtitle: 'SE_SIDM_${_sidModeLabel(r.sidMode)}',
+        subtitle: [
+          'SE_SIDM_${_sidModeLabel(r.sidMode)}',
+          ?r.star?.description,
+        ].join(' · '),
         fields: [
           ResultField(
-            label: 'Value',
-            value: formatAngle(r.value, format),
-            rawValue: r.value,
+            label: r.error == null ? 'Value' : 'Error',
+            value: ayanamsaValueText(r, format),
+            rawValue: r.error == null ? r.value : null,
           ),
         ],
       ),
@@ -297,12 +302,23 @@ class _AyanamsaTabState extends ConsumerState<AyanamsaTab> {
               ),
               DataCell(Text(r.name, style: theme.textTheme.bodySmall)),
               DataCell(
-                SelectableText(
-                  formatAngle(r.value, format),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                  ),
-                ),
+                // An engine message is too long for the column.
+                r.error != null
+                    ? Tooltip(
+                        message: r.error,
+                        child: Text(
+                          'Error',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      )
+                    : SelectableText(
+                        formatAngle(r.value, format),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'monospace',
+                        ),
+                      ),
               ),
             ],
           );
@@ -312,8 +328,14 @@ class _AyanamsaTabState extends ConsumerState<AyanamsaTab> {
   }
 }
 
-/// Inline editor for one user-defined ayanamsha: optional name, reference JD,
-/// value at t0, the `jdisut` (t0-is-UT) checkbox, and a remove button. Edits
+/// What an entry becomes when it is first switched to a star definition: the
+/// same definition as the built-in True Citra.
+const _defaultStarAnchor = StarAnchor(star: 'Spica', longitude: 180);
+
+/// Inline editor for one user-defined ayanamsha: optional name, how it is
+/// defined, and a remove button. A fixed definition has a reference JD, the
+/// value at t0 and the `jdisut` (t0-is-UT) checkbox; a star definition has the
+/// star and the sidereal longitude it is held at (swe-dashboard/144). Edits
 /// flow straight to [userAyanamsasProvider], so both the compared value here
 /// and any chart selecting this entry update live. Horizontally scrollable so
 /// the row never overflows at high zoom.
@@ -350,8 +372,15 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
     text: widget.entry.value.toString(),
   );
 
+  /// The star definition to return to when the entry is switched to a star.
+  late StarAnchor _star = widget.entry.star ?? _defaultStarAnchor;
+  late final TextEditingController _starLon = TextEditingController(
+    text: _star.longitude.toString(),
+  );
+
   @override
   void dispose() {
+    _starLon.dispose();
     _name.dispose();
     _t0.dispose();
     _val.dispose();
@@ -372,18 +401,33 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
         );
   }
 
+  void _setStar(StarAnchor star) {
+    _star = star;
+    ref
+        .read(userAyanamsasProvider.notifier)
+        .update(widget.entry.id, star: star);
+  }
+
+  void _commitStarLongitude() {
+    final longitude = double.tryParse(_starLon.text);
+    if (longitude == null || !longitude.isFinite) return;
+    _setStar(StarAnchor(star: _star.star, longitude: longitude));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
     final fieldWidth = (150 * scale).floorToDouble();
     final notifier = ref.read(userAyanamsasProvider.notifier);
+    final star = widget.entry.star;
 
     Widget field(
       TextEditingController c,
       String label, {
       String? hint,
       bool numeric = true,
+      VoidCallback? onChanged,
     }) => Row(
       children: [
         Text('$label:', style: theme.textTheme.labelSmall),
@@ -398,7 +442,7 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
                     signed: true,
                   )
                 : TextInputType.text,
-            onChanged: (_) => _commit(),
+            onChanged: (_) => (onChanged ?? _commit)(),
             style: theme.textTheme.bodySmall,
             decoration: InputDecoration(
               isDense: true,
@@ -419,23 +463,58 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
           children: [
             field(_name, 'Name', hint: widget.fallbackName, numeric: false),
             const SizedBox(width: 8),
-            // t0 is typed, not computed, so nothing is converted here — the
-            // label only says which scale the number the user enters is read
-            // on. That is the entry's own `jdisut` flag, not the Context
-            // Scale: the engine reads t0 on this flag alone, so a label
-            // following the global setting would name a scale that has no
-            // bearing on this field.
-            field(_t0, 't0 (JD ${widget.entry.t0IsUt ? 'UT' : 'TT'})'),
-            const SizedBox(width: 8),
-            field(_val, 'ayanamsa at t0 (°)'),
-            const SizedBox(width: 4),
-            Checkbox(
-              value: widget.entry.t0IsUt,
-              visualDensity: VisualDensity.compact,
-              onChanged: (v) =>
-                  notifier.update(widget.entry.id, t0IsUt: v ?? false),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Fixed')),
+                ButtonSegment(value: true, label: Text('Star')),
+              ],
+              selected: {star != null},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => notifier.update(
+                widget.entry.id,
+                star: s.first ? _star : null,
+              ),
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
             ),
-            Text('t0 UT', style: theme.textTheme.labelSmall),
+            const SizedBox(width: 8),
+            if (star != null) ...[
+              Text('Star: ${star.star}', style: theme.textTheme.labelSmall),
+              const SizedBox(width: 4),
+              SizedBox(
+                width: (240 * scale).floorToDouble(),
+                child: StarSearchField(
+                  dense: true,
+                  hintText: 'Change star',
+                  onSelect: (name) => _setStar(
+                    StarAnchor(star: name, longitude: _star.longitude),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              field(
+                _starLon,
+                'at sidereal longitude (°)',
+                onChanged: _commitStarLongitude,
+              ),
+            ] else ...[
+              // t0 is typed, not computed, so nothing is converted here — the
+              // label only says which scale the number the user enters is read
+              // on. That is the entry's own `jdisut` flag, not the Context
+              // Scale: the engine reads t0 on this flag alone, so a label
+              // following the global setting would name a scale that has no
+              // bearing on this field.
+              field(_t0, 't0 (JD ${widget.entry.t0IsUt ? 'UT' : 'TT'})'),
+              const SizedBox(width: 8),
+              field(_val, 'ayanamsa at t0 (°)'),
+              const SizedBox(width: 4),
+              Checkbox(
+                value: widget.entry.t0IsUt,
+                visualDensity: VisualDensity.compact,
+                onChanged: (v) =>
+                    notifier.update(widget.entry.id, t0IsUt: v ?? false),
+              ),
+              Text('t0 UT', style: theme.textTheme.labelSmall),
+            ],
             IconButton(
               icon: const Icon(Icons.close, size: 16),
               tooltip: 'Remove ${widget.entry.name ?? widget.fallbackName}',

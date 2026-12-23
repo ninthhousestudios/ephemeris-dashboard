@@ -26,14 +26,16 @@ AppliedGlobals appliedGlobalsFromContext(
   List<int> planetMoonNumbers = const [],
   int epheFilesRevision = 0,
 }) {
+  final sidereal = ctx.zodiacRef == ZodiacRef.sidereal && ctx.ayanamsa >= 0;
+  final starAnchor = sidereal ? ctx.starAnchor : null;
   return AppliedGlobals(
     ephePath: ephePath,
     epheSource: ctx.epheSource,
-    sidMode: ctx.zodiacRef == ZodiacRef.sidereal && ctx.ayanamsa >= 0
-        ? _packSidMode(ctx)
-        : null,
+    sidMode: sidereal ? _packSidMode(ctx) : null,
     userAyanT0: ctx.userAyanT0,
     userAyanValue: ctx.userAyanValue,
+    starAnchor: starAnchor,
+    starAnchorFlags: starAnchor == null ? 0 : ctx.iflag & starAnchorFlagMask,
     topo: ctx.origin == Origin.topocentric
         ? (lon: ctx.longitude, lat: ctx.latitude, alt: ctx.altitude)
         : null,
@@ -100,7 +102,10 @@ final contextSweProvider = Provider<SweUtils>((ref) {
   final runner = ref.watch(ephemerisRunnerProvider);
   final globals = ref.watch(appliedGlobalsProvider);
   try {
-    runner.apply(globals);
+    // Only ΔT is read here, so a star-anchored ayanamsha needs no resolving.
+    runner.apply(
+      globals.starAnchor == null ? globals : globals.withoutSidereal,
+    );
   } on rs.SweException {
     // swallow: every tab reports an engine that cannot be configured. The
     // previous engine is still open, and the entry fields must keep working.

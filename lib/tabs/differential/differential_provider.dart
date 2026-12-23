@@ -98,10 +98,7 @@ DiffResult computeDifferential({
   );
 }
 
-DiffResult Function(Ephemeris, Moment) _diffCompute(
-  Ref ref, {
-  double? overrideJd,
-}) {
+DiffResult Function(Ephemeris, Moment) _diffCompute(Ref ref) {
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
   final asteroidNames = ref.watch(asteroidNamesProvider);
@@ -110,7 +107,7 @@ DiffResult Function(Ephemeris, Moment) _diffCompute(
 
   return (eph, moment) => computeDifferential(
     eph: eph,
-    jdUt: overrideJd ?? moment.ut,
+    jdUt: moment.ut,
     iflag: flags.iflag,
     bodyA: bodyA,
     bodyB: bodyB,
@@ -123,7 +120,7 @@ DiffResult Function(Ephemeris, Moment) _diffCompute(
 
 final _diffCalcProvider = Provider<CalcOutcome<DiffResult>>((ref) {
   final overrideJd = ref.watch(diffOverrideJdProvider);
-  return runTabCalc(ref, compute: _diffCompute(ref, overrideJd: overrideJd));
+  return runTabCalc(ref, compute: _diffCompute(ref), overrideJdUt: overrideJd);
 });
 
 final diffResultProvider = Provider<CalcOutcome<DiffResult>>((ref) {

@@ -327,7 +327,10 @@ final astroModelRelevanceProvider = Provider<AstroModelRelevance>((ref) {
 
   double jdTt;
   try {
-    runner.apply(globals);
+    // Only ΔT is read here, so a star-anchored ayanamsha needs no resolving.
+    runner.apply(
+      globals.starAnchor == null ? globals : globals.withoutSidereal,
+    );
     jdTt = Moment.fromUt(ctx.jdUt, runner.eph).et;
   } on rs.SweException {
     // swallow: an engine that cannot be configured reports itself on every

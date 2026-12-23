@@ -3,7 +3,10 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-23 (swe-dashboard/157: a hand-edited Lat/Lon clears the
+Last updated: 2026-12-23 (swe-dashboard/144: user-defined ayanamshas can be
+anchored to a star; see "Star-anchored ayanamshas" below).
+
+Earlier (swe-dashboard/157: a hand-edited Lat/Lon clears the
 city, and the nearest city is shown with an offer to link its zone; see "City
 atlas" below).
 
@@ -123,6 +126,26 @@ it. Removing the selected entry goes back through
 `ContextBarNotifier.reconcileUserAyanamsa`, which re-points or clears the
 selection so it can never dangle. The list persists under its own key
 (`userAyanamsasPrefKey`, JSON) via `PersistenceService.saveValue/loadValue`.
+
+**Star-anchored ayanamshas (swe-dashboard/144).** A `UserAyanamsa` with a `star`
+(`StarAnchor`: star + sidereal longitude, `lib/core/ephemeris/star_anchor.dart`)
+has no value until a Moment is given. `AppliedGlobals.starAnchor` carries it
+unresolved; `EphemerisRunner.applyAt(globals, jdUt)` looks the star up and
+configures SE_SIDM_USER at that instant. `toEphemerisConfig` throws on an
+unresolved anchor, so forgetting `applyAt` cannot compute in another zodiac.
+Consequences:
+
+- `runTabCalc` anchors at its Moment, and `runTabCalcSeries` again at every step.
+  A tab computing at a date of its own passes `overrideJdUt` (Differential).
+- The `WithOverrides` variants do not anchor the base globals; `reconfigure`
+  takes the instant. The Ayanamsa tab therefore survives a bad star in the
+  Context and reports a bad entry as an error row.
+- Crossings re-anchor at the time found and search again until it settles
+  (`_settleCrossing`), so an event has one time whatever the starting Moment.
+- Code that only reads ΔT applies `globals.withoutSidereal`.
+
+The value matches the engine's own star modes, but the *speeds* do not quite:
+SE_SIDM_USER does not know the star moves, a difference below 0.4"/day.
 
 **Deliberate non-kernel tabs:** `math` is a JUSTIFIED EXCEPTION — a stateless
 calculator over user-typed inputs; pure math (`degnorm`/`splitDeg`/…)
@@ -487,7 +510,7 @@ Tabs access the engine two ways:
 | `context_provider.dart` | `ContextBarNotifier` — edits context, produces ContextBarState. Individual setters: setJd, setLocalCivil, setNow, setCalendar, setTimeScale, setUtcOffset, setLocation, setLatitude, setLongitude, setAltitude, setOrigin, setAstroModels/resetAstroModels, etc. `setCalendar` re-renders the displayed date from the (canonical) jdUt. The date/time fields commit **civil (wall-clock) fields through `setLocalCivil`** (which owns the civil→Moment mapping and, when a zone is linked, re-derives the offset for those fields — see below); the JD field and `setNow` commit an **instant through `setJd`**. Also hosts `contextTzStatusProvider` — the derived trust status of the linked zone for the current Context (ADR-0001 projection), consumed by the UTC field. |
 | `date_time_input.dart` | Shared helpers: fmtDate, fmtTime, fmtOffset, fmtCoord, parseDateFields, parseTimeFields, labeledField, dateTimeIconButton, showPreciseTimePicker, showInvalidEntry (the revert-and-report snackbar every context-bar entry field uses) |
 | `calc_context.dart` | `EffectiveContext` — merges context + flags into iflag, jdUt, lat, lon, alt, and resolves `userAyanId` against `userAyanamsasProvider` into the SE_SIDM_USER params (t0, value, `jdisut`) |
-| `user_ayanamsa.dart` | `UserAyanamsa` (id, optional name, t0, value, t0IsUt), `UserAyanamsaNotifier`/`userAyanamsasProvider`, `userAyanamsaLabel` (name or "User-defined N"), `resolveUserAyanamsa`, `UserAyanamsaListPrefCodec`. In core because the Ayanamsa tab and the context bar share one list (swe-dashboard/96). |
+| `user_ayanamsa.dart` | `UserAyanamsa` (id, optional name, t0, value, t0IsUt, optional `star`), `UserAyanamsaNotifier`/`userAyanamsasProvider`, `userAyanamsaLabel` (name or "User-defined N"), `resolveUserAyanamsa`, `UserAyanamsaListPrefCodec`. In core because the Ayanamsa tab and the context bar share one list (swe-dashboard/96). |
 | `flag_definitions.dart` | `FlagDef`, `FlagGroup` — flag metadata, locked/toggle classification |
 | `flag_state.dart` | `FlagBarState` — selected flags; `flagBarPrefFields` (persisted fields, minus the derived `lockedFlags`) |
 | `pref_field.dart` | `PrefField<S>` / `TypedPrefField<S, T>` / `PrefCodec<T>` — one persisted field as getter + copyWith-setter + codec + key. `PersistenceService` folds over a state owner's list in both directions, so a field is persisted by adding one row beside it rather than by keeping a writer, a reader and an applier in lockstep (swe-dashboard/86). |

@@ -7,6 +7,7 @@ import 'astro_models.dart';
 import 'ayanamsa_catalog.dart';
 import 'context_provider.dart';
 import 'context_state.dart';
+import 'ephemeris/star_anchor.dart';
 import 'flag_provider.dart';
 import 'user_ayanamsa.dart';
 
@@ -29,6 +30,7 @@ class EffectiveContext {
     this.userAyanT0 = 0.0,
     this.userAyanValue = 0.0,
     this.userAyanT0IsUt = false,
+    this.starAnchor,
     this.projection = SiderealProjection.standard,
     required this.epheSource,
     this.jplFilename,
@@ -52,6 +54,10 @@ class EffectiveContext {
   final double userAyanT0;
   final double userAyanValue;
   final bool userAyanT0IsUt;
+
+  /// Set when the selected user-defined ayanamsha is defined by a star; the t0
+  /// and value above are then unused.
+  final StarAnchor? starAnchor;
   final SiderealProjection projection;
   final EpheSource epheSource;
   final String? jplFilename;
@@ -73,6 +79,7 @@ class EffectiveContext {
           userAyanT0 == other.userAyanT0 &&
           userAyanValue == other.userAyanValue &&
           userAyanT0IsUt == other.userAyanT0IsUt &&
+          starAnchor == other.starAnchor &&
           projection == other.projection &&
           epheSource == other.epheSource &&
           jplFilename == other.jplFilename &&
@@ -92,6 +99,7 @@ class EffectiveContext {
     userAyanT0,
     userAyanValue,
     userAyanT0IsUt,
+    starAnchor,
     projection,
     epheSource,
     jplFilename,
@@ -136,6 +144,7 @@ final effectiveContextProvider = Provider<EffectiveContext>((ref) {
     userAyanT0: preset?.t0 ?? user?.t0 ?? 0.0,
     userAyanValue: preset?.value ?? user?.value ?? 0.0,
     userAyanT0IsUt: user?.t0IsUt ?? false,
+    starAnchor: user?.star,
     projection: ctx.projection,
     epheSource: ctx.epheSource,
     jplFilename: ctx.jplFilename,

@@ -77,6 +77,50 @@ double _prevScalarCrossing(
   return nextFrom(next - margin);
 }
 
+// With a star-anchored ayanamsha the zodiac itself depends on the date, so a
+// crossing found with the star anchored at the starting Moment is slightly off:
+// seconds for the Moon, up to days for heliocentric Pluto. The search is
+// repeated with the star anchored at the time last found until that time stops
+// moving (swe-dashboard/144).
+
+/// Two successive times this close are the same: about 0.01 s.
+const crossingSettleTolerance = 1e-7;
+const _maxReanchorings = 20;
+
+// How far before the last found time a repeated search starts. It must exceed
+// the correction, which re-anchoring keeps far below these, and be well short
+// of one revolution, or the search would land on another crossing.
+const _sunLead = 30.0;
+const _moonLead = 3.0;
+const _nodeLead = 3.0;
+const _helioLeadDegrees = 30.0;
+
+/// Repeat a crossing search until it agrees with the star anchor at its own
+/// result, starting from the crossing [found] with some other anchor. The
+/// engine is left configured for the returned time.
+///
+/// [next] is always a forward search: it starts [lead] days before the crossing
+/// already found, whichever direction that one was searched in.
+double _settleCrossing(
+  double found, {
+  required void Function(double jdUt) anchorAt,
+  required double Function(double startJd) next,
+  required double lead,
+}) {
+  var jd = found;
+  for (var i = 0; i < _maxReanchorings; i++) {
+    if (jd.isNaN) return jd;
+    anchorAt(jd);
+    final again = next(jd - lead);
+    if ((again - jd).abs() <= crossingSettleTolerance) return again;
+    jd = again;
+  }
+  throw const NoConvergenceException(
+    'The crossing did not settle: re-anchoring the star-defined ayanamsha at '
+    'the crossing time keeps moving it',
+  );
+}
+
 class CrossingResult {
   const CrossingResult({
     required this.crossingJd,
@@ -111,6 +155,9 @@ class CrossingResult {
   final double? jdOnScale;
 }
 
+/// [anchorAt] is set only when the ayanamsha is defined by a star: it
+/// configures the engine with the star anchored at the given UT Julian Day. The
+/// engine must already be anchored at [jdUt].
 CrossingResult computeCrossing({
   required Ephemeris eph,
   required SweUtils swe,
@@ -122,6 +169,7 @@ CrossingResult computeCrossing({
   required int dir,
   required String helioBodyName,
   required ClockView view,
+  void Function(double jdUt)? anchorAt,
 }) {
   if (type != CrossingType.helioCross &&
       iflag & (seFlgHelCtr | seFlgBaryCtr) != 0) {
@@ -147,32 +195,34 @@ CrossingResult computeCrossing({
     );
   }
 
+  double settle(
+    double found,
+    double Function(double startJd) next,
+    double Function() lead,
+  ) => anchorAt == null || found.isNaN
+      ? found
+      : _settleCrossing(found, anchorAt: anchorAt, next: next, lead: lead());
+
   final dirWord = dir == 1 ? 'forward' : 'backward';
 
   switch (type) {
     case CrossingType.sunCross:
+      double next(double s) => eph.solCrossUt(longitude, s, iflag);
       final jd = dir == 1
-          ? eph.solCrossUt(longitude, jdUt, iflag)
-          : _prevScalarCrossing(
-              (s) => eph.solCrossUt(longitude, s, iflag),
-              jdUt,
-              _sunBackMargin,
-            );
+          ? next(jdUt)
+          : _prevScalarCrossing(next, jdUt, _sunBackMargin);
       return build(
-        jd,
+        settle(jd, next, () => _sunLead),
         description: 'Sun crosses ${longitude.toStringAsFixed(4)}° ($dirWord)',
       );
 
     case CrossingType.moonCross:
+      double next(double s) => eph.moonCrossUt(longitude, s, iflag);
       final jd = dir == 1
-          ? eph.moonCrossUt(longitude, jdUt, iflag)
-          : _prevScalarCrossing(
-              (s) => eph.moonCrossUt(longitude, s, iflag),
-              jdUt,
-              _moonBackMargin,
-            );
+          ? next(jdUt)
+          : _prevScalarCrossing(next, jdUt, _moonBackMargin);
       return build(
-        jd,
+        settle(jd, next, () => _moonLead),
         description: 'Moon crosses ${longitude.toStringAsFixed(4)}° ($dirWord)',
       );
 
@@ -181,6 +231,12 @@ CrossingResult computeCrossing({
       if (dir == -1 && !r.jdUt.isNaN) {
         r = eph.moonCrossNodeUt(r.jdUt - _nodeBackMargin, iflag);
       }
+      if (anchorAt != null && !r.jdUt.isNaN) {
+        // The time does not depend on the ayanamsha, only the longitude there
+        // does, so one more search is exact.
+        anchorAt(r.jdUt);
+        r = eph.moonCrossNodeUt(r.jdUt - _nodeLead, iflag);
+      }
       return build(
         r.jdUt,
         crossingLongitude: r.longitude,
@@ -188,8 +244,24 @@ CrossingResult computeCrossing({
       );
 
     case CrossingType.helioCross:
+      final found = eph.helioCrossUt(helioBody, longitude, jdUt, iflag, dir);
+      double lead() {
+        final speed = eph
+            .calcUt(
+              found,
+              helioBody,
+              (iflag | seFlgHelCtr | seFlgSpeed) &
+                  ~(seFlgXyz | seFlgEquatorial | seFlgRadians),
+            )
+            .longitudeSpeed;
+        return _helioLeadDegrees / speed.abs();
+      }
       return build(
-        eph.helioCrossUt(helioBody, longitude, jdUt, iflag, dir),
+        settle(
+          found,
+          (s) => eph.helioCrossUt(helioBody, longitude, s, iflag, 1),
+          lead,
+        ),
         description:
             '$helioBodyName helio crosses ${longitude.toStringAsFixed(4)}° '
             '($dirWord)',
@@ -208,20 +280,26 @@ final _crossingCalcProvider = Provider<CalcOutcome<CrossingResult>>((ref) {
   );
   final dir = ref.watch(crossingDirProvider);
 
-  return runTabCalc(
+  return runTabCalcWithOverrides(
     ref,
-    compute: (eph, moment) => computeCrossing(
-      eph: eph,
-      jdUt: moment.ut,
-      iflag: flags.iflag,
-      type: type,
-      longitude: lon,
-      helioBody: helioBody,
-      dir: dir,
-      helioBodyName: safeGetName(swe, helioBody),
-      swe: swe,
-      view: view,
-    ),
+    compute: (eph, moment, globals, reconfigure) {
+      reconfigure(globals, moment.ut);
+      return computeCrossing(
+        eph: eph,
+        jdUt: moment.ut,
+        iflag: flags.iflag,
+        type: type,
+        longitude: lon,
+        helioBody: helioBody,
+        dir: dir,
+        helioBodyName: safeGetName(swe, helioBody),
+        swe: swe,
+        view: view,
+        anchorAt: globals.starAnchor == null
+            ? null
+            : (jdUt) => reconfigure(globals, jdUt),
+      );
+    },
   );
 });
 

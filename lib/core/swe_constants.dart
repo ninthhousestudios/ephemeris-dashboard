@@ -5,6 +5,7 @@ export 'package:swisseph_rs/swisseph_rs.dart'
     show
         SweException,
         InvalidArgException,
+        NoConvergenceException,
         DeltaTModel,
         PrecessionModel,
         NutationModel,

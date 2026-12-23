@@ -19,6 +19,7 @@ import 'package:swe_dashboard/core/ephe/filename_parser.dart';
 import 'package:swe_dashboard/core/ephe/manifest_provider.dart';
 import 'package:swe_dashboard/core/ephe/scanner.dart';
 import 'package:swe_dashboard/core/ephe/types.dart';
+import 'package:swe_dashboard/core/ephemeris/star_anchor.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/display_format.dart';
 import 'package:swe_dashboard/core/persisted_state.dart';
@@ -345,6 +346,10 @@ final List<WidgetCase> allWidgetCases = [
           initial: const [
             UserAyanamsa(id: 0, t0: 2451545.0, value: 23.85),
             UserAyanamsa(id: 1, name: 'Named entry', t0IsUt: true),
+            UserAyanamsa(
+              id: 2,
+              star: StarAnchor(star: 'Regulus', longitude: 120),
+            ),
           ],
         ),
       ),

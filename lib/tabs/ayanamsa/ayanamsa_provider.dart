@@ -10,6 +10,7 @@ import '../../core/calculation/run_tab_calc.dart';
 import '../../core/display_format.dart';
 import '../../core/ephemeris/applied_globals.dart';
 import '../../core/ephemeris/ephemeris.dart';
+import '../../core/ephemeris/star_anchor.dart';
 import '../../core/export_service.dart';
 import '../../core/persisted_state.dart';
 import '../../core/pref_field.dart';
@@ -34,12 +35,21 @@ class AyanamsaCalcResult {
     required this.name,
     required this.value,
     this.userId,
+    this.star,
+    this.error,
   });
 
   final int sidMode;
   final String name;
   final double value;
   final int? userId;
+
+  /// The star that defines this ayanamsha, if one does.
+  final StarAnchor? star;
+
+  /// Why there is no [value] (which is then NaN): the star could not be found
+  /// or computed.
+  final String? error;
 }
 
 /// Built-in ayanamsa modes shown on this tab (User-defined excluded — it is an
@@ -81,7 +91,7 @@ typedef _AyanamsaCompute =
       Ephemeris eph,
       Moment moment,
       AppliedGlobals baseGlobals,
-      void Function(AppliedGlobals) reconfigure,
+      Reconfigure reconfigure,
     );
 
 _AyanamsaCompute _ayanamsaCompute(Ref ref) {
@@ -107,6 +117,7 @@ _AyanamsaCompute _ayanamsaCompute(Ref ref) {
                   ayanT0: preset.value,
                 )
               : baseGlobals.withSidMode(sidMode),
+          moment.ut,
         );
         results.add(
           AyanamsaCalcResult(
@@ -121,9 +132,13 @@ _AyanamsaCompute _ayanamsaCompute(Ref ref) {
     }
     for (var i = 0; i < users.length; i++) {
       final u = users[i];
+      final star = u.star;
       try {
         reconfigure(
-          baseGlobals.withSidMode(u.sidMode, t0: u.t0, ayanT0: u.value),
+          star != null
+              ? baseGlobals.withStarAnchor(star)
+              : baseGlobals.withSidMode(u.sidMode, t0: u.t0, ayanT0: u.value),
+          moment.ut,
         );
         results.add(
           AyanamsaCalcResult(
@@ -131,10 +146,22 @@ _AyanamsaCompute _ayanamsaCompute(Ref ref) {
             userId: u.id,
             name: userAyanamsaLabel(u, i),
             value: eph.getAyanamsaUt(moment.ut),
+            star: star,
           ),
         );
-      } on SweException {
-        // Per-item failure: skip this entry, batch continues.
+      } on SweException catch (e) {
+        // Per-item failure: the batch continues. A star the user typed can
+        // simply be wrong, so this entry says why instead of vanishing.
+        results.add(
+          AyanamsaCalcResult(
+            sidMode: ayanamsaUserId,
+            userId: u.id,
+            name: userAyanamsaLabel(u, i),
+            value: double.nan,
+            star: star,
+            error: e.message,
+          ),
+        );
       }
     }
     return results;
@@ -160,6 +187,10 @@ final ayanamsaSeriesProvider =
       );
     });
 
+/// The value as shown and exported, or the reason there is none.
+String ayanamsaValueText(AyanamsaCalcResult r, DisplayFormat fmt) =>
+    r.error ?? formatAngle(r.value, fmt);
+
 /// Convert ayanamsa results to export rows.
 List<ExportRow> ayanamsaToExportRows(
   List<AyanamsaCalcResult> results,
@@ -169,7 +200,7 @@ List<ExportRow> ayanamsaToExportRows(
       .map(
         (r) => ExportRow(
           header: r.name,
-          fields: [('Value', formatAngle(r.value, fmt))],
+          fields: [('Value', ayanamsaValueText(r, fmt))],
         ),
       )
       .toList();

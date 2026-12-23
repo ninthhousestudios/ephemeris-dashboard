@@ -18,11 +18,13 @@ import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/ephemeris/runner.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/swe_utils.dart';
+import 'package:swe_dashboard/core/ephemeris/star_anchor.dart';
 import 'package:swe_dashboard/core/user_ayanamsa.dart';
 import 'package:swe_dashboard/tabs/ayanamsa/ayanamsa_tab.dart';
 import 'package:swe_dashboard/theme/app_themes.dart';
 import 'package:swe_dashboard/widgets/context_bar/ayanamsa_selector.dart';
 import 'package:swe_dashboard/widgets/context_bar/user_ayanamsa_dialog.dart';
+import 'package:swe_dashboard/widgets/star_search_field.dart';
 
 import 'support/widget_fixtures.dart';
 
@@ -175,6 +177,7 @@ void main() {
       const stored = [
         UserAyanamsa(id: 4, name: 'Named', t0: 2415020.0, value: 22.5),
         UserAyanamsa(id: 5, t0IsUt: true),
+        UserAyanamsa(id: 6, star: StarAnchor(star: 'Regulus', longitude: 120)),
       ];
 
       userAyanamsaListPref.write(prefs, userAyanamsasPrefKey, stored);
@@ -217,6 +220,19 @@ void main() {
       final loaded = userAyanamsaListPref.read(prefs, userAyanamsasPrefKey);
       expect(loaded?.map((u) => u.id), [4]);
     });
+  });
+
+  test('a damaged star definition is dropped, not loaded as a fixed one', () {
+    const fixed = {'id': 1, 't0': 2451545.0, 'value': 0.0};
+    expect(UserAyanamsa.fromJson(fixed)?.star, isNull);
+    for (final damage in const [
+      {'star': 'Regulus'},
+      {'starLongitude': 120.0},
+      {'star': ' ', 'starLongitude': 120.0},
+      {'star': 'Regulus', 'starLongitude': '120'},
+    ]) {
+      expect(UserAyanamsa.fromJson({...fixed, ...damage}), isNull);
+    }
   });
 
   group('legacy store migration', () {
@@ -457,6 +473,71 @@ void main() {
       // ...and the tab renders an editor for it, by name.
       await pumpInto(tester, container, const AyanamsaTab());
       expect(find.byTooltip('Remove From the context bar'), findsOneWidget);
+    });
+
+    testWidgets('a star-defined one is made in the dialog, edited on the tab', (
+      tester,
+    ) async {
+      final container = await sharedApp();
+      await pumpInto(
+        tester,
+        container,
+        Consumer(
+          builder: (context, ref, _) => TextButton(
+            onPressed: () => showUserAyanamsaDialog(context, ref),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Star'));
+      await tester.pumpAndSettle();
+
+      final ok = find.widgetWithText(FilledButton, 'OK');
+      expect(
+        tester.widget<FilledButton>(ok).onPressed,
+        isNull,
+        reason: 'no star and no longitude yet',
+      );
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(StarSearchField),
+          matching: find.byType(TextField),
+        ),
+        'Regulus',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'sidereal longitude of the star (degrees)',
+        ),
+        '120',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(ok);
+      await tester.pumpAndSettle();
+
+      final entry = container.read(userAyanamsasProvider).single;
+      expect(entry.star, const StarAnchor(star: 'Regulus', longitude: 120));
+      expect(container.read(contextBarProvider).userAyanId, entry.id);
+
+      // The tab edits the same definition, and can turn it into a fixed one
+      // and back without losing it.
+      await pumpInto(tester, container, const AyanamsaTab());
+      await tester.enterText(find.widgetWithText(TextField, '120.0'), '119.5');
+      await tester.pump();
+      const edited = StarAnchor(star: 'Regulus', longitude: 119.5);
+      expect(container.read(userAyanamsasProvider).single.star, edited);
+      await tester.tap(find.text('Fixed'));
+      await tester.pump();
+      expect(container.read(userAyanamsasProvider).single.star, isNull);
+      await tester.tap(find.text('Star'));
+      await tester.pump();
+      expect(container.read(userAyanamsasProvider).single.star, edited);
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
     });
 
     testWidgets('deleting the selected entry on the tab moves the Context', (

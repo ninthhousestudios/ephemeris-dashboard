@@ -21,17 +21,30 @@ import 'series_settings.dart';
 import 'series_settings_provider.dart';
 import 'series_spec.dart';
 
+/// Configures the engine for a calculation at the given UT Julian Day. The
+/// instant matters only to a star-anchored ayanamsha, which has no value
+/// without one (swe-dashboard/144).
+typedef Reconfigure = void Function(AppliedGlobals globals, double jdUt);
+
+/// The configuration to start from before any Moment is computed: enough for
+/// ΔT, with a star-anchored ayanamsha left out until a Moment resolves it.
+void _applyBase(EphemerisRunner runner, AppliedGlobals globals) => runner.apply(
+  globals.starAnchor == null ? globals : globals.withoutSidereal,
+);
+
 CalcOutcome<T> _runTabCalc<T>(
   Ref ref,
   T Function(EphemerisRunner runner, AppliedGlobals globals, Moment moment)
-  execute,
-) {
+  execute, {
+  double? overrideJdUt,
+}) {
   final globals = ref.watch(appliedGlobalsProvider);
   final runner = ref.watch(ephemerisRunnerProvider);
-  final jdUt = ref.watch(effectiveContextProvider.select((c) => c.jdUt));
+  final double jdUt =
+      overrideJdUt ?? ref.watch(effectiveContextProvider.select((c) => c.jdUt));
 
   try {
-    runner.apply(globals);
+    _applyBase(runner, globals);
     return CalcOk(execute(runner, globals, Moment.fromUt(jdUt, runner.eph)));
   } on SweException catch (e) {
     return _calcError(e);
@@ -53,10 +66,23 @@ extension MissingEphemerisData on SweException {
 CalcError<T> _calcError<T>(SweException e) =>
     CalcError(e.message, missingFile: e.isMissingFile);
 
+/// [overrideJdUt] runs the calculation at a date of the tab's own instead of
+/// the Context Moment. It is given here rather than used inside [compute] so
+/// that the engine is configured for the date actually computed.
 CalcOutcome<T> runTabCalc<T>(
   Ref ref, {
   required T Function(Ephemeris eph, Moment moment) compute,
-}) => _runTabCalc(ref, (runner, _, moment) => compute(runner.eph, moment));
+  double? overrideJdUt,
+}) => _runTabCalc(ref, (runner, globals, moment) {
+  runner.applyAt(globals, moment.ut);
+  return compute(runner.eph, moment);
+}, overrideJdUt: overrideJdUt);
+
+/// [runTabCalc] for a tab that configures the engine itself, for several modes
+/// or several instants.
+///
+/// A star-anchored base ayanamsha is *not* resolved beforehand: the compute
+/// passes the base globals to `reconfigure` with the instant it wants them for.
 
 CalcOutcome<T> runTabCalcWithOverrides<T>(
   Ref ref, {
@@ -64,13 +90,11 @@ CalcOutcome<T> runTabCalcWithOverrides<T>(
     Ephemeris eph,
     Moment moment,
     AppliedGlobals baseGlobals,
-    void Function(AppliedGlobals) reconfigure,
+    Reconfigure reconfigure,
   )
   compute,
 }) => _runTabCalc(ref, (runner, baseGlobals, moment) {
-  return compute(runner.eph, moment, baseGlobals, (overrideGlobals) {
-    runner.apply(overrideGlobals);
-  });
+  return compute(runner.eph, moment, baseGlobals, runner.applyAt);
 });
 
 /// Runs [compute] once per step of the series described by [settings], each
@@ -84,16 +108,16 @@ CalcOutcome<T> runTabCalcWithOverrides<T>(
 ///
 /// [AppliedGlobals] are Context-derived but not Moment-derived — sidereal
 /// mode, topocentric position and ephemeris source do not change as the
-/// Moment steps. So the engine is configured once, outside the loop.
+/// Moment steps. So the engine is configured once, outside the loop. The one
+/// exception is a star-anchored ayanamsha, resolved again for every step.
 List<(Moment, CalcOutcome<T>)> runTabCalcSeries<T>(
   Ref ref, {
   required T Function(Ephemeris eph, Moment moment) compute,
   required SeriesSettings settings,
-}) => _runTabCalcSeries(
-  ref,
-  settings,
-  (eph, moment, _, _) => compute(eph, moment),
-);
+}) => _runTabCalcSeries(ref, settings, (eph, moment, globals, reconfigure) {
+  if (globals.starAnchor != null) reconfigure(globals, moment.ut);
+  return compute(eph, moment);
+});
 
 /// Series counterpart of [runTabCalcWithOverrides]: each step's [compute] gets
 /// the base [AppliedGlobals] and a `reconfigure` hook, so a tab that compares
@@ -106,7 +130,7 @@ List<(Moment, CalcOutcome<T>)> runTabCalcSeriesWithOverrides<T>(
     Ephemeris eph,
     Moment moment,
     AppliedGlobals baseGlobals,
-    void Function(AppliedGlobals) reconfigure,
+    Reconfigure reconfigure,
   )
   compute,
   required SeriesSettings settings,
@@ -131,7 +155,7 @@ List<(Moment, CalcOutcome<T>)> _runTabCalcSeries<T>(
     Ephemeris eph,
     Moment moment,
     AppliedGlobals baseGlobals,
-    void Function(AppliedGlobals) reconfigure,
+    Reconfigure reconfigure,
   )
   compute,
 ) {
@@ -142,7 +166,7 @@ List<(Moment, CalcOutcome<T>)> _runTabCalcSeries<T>(
 
   final SeriesSpec spec;
   try {
-    runner.apply(globals);
+    _applyBase(runner, globals);
     spec = settings.specFrom(Moment.fromUt(jdUt, runner.eph), calendar);
   } on SweException catch (e) {
     return List.generate(
@@ -154,7 +178,7 @@ List<(Moment, CalcOutcome<T>)> _runTabCalcSeries<T>(
   return computeSeries(
     runner.eph,
     spec,
-    (eph, moment) => compute(eph, moment, globals, (o) => runner.apply(o)),
+    (eph, moment) => compute(eph, moment, globals, runner.applyAt),
   );
 }
 
@@ -202,7 +226,7 @@ typedef StepComputeWithOverrides<T> =
       Ephemeris eph,
       Moment moment,
       AppliedGlobals baseGlobals,
-      void Function(AppliedGlobals) reconfigure,
+      Reconfigure reconfigure,
     );
 
 /// The whole of a tab's series provider: the settings for [tabId], the
