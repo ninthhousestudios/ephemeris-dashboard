@@ -15,7 +15,7 @@ class SweDashboardApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
-    final scale = ref.watch(scaleFactorProvider);
+    final zoom = ref.watch(scaleFactorProvider);
 
     return MaterialApp(
       title: 'Swiss Ephemeris Dashboard',
@@ -25,8 +25,11 @@ class SweDashboardApp extends ConsumerWidget {
       themeMode: themeMode,
       builder: (context, child) {
         final mq = MediaQuery.of(context);
+        final system = linearTextScale(mq.textScaler);
         return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+          data: mq.copyWith(
+            textScaler: TextScaler.linear(system * effectiveZoom(zoom, system)),
+          ),
           child: child!,
         );
       },

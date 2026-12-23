@@ -20,7 +20,7 @@ Every calculation the Swiss Ephemeris library can do, exposed through a tabbed i
 - **Context bar** — Date/time (with Julian Day), geographic coordinates, UTC offset, calendar system, ayanamsa, ephemeris source, house system.
 - **Flag bar** — Composable Swiss Ephemeris calculation flags with auto-linking to context bar settings. Shows the computed `iflag` hex value.
 - **4 themes** — Light, Dark, Cosmic, Forest with persistent preference.
-- **Browser-style zoom** — Ctrl+=/- with responsive scaling.
+- **Browser-style zoom** — Ctrl+=/- with responsive scaling, on top of the system font size.
 - **Responsive layout** — Desktop, tablet, and mobile breakpoints.
 - **Moshier fallback** — Works without ephemeris files using the built-in analytical ephemeris.
 

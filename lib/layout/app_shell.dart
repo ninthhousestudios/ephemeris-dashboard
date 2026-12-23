@@ -106,13 +106,16 @@ class _AppShellState extends ConsumerState<AppShell>
           ),
           Builder(
             builder: (context) {
-              final scale = ref.watch(scaleFactorProvider);
+              final zoom = effectiveZoom(
+                ref.watch(scaleFactorProvider),
+                systemTextScale(context),
+              );
               return InkWell(
                 onTap: () => zoomReset(ref),
                 child: Tooltip(
                   message: 'Reset zoom (Ctrl+0)',
                   child: Text(
-                    '${(scale * 100).round()}%',
+                    '${(zoom * 100).round()}%',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ),
