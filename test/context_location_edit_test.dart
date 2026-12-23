@@ -5,6 +5,8 @@
 /// (swe-dashboard/157): the city clears, and nothing about the time moves.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/timezone_offset.dart';
 import 'package:swe_dashboard/widgets/context_bar/context_bar.dart';
 import 'package:swe_dashboard/widgets/context_bar/context_location_field.dart';
+import 'package:swe_dashboard/widgets/context_bar/context_nearest_city_label.dart';
 import 'package:swe_dashboard/widgets/context_bar/location_search_field.dart';
 
 import 'support/widget_fixtures.dart';
@@ -21,7 +24,8 @@ const _la = 'America/Los_Angeles';
 const _laLabel = 'Los Angeles, California, United States';
 
 final _atlas = InMemoryAtlas.parse(
-  'Los Angeles\tCalifornia\tUnited States\t34.05223\t-118.24368\t3820914\t$_la',
+  'Los Angeles\tCalifornia\tUnited States\t34.05223\t-118.24368\t3820914\t$_la\n'
+  'Paris\t\tFrance\t48.85341\t2.3488\t2138551\tEurope/Paris',
 );
 
 Finder _field(LocationFieldKind kind) => find.descendant(
@@ -139,6 +143,126 @@ void main() {
       );
     });
   }
+
+  group('nearest city line', () {
+    Future<void> moveTo(WidgetTester tester, String lat, String lon) async {
+      await tester.enterText(_field(LocationFieldKind.latitude), lat);
+      await tester.enterText(_field(LocationFieldKind.longitude), lon);
+      await blur(tester);
+    }
+
+    testWidgets('is absent while a city is named', (tester) async {
+      await pumpAtLosAngeles(tester);
+      expect(find.textContaining('Near '), findsNothing);
+    });
+
+    testWidgets('a nudge names the city, with no button or warning', (
+      tester,
+    ) async {
+      await pumpAtLosAngeles(tester);
+      await moveTo(tester, '34.06', '-118.25');
+      expect(find.text('Near $_laLabel · 1.0 km'), findsOneWidget);
+      expect(find.textContaining('Use '), findsNothing);
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    });
+
+    testWidgets('a linked zone with no city nearby is flagged', (tester) async {
+      await pumpAtLosAngeles(tester);
+      await moveTo(tester, '30', '-40');
+      expect(find.text('No city nearby, verify time zone'), findsOneWidget);
+    });
+
+    for (final keepJd in [true, false]) {
+      testWidgets('the button links the zone (Keep JD: $keepJd)', (
+        tester,
+      ) async {
+        final container = await pumpAtLosAngeles(tester);
+        container.read(contextBarProvider.notifier)
+          ..setAnchorJd(keepJd)
+          ..setJd(2460310.5); // 2024-01-01: LA -8, Paris +1
+        await tester.pumpAndSettle();
+        await moveTo(tester, '48.85', '2.35');
+        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+
+        await tester.tap(find.text('Use Europe/Paris'));
+        await tester.pumpAndSettle();
+
+        final after = container.read(contextBarProvider);
+        expect(after.timeZoneId, 'Europe/Paris');
+        expect((after.latitude, after.longitude), (48.85, 2.35));
+        expect(after.utcOffset, 1);
+        // Off keeps the wall clock, so the instant moves by the 9 h between.
+        expect(
+          after.jdUt,
+          closeTo(keepJd ? 2460310.5 : 2460310.5 - 9 / 24, 1e-6),
+        );
+        expect(find.textContaining('Use '), findsNothing);
+      });
+    }
+
+    testWidgets('a manual offset survives the edit and is offered a zone', (
+      tester,
+    ) async {
+      // What loading a chart leaves behind: a name, an explicit offset, no zone.
+      final container = await pumpAtLosAngeles(tester);
+      container.read(contextBarProvider.notifier).setUtcOffset(-7.5);
+      await tester.pumpAndSettle();
+      await moveTo(tester, '34.06', '-118.25');
+      expect(container.read(contextBarProvider).utcOffset, -7.5);
+      expect(container.read(contextBarProvider).timeZoneId, isNull);
+      expect(find.text('Use $_la'), findsOneWidget);
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    });
+
+    for (final width in [400.0, 1400.0]) {
+      testWidgets('fits at 2x text and width $width', (tester) async {
+        await pumpAppWidget(
+          tester,
+          const ContextNearestCityLabel(),
+          size: Size(width, 900),
+          isLight: false,
+          hostInScrollView: true,
+          textScale: 2,
+          overrides: [atlasProvider.overrideWith((ref) async => _atlas)],
+        );
+        ProviderScope.containerOf(
+              tester.element(find.byType(ContextNearestCityLabel)),
+            )
+            .read(contextBarProvider.notifier)
+            .setLocation(
+              latitude: 34.06,
+              longitude: -118.25,
+              timeZoneId: 'Europe/Paris',
+            );
+        await tester.pumpAndSettle();
+        expect(find.text('Use $_la'), findsOneWidget);
+      });
+    }
+
+    testWidgets('an atlas that fails to load is reported', (tester) async {
+      await pumpAppWidget(
+        tester,
+        const ContextNearestCityLabel(),
+        size: const Size(1400, 900),
+        isLight: false,
+        overrides: [
+          atlasProvider.overrideWith((ref) async => throw StateError('bad')),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('City list could not be loaded'),
+        findsOneWidget,
+      );
+    });
+
+    test('the bundled atlas puts central Paris in Paris', () {
+      final atlas = InMemoryAtlas.parse(
+        File('assets/atlas/cities.tsv').readAsStringSync(),
+      );
+      expect(atlas.nearest(48.85, 2.35, maxKm: 100)!.city.name, 'Paris');
+    });
+  });
 
   testWidgets('going straight from Lat into City drops the old name', (
     tester,

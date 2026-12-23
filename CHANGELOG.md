@@ -10,6 +10,7 @@
 - **Ephemeris file updates:** The Ephemeris Manager marks installed files that have a newer published version and can replace them, one at a time or in bulk. Nothing is replaced unless you ask
 - **Swiss Ephemeris 3 files (.se3):** The Ephemeris Manager lists and downloads them. Each holds the planets, the Moon and the main asteroids for 600 years; they cover years -12999 to 16997. The older .se1 files are in a collapsed section at the bottom of the page, which can also delete the ones no longer used
 - More Swiss Ephemeris files to download, covering years -13000 to 17000 (main asteroids -7800 to 8400)
+- **Nearest city:** When you type a latitude or longitude yourself, the context bar names the nearest city within 100 km and can link its time zone. It warns when the linked time zone looks wrong for the new place
 
 ### Changed
 
@@ -25,6 +26,7 @@
 
 ### Fixed
 
+- Changing the latitude or longitude by hand now clears the city name. Moving through those fields without editing no longer rounds the coordinates, and an invalid or out-of-range entry is rejected instead of becoming 0
 - Android: the Ephemeris Manager no longer offers a custom directory. Android does not let the app read ephemeris files from other folders, so choosing one never worked properly; a previously chosen one is ignored and the app's own directory is used
 - A file export that cannot be written now reports the failure, instead of saving to a folder you did not choose
 - DE440 downloads again; its old address was gone

@@ -51,6 +51,26 @@ void main() {
     expect(vatican.label, 'Vatican City, Vatican');
   });
 
+  group('nearest', () {
+    test('picks the closest city and gives its distance', () {
+      final hit = atlas.nearest(40.0, -89.6, maxKm: 100)!;
+      expect(hit.city.admin1, 'Illinois');
+      expect(hit.km, closeTo(22.4, 0.2));
+    });
+
+    test('is null when nothing is within range', () {
+      expect(atlas.nearest(30, -40, maxKm: 100), isNull);
+    });
+
+    test('works across the 180° meridian', () {
+      final fiji = InMemoryAtlas.parse(
+        'Taveuni\t\tFiji\t-16.8\t-179.95\t9000\tPacific/Fiji',
+      );
+      final hit = fiji.nearest(-16.8, 179.95, maxKm: 100)!;
+      expect(hit.km, closeTo(10.6, 0.1));
+    });
+  });
+
   test('empty query returns nothing', () {
     expect(atlas.search('   '), isEmpty);
   });

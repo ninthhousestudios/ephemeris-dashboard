@@ -23,7 +23,9 @@ _Avoid_: date, datetime, time (these name the advisory civil view, not the insta
 
 **Location**:
 The observer point on Earth — latitude, longitude, and altitude — used for
-topocentric calculations and as part of the **Context**.
+topocentric calculations and as part of the **Context**. A city name belongs to
+the coordinates it was picked with: editing latitude or longitude by hand clears
+it, and leaves the **Moment** and **Time Zone** alone.
 
 **Time Zone**:
 The IANA zone (e.g. `America/New_York`) optionally *linked* to the **Context** by
@@ -32,7 +34,7 @@ Context date — re-derived whenever the zone or date changes. A derived offset 
 still be wrong (pre-1970, Local Mean Time, a DST spring-forward gap or fall-back
 fold), so the context bar flags low-confidence cases and never shows them as
 authoritative. Editing the offset by hand *detaches* the link (the offset becomes
-manual); selecting a city re-links. (`ContextBarState.timeZoneId`; resolver in
+manual); selecting a city, or accepting the nearest city's zone, re-links. (`ContextBarState.timeZoneId`; resolver in
 `timezone_offset.dart`.)
 _Avoid_: "timezone offset" as one thing — the zone is the link, the offset is the
 derived value.

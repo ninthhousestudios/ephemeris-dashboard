@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,8 +12,7 @@ import 'atlas_store.dart';
 /// One city in the bundled gazetteer.
 ///
 /// Geocoding data © GeoNames (CC BY 4.0). The [tz] IANA zone is retained from
-/// the source but not yet consumed — a future approximate local-time feature
-/// can use it without re-sourcing the asset.
+/// the source and links the Context's derived UTC offset.
 class LocationHit {
   const LocationHit({
     required this.name,
@@ -34,11 +35,18 @@ class LocationHit {
       admin1.isEmpty ? '$name, $country' : '$name, $admin1, $country';
 }
 
+/// A city and its great-circle distance from the place asked about.
+typedef NearestCity = ({LocationHit city, double km});
+
 /// Searchable gazetteer over a fixed set of cities.
 abstract interface class Atlas {
   /// Cities matching [query], name-prefix matches first, then substring —
   /// each group already in descending-population order. Capped at [limit].
   List<LocationHit> search(String query, {int limit});
+
+  /// The city closest to the coordinates (degrees), or null when none is within
+  /// [maxKm].
+  NearestCity? nearest(double lat, double lon, {required double maxKm});
 }
 
 /// In-memory atlas backed by the bundled TSV, pre-sorted by population so a
@@ -101,6 +109,32 @@ class InMemoryAtlas implements Atlas {
       prefix.add(c);
     }
     return prefix;
+  }
+
+  static const double _earthRadiusKm = 6371;
+  static const double _radPerDeg = math.pi / 180;
+
+  @override
+  NearestCity? nearest(double lat, double lon, {required double maxKm}) {
+    LocationHit? best;
+    var bestKm = maxKm;
+    final cosLat = math.cos(lat * _radPerDeg);
+    for (final c in _entries) {
+      // The latitude difference alone is a lower bound on the distance, which
+      // rules out nearly every city without any trigonometry.
+      final dLat = (c.lat - lat) * _radPerDeg;
+      if (dLat.abs() * _earthRadiusKm > bestKm) continue;
+      // Haversine. sin² has period 180°, so ±180° longitude needs no unwrapping.
+      final sLat = math.sin(dLat / 2);
+      final sLon = math.sin((c.lon - lon) * _radPerDeg / 2);
+      final h =
+          sLat * sLat + cosLat * math.cos(c.lat * _radPerDeg) * sLon * sLon;
+      final km = 2 * _earthRadiusKm * math.asin(math.min(1, math.sqrt(h)));
+      if (km > bestKm || (km == bestKm && best != null)) continue;
+      best = c;
+      bestKm = km;
+    }
+    return best == null ? null : (city: best, km: bestKm);
   }
 }
 

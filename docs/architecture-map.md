@@ -3,7 +3,11 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-21 (swe-dashboard/158: a tab can be reset to its
+Last updated: 2026-12-23 (swe-dashboard/157: a hand-edited Lat/Lon clears the
+city, and the nearest city is shown with an offer to link its zone; see "City
+atlas" below).
+
+Earlier (swe-dashboard/158: a tab can be reset to its
 defaults, and a closed section is marked when it holds a changed setting; see
 "Persisted tab state" below).
 
@@ -480,7 +484,7 @@ Tabs access the engine two ways:
 | `astro_models.dart` | `AstroModelSettings` (nullable model fields + ΔT override in seconds + tidal acceleration; null = Default, follows the swisseph_rs default), `AstroModelField`, `AstroModelSettingsPrefCodec`, `label` extensions on the rs model enums. `resolved` fills Defaults from `const rs.AstroModels()`; `pinnedNonDefault` lists fields that differ from it. Enums persist by name; an unknown name decodes to Default. The rs enums are re-exported through `swe_constants.dart` (swe-dashboard/135). |
 | `timezone_offset.dart` | `TzOffset`, `TzWarning`, `resolveTzOffsetForLocal`, `resolveTzOffsetForInstant`, `ensureTimeZonesInitialized`, `describeTzWarnings` | The zone→offset resolver behind `package:timezone` (swe-dashboard/112). Pure, engine-free. Returns the offset *and* the confidence: `TzWarning.{preModern, lmt, gap, ambiguous}` (mean time is detected by a sub-minute offset, not just the `LMT` label). `resolveTzOffsetForLocal` treats a *wall time* as the anchor and detects DST gaps/folds by validity-around-the-transition; `resolveTzOffsetForInstant` maps a *UTC instant* (unambiguous, no gap/fold). |
 | `time_scale.dart` | `TimeScale` (ut1/tt/utc) — pure enum: which time scale the civil date/time is entered/displayed on (swetest `-ut`/`-t`/`-utc`). View-layer only, like `Calendar`; the Moment stays a UT1 JD. Threaded into `JdUtils.civilToJdUt`/`jdUtToCivil` (the scale-aware civil↔JD mapping), Context-owned via `ContextBarState.timeScale`. |
-| `context_provider.dart` | `ContextBarNotifier` — edits context, produces ContextBarState. Individual setters: setJd, setLocalCivil, setNow, setCalendar, setTimeScale, setUtcOffset, setLocation, setLatitude, setLongitude, setAltitude, setCityLabel, setOrigin, setAstroModels/resetAstroModels, etc. `setCalendar` re-renders the displayed date from the (canonical) jdUt. The date/time fields commit **civil (wall-clock) fields through `setLocalCivil`** (which owns the civil→Moment mapping and, when a zone is linked, re-derives the offset for those fields — see below); the JD field and `setNow` commit an **instant through `setJd`**. Also hosts `contextTzStatusProvider` — the derived trust status of the linked zone for the current Context (ADR-0001 projection), consumed by the UTC field. |
+| `context_provider.dart` | `ContextBarNotifier` — edits context, produces ContextBarState. Individual setters: setJd, setLocalCivil, setNow, setCalendar, setTimeScale, setUtcOffset, setLocation, setLatitude, setLongitude, setAltitude, setOrigin, setAstroModels/resetAstroModels, etc. `setCalendar` re-renders the displayed date from the (canonical) jdUt. The date/time fields commit **civil (wall-clock) fields through `setLocalCivil`** (which owns the civil→Moment mapping and, when a zone is linked, re-derives the offset for those fields — see below); the JD field and `setNow` commit an **instant through `setJd`**. Also hosts `contextTzStatusProvider` — the derived trust status of the linked zone for the current Context (ADR-0001 projection), consumed by the UTC field. |
 | `date_time_input.dart` | Shared helpers: fmtDate, fmtTime, fmtOffset, fmtCoord, parseDateFields, parseTimeFields, labeledField, dateTimeIconButton, showPreciseTimePicker, showInvalidEntry (the revert-and-report snackbar every context-bar entry field uses) |
 | `calc_context.dart` | `EffectiveContext` — merges context + flags into iflag, jdUt, lat, lon, alt, and resolves `userAyanId` against `userAyanamsasProvider` into the SE_SIDM_USER params (t0, value, `jdisut`) |
 | `user_ayanamsa.dart` | `UserAyanamsa` (id, optional name, t0, value, t0IsUt), `UserAyanamsaNotifier`/`userAyanamsasProvider`, `userAyanamsaLabel` (name or "User-defined N"), `resolveUserAyanamsa`, `UserAyanamsaListPrefCodec`. In core because the Ayanamsa tab and the context bar share one list (swe-dashboard/96). |
@@ -560,7 +564,8 @@ controller, focus node, and sync/commit logic.
 | `clock_selector.dart` | `ClockSelector` — output-clock dropdown (Standard/LMT/LAT; Standard uses the Context UTC offset, 0 = UT), drives `outputClockProvider` |
 | `time_scale_selector.dart` | `TimeScaleSelector` — time-scale dropdown (UT1/TT/UTC) for the civil time input; drives `ContextBarState.timeScale`. Tooltip surfaces the ΔT-vs-ephemeris consequence |
 | `context_jd_field.dart` | `ContextJdField` — Julian Day text input |
-| `context_location_field.dart` | `ContextLocationField(LocationFieldKind)` — lat/lon/alt fields, parameterized (the `city` kind is retired from the bar; see `location_search_field.dart`) |
+| `context_location_field.dart` | `ContextLocationField(LocationFieldKind)` — lat/lon/alt fields, parameterized. Commits only when its text differs from the (rounded) rendering, so a tab-through changes nothing; invalid or out-of-range text reverts with a message (swe-dashboard/157) |
+| `context_nearest_city_label.dart` | `ContextNearestCityLabel` — row beneath the time zone label: `Near <city> · N km`, plus a `Use <zone>` button when that zone is not the linked one; amber when the linked zone looks wrong. Watches `nearestCityProvider`; self-hides (swe-dashboard/157) |
 | `location_search_field.dart` | `LocationSearchField` — city autocomplete over the bundled gazetteer (`atlasProvider`); on select does one atomic `setLocation(lat, lon, cityLabel)`. `RawAutocomplete` with a floating overlay (not the inline dropdown of `StarSearchField`) so the field stays single-line in the IntrinsicHeight row; reuses `labeledField` |
 | `origin_selector.dart` | `OriginSelector` — geocentric/topocentric/helio dropdown |
 | `zodiac_ref_selector.dart` | `ZodiacRefSelector` — tropical/sidereal dropdown |
@@ -587,8 +592,17 @@ is the IANA zone fed to the derived-UTC-offset feature: `LocationSearchField`
 passes `hit.tz` to `setLocation(timeZoneId:)` (swe-dashboard/112).
 Bundled asset, so `atlasProvider` loads via `rootBundle` on every platform —
 unlike `starCatalogProvider`, which reads user-downloaded ephemeris files.
-Consumed only by `LocationSearchField`. No download tier by design (we don't host
-data files). GeoNames CC-BY 4.0 attribution lives on the config tab.
+Consumed by `LocationSearchField` and `nearestCityProvider`. GeoNames CC-BY 4.0
+attribution lives on the config tab.
+
+**Hand-edited coordinates (swe-dashboard/157):** `setLatitude`/`setLongitude`
+clear `cityLabel` and touch nothing else: not the Moment, the offset or the zone
+link. `nearest_city.dart` then projects `nearestCityProvider` from the Context
+and `Atlas.nearest` (100 km cutoff). It only suggests; linking the zone takes the
+button, which calls `setLocation` with the coordinates unchanged and so honours
+`anchorJd`. It is not automatic because the nearest city can be across a border,
+and an edit to a place must not move the Moment or replace a loaded chart's
+explicit offset.
 
 ## Shared tab widgets (lib/widgets/)
 
