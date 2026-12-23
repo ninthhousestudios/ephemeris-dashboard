@@ -56,9 +56,18 @@ class _LocationSearchFieldState extends ConsumerState<LocationSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(contextBarProvider, (_, _) {
+    ref.listen(contextBarProvider, (previous, next) {
       if (_selfUpdate) {
         _selfUpdate = false;
+        return;
+      }
+      // Clicking here straight from an edited Lat/Lon commits that edit on
+      // blur, when this field already has focus and [_sync] stands down. Drop
+      // the outdated label anyway, unless the user has started typing.
+      if (previous != null &&
+          previous.cityLabel != next.cityLabel &&
+          _controller.text == previous.cityLabel) {
+        _controller.text = next.cityLabel;
         return;
       }
       _sync();

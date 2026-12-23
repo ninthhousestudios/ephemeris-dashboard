@@ -313,23 +313,27 @@ class ContextBarNotifier extends StateNotifier<ContextBarState> {
     _save();
   }
 
+  /// Set the latitude by hand. The city label names the coordinates it came
+  /// with, so moving off them clears it (swe-dashboard/157).
+  ///
+  /// The Moment, the offset and any linked zone are left alone: a small move
+  /// off a city's centre is usually still in its zone, and an edit to a place
+  /// must not silently change the time.
   void setLatitude(double v) {
-    state = state.copyWith(latitude: v);
+    if (v == state.latitude) return;
+    state = state.copyWith(latitude: v, cityLabel: '');
     _save();
   }
 
+  /// Set the longitude by hand; clears the city label as [setLatitude] does.
   void setLongitude(double v) {
-    state = state.copyWith(longitude: v);
+    if (v == state.longitude) return;
+    state = state.copyWith(longitude: v, cityLabel: '');
     _save();
   }
 
   void setAltitude(double v) {
     state = state.copyWith(altitude: v);
-    _save();
-  }
-
-  void setCityLabel(String v) {
-    state = state.copyWith(cityLabel: v);
     _save();
   }
 
