@@ -281,7 +281,7 @@ String otherBodyName(int body, {Map<int, String> asteroidNames = const {}}) {
 // ── Providers ──
 
 List<OtherBodyResult> Function(Ephemeris, Moment) _otherBodiesCompute(Ref ref) {
-  final ctx = ref.watch(contextBarProvider);
+  final ctx = ref.watch(contextBarProvider.select((c) => c.observer));
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
   final asteroidNames = ref.watch(asteroidNamesProvider);

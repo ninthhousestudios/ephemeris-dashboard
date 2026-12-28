@@ -3,7 +3,10 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-28 (swe-dashboard/166: a full series is computed on
+Last updated: 2026-12-28 (swe-dashboard/167: series computes watch only the
+Context fields they use).
+
+Earlier (swe-dashboard/166: a full series is computed on
 request, with a live one-row preview until then; see ADR-0004).
 
 Earlier (swe-dashboard/144: user-defined ayanamshas can be
@@ -664,7 +667,10 @@ start). Since swe-dashboard/84 the wiring is three lines in three places:
 
 1. **Lift the compute binding** out of the single-Moment provider into a
    `_xCompute(ref)` returning `T Function(Ephemeris, Moment)`, so both modes
-   run the identical calculation.
+   run the identical calculation. Watch only the Context fields it uses
+   (`ContextBarState.observer`, or a `.select` record): watching the whole
+   Context lets a display-only edit discard a finished series. Add the tab to
+   `test/series_display_edits_test.dart`, which checks this.
 2. **Add `xSeriesProvider`** — one call to `seriesSteps(ref, AppTab.x.name,
    compute: () => _xCompute(ref))` (or `seriesStepsWithOverrides`), which is
    the kernel's, in `run_tab_calc.dart`. It owns the run/preview decision

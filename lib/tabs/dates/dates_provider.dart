@@ -304,7 +304,11 @@ DatesResult Function(Ephemeris, Moment) _datesCompute(
   Ref ref, {
   double? overrideJd,
 }) {
-  final ctx = ref.watch(contextBarProvider);
+  final ctx = ref.watch(
+    contextBarProvider.select(
+      (c) => (longitude: c.longitude, calendar: c.calendar),
+    ),
+  );
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
   return (eph, moment) => computeDates(

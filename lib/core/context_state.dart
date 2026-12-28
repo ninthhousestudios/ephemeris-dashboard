@@ -99,6 +99,17 @@ class ContextBarState {
   /// Unset fields follow the swisseph_rs defaults.
   final AstroModelSettings astroModels;
 
+  /// The observer fields a position compute reads. Selecting this instead of
+  /// watching the whole Context keeps a display-only edit (time scale,
+  /// relocation mode, city label) from discarding a finished series (ADR-0004).
+  ({Origin origin, double longitude, double latitude, double altitude})
+  get observer => (
+    origin: origin,
+    longitude: longitude,
+    latitude: latitude,
+    altitude: altitude,
+  );
+
   ContextBarState copyWith({
     double? utcOffset,
     double? jdUt,

@@ -75,7 +75,11 @@ HousesCalcResult computeHouses(
 }
 
 HousesCalcResult Function(Ephemeris, Moment) _housesCompute(Ref ref) {
-  final ctx = ref.watch(contextBarProvider);
+  final ctx = ref.watch(
+    contextBarProvider.select(
+      (c) => (latitude: c.latitude, longitude: c.longitude),
+    ),
+  );
   final swe = ref.read(sweProvider);
   final hsys = ref.watch(selectedHouseSystemProvider);
 

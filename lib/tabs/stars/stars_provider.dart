@@ -414,7 +414,7 @@ List<StarResult> Function(Ephemeris, Moment) _starsCompute(Ref ref) {
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
   final searchTerms = ref.watch(selectedStarsProvider);
-  final ctx = ref.watch(contextBarProvider);
+  final ctx = ref.watch(contextBarProvider.select((c) => c.observer));
 
   // House position: computed on card-toggle, or always in series mode where it
   // is a default quantity (swe-dashboard/58); one app-wide house system.

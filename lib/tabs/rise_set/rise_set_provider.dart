@@ -427,7 +427,16 @@ final riseSetResultProvider = Provider<CalcOutcome<List<RiseSetGroupResult>>>((
 /// snap keys off `moment.ut`, honouring the "Moment comes from the series step"
 /// invariant while still using the Context's UTC offset as a compute input.
 RiseSetResult Function(Ephemeris, Moment) _riseSetSeriesCompute(Ref ref) {
-  final ctx = ref.watch(contextBarProvider);
+  final ctx = ref.watch(
+    contextBarProvider.select(
+      (c) => (
+        utcOffset: c.utcOffset,
+        longitude: c.longitude,
+        latitude: c.latitude,
+        altitude: c.altitude,
+      ),
+    ),
+  );
   final flags = ref.watch(flagBarProvider);
   final targets = ref.watch(riseSetTargetsProvider);
   final atpress = ref.watch(riseSetAtpressProvider);

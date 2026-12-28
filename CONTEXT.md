@@ -87,12 +87,31 @@ The center the calculation is referred to — geocentric, topocentric (needs a
 The live projection of **Results** from the **Context** — Results are a pure
 function of the current Context and Flags, recomputed whenever either changes. No
 "stale" or "out of sync" state exists by construction. There is no explicit
-trigger (see ADR-0001).
-_Avoid_: treating a Calculation as a discrete button press or a "compute now" event.
+trigger (see ADR-0001), with one exception: a full **Series** is computed on
+request (ADR-0004).
+_Avoid_: treating a single-Moment Calculation as a discrete button press or a
+"compute now" event.
 
 **Result**:
 What a single tab produces from the current **Context** — its set of result fields
 or rows. One tab yields one Result, always reflecting the current Context.
+
+**Series**:
+One tab's **Calculation** repeated over evenly stepped **Moments**, starting at
+the Context's Moment, one row per step. On screen it is either a **Series
+Preview** or the outcome of a **Series Run**, never rows computed for other
+settings.
+
+**Series Preview**:
+The first row of a **Series**, recomputed live like any other **Result**. Shown
+until a run is requested, and again after any edit that changes what the series
+contains. An edit that only changes how values are displayed (time scale, number
+format, table layout) leaves a finished series in place.
+
+**Series Run**:
+The computation of every row of a **Series**, requested with Calculate or Enter.
+_Avoid_: calling the preview a run, or a finished series "stale" (it is replaced
+by the preview instead).
 
 ### Flags
 

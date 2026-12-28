@@ -347,7 +347,7 @@ PlanetResult _antiSunEarth(
 /// drift apart: series mode is the same calculation at N Moments, and nothing
 /// about it is allowed to differ.
 List<PlanetResult> Function(Ephemeris, Moment) _planetsCompute(Ref ref) {
-  final ctx = ref.watch(contextBarProvider);
+  final ctx = ref.watch(contextBarProvider.select((c) => c.observer));
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
   final bodies = ref.watch(bodySelectionProvider(BodySelection.planetsBodies));
@@ -373,7 +373,11 @@ List<PlanetResult> Function(Ephemeris, Moment) _planetsCompute(Ref ref) {
   final earthAsAntiSun =
       ctx.origin == Origin.geocentric &&
       !flags.isXyz &&
-      ref.watch(resolvedSignNamesProvider).scheme == SignScheme.humanDesign;
+      ref.watch(
+        resolvedSignNamesProvider.select(
+          (s) => s.scheme == SignScheme.humanDesign,
+        ),
+      );
 
   return (eph, moment) => computePlanets(
     eph: eph,

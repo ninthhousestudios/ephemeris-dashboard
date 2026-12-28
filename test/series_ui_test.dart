@@ -936,6 +936,33 @@ void main() {
       expect(container.read(seriesRunRequestProvider('planets')), 1);
     });
 
+    testWidgets('Enter in Step or Rows runs the series with the typed value', (
+      tester,
+    ) async {
+      final container = await pump(
+        tester,
+        const SeriesBar(tabId: 'planets'),
+        size: const Size(2400, 900),
+      );
+      container
+          .read(seriesSettingsProvider('planets').notifier)
+          .setEnabled(true);
+      await tester.pump();
+      // Step, then Rows, in the order the bar lays them out.
+      final fields = find.byType(TextField);
+      expect(fields, findsNWidgets(2));
+
+      await tester.enterText(fields.first, '7');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(container.read(seriesSettingsProvider('planets')).stepValue, 7);
+      expect(container.read(seriesRunRequestProvider('planets')), 1);
+
+      await tester.enterText(fields.last, '12');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(container.read(seriesSettingsProvider('planets')).rowCount, 12);
+      expect(container.read(seriesRunRequestProvider('planets')), 2);
+    });
+
     testWidgets('SeriesBar warns above the soft row cap', (tester) async {
       final container = await pump(
         tester,
