@@ -54,8 +54,11 @@ class SeriesSettingsNotifier extends StateNotifier<SeriesSettings>
   /// Switches unit, snapping the step value if the new unit cannot use it
   /// (2.5 Days is meaningful, 2.5 Months is not). Returns the value now in
   /// effect so the caller can keep its input field in agreement with it.
-  double setStepUnit(StepUnit unit) {
-    final value = unit.snapStepValue(state.stepValue);
+  ///
+  /// [typed] is a step value entered but not yet stored. It is judged by [unit]
+  /// alone, since the unit being left may refuse what the new one accepts.
+  double setStepUnit(StepUnit unit, {double? typed}) {
+    final value = unit.snapStepValue(typed ?? state.stepValue);
     _set(state.copyWith(stepUnit: unit, stepValue: value));
     return value;
   }

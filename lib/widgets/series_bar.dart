@@ -44,16 +44,24 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
   Timer? _stepValueDebounce;
   Timer? _rowCountDebounce;
 
+  /// Why the text in each field was not stored, or null when it was.
+  String? _stepValueError;
+  String? _rowCountError;
+
   static const _debounceDuration = Duration(milliseconds: 600);
 
   SeriesSettingsNotifier get _notifier =>
       ref.read(seriesSettingsProvider(widget.tabId).notifier);
 
   /// Runs the full series with what the fields say now, including a value typed
-  /// too recently for its debounce to have applied it.
+  /// too recently for its debounce to have applied it. A field holding a value
+  /// that cannot be used stops the run: the series would be computed from the
+  /// previous settings, which the bar no longer shows.
   void _calculate() {
-    _commitStepValue();
-    _commitRowCount();
+    // Both are committed before either is judged, so both errors show at once.
+    final stepValueStored = _commitStepValue();
+    final rowCountStored = _commitRowCount();
+    if (!stepValueStored || !rowCountStored) return;
     requestSeriesRun(ref.read, widget.tabId);
   }
 
@@ -77,6 +85,10 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
     _rowCountDebounce?.cancel();
     _stepValueController.text = _formatStepValue(_settings.stepValue);
     _rowCountController.text = '${_settings.rowCount}';
+    setState(() {
+      _stepValueError = null;
+      _rowCountError = null;
+    });
   }
 
   @override
@@ -93,27 +105,32 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
 
   void _onStepValueChanged(String text) {
     _stepValueDebounce?.cancel();
-    _stepValueDebounce = Timer(_debounceDuration, () {
-      final value = double.tryParse(text);
-      if (value != null) _notifier.setStepValue(value);
-    });
+    _stepValueDebounce = Timer(_debounceDuration, _commitStepValue);
+    if (_stepValueError != null) setState(() => _stepValueError = null);
   }
 
   /// Switching to a calendar unit can invalidate a step value that was fine
   /// for the previous one. The notifier snaps it and returns what it took, so
   /// the field never disagrees with the series it produced.
   void _onStepUnitChanged(StepUnit unit) {
-    final effective = _notifier.setStepUnit(unit);
+    // Text still waiting on its debounce, or refused under the old unit, is
+    // newer than the stored value. Any other text has been stored already.
+    final unstored =
+        (_stepValueDebounce?.isActive ?? false) || _stepValueError != null;
+    _stepValueDebounce?.cancel();
+    final effective = _notifier.setStepUnit(
+      unit,
+      typed: unstored ? double.tryParse(_stepValueController.text) : null,
+    );
     final text = _formatStepValue(effective);
     if (_stepValueController.text != text) _stepValueController.text = text;
+    if (_stepValueError != null) setState(() => _stepValueError = null);
   }
 
   void _onRowCountChanged(String text) {
     _rowCountDebounce?.cancel();
-    _rowCountDebounce = Timer(_debounceDuration, () {
-      final rows = int.tryParse(text);
-      if (rows != null) _notifier.setRowCount(rows);
-    });
+    _rowCountDebounce = Timer(_debounceDuration, _commitRowCount);
+    if (_rowCountError != null) setState(() => _rowCountError = null);
   }
 
   @override
@@ -164,6 +181,7 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
                     theme,
                     _stepValueController,
                     onChanged: _onStepValueChanged,
+                    hasError: _stepValueError != null,
                     signed: true,
                   ),
                   const SizedBox(width: 4),
@@ -185,6 +203,7 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
                     theme,
                     _rowCountController,
                     onChanged: _onRowCountChanged,
+                    hasError: _rowCountError != null,
                   ),
                 ],
                 if (widget.trailing != null) ...[
@@ -195,7 +214,14 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
             ),
           ),
         ),
-        if (settings.enabled) _warning(theme, settings),
+        // Below the bar rather than under the fields, which are too narrow to
+        // hold a sentence.
+        if (settings.enabled)
+          for (final message in [
+            _stepValueError,
+            _rowCountError ?? rowCountWarning(settings.rowCount),
+          ].nonNulls)
+            _message(theme, message),
       ],
     );
   }
@@ -213,11 +239,7 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
     );
   }
 
-  Widget _warning(ThemeData theme, SeriesSettings settings) {
-    // Only the row count can be out of bounds; the step value is gated on the
-    // way in and has no unusable-but-accepted range.
-    final message = rowCountWarning(settings.rowCount);
-    if (message == null) return const SizedBox.shrink();
+  Widget _message(ThemeData theme, String message) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: Row(
@@ -238,24 +260,48 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
     );
   }
 
-  void _commitStepValue() {
+  /// Stores the Step field's value, or shows why it cannot be used. Returns
+  /// whether it was stored.
+  bool _commitStepValue() {
     _stepValueDebounce?.cancel();
     final value = double.tryParse(_stepValueController.text);
-    if (value != null) _notifier.setStepValue(value);
+    final stored = value != null && _notifier.setStepValue(value);
+    final unit = _settings.stepUnit;
+    setState(() {
+      _stepValueError = stored
+          ? null
+          : unit.isCalendar
+          ? 'Step in ${unit.label} must be a whole number other than 0.'
+          : 'Step must be a number other than 0.';
+    });
+    return stored;
   }
 
-  void _commitRowCount() {
+  /// The Rows counterpart of [_commitStepValue].
+  bool _commitRowCount() {
     _rowCountDebounce?.cancel();
     final rows = int.tryParse(_rowCountController.text);
-    if (rows != null) _notifier.setRowCount(rows);
+    final stored = rows != null && _notifier.setRowCount(rows);
+    setState(() {
+      _rowCountError = stored
+          ? null
+          : 'Rows must be a whole number, 1 or more.';
+    });
+    return stored;
   }
 
   Widget _numberField(
     ThemeData theme,
     TextEditingController controller, {
     required ValueChanged<String> onChanged,
+    required bool hasError,
     bool signed = false,
   }) {
+    final errorBorder = hasError
+        ? OutlineInputBorder(
+            borderSide: BorderSide(color: theme.colorScheme.error),
+          )
+        : null;
     // Floored so the box lands on a whole pixel at fractional zoom.
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
     return SizedBox(
@@ -265,10 +311,15 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
         onChanged: onChanged,
         onSubmitted: (_) => _calculate(),
         style: theme.textTheme.bodySmall,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          border: OutlineInputBorder(),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 6,
+          ),
+          border: const OutlineInputBorder(),
+          enabledBorder: errorBorder,
+          focusedBorder: errorBorder,
         ),
         keyboardType: TextInputType.numberWithOptions(
           decimal: signed,

@@ -963,6 +963,136 @@ void main() {
       expect(container.read(seriesRunRequestProvider('planets')), 2);
     });
 
+    group('a value the series cannot use', () {
+      const stepError = 'Step must be a number other than 0.';
+      const monthsError = 'Step in Months must be a whole number other than 0.';
+      const rowsError = 'Rows must be a whole number, 1 or more.';
+
+      Future<ProviderContainer> pumpBar(
+        WidgetTester tester, {
+        StepUnit unit = StepUnit.days,
+      }) async {
+        final container = await pump(
+          tester,
+          const SeriesBar(tabId: 'planets'),
+          size: const Size(2400, 900),
+        );
+        container.read(seriesSettingsProvider('planets').notifier)
+          ..setEnabled(true)
+          ..setStepUnit(unit);
+        await tester.pump();
+        return container;
+      }
+
+      final step = find.byType(TextField).first;
+      final rows = find.byType(TextField).last;
+
+      for (final (field, text, unit, error) in [
+        (step, '', StepUnit.days, stepError),
+        (step, '-', StepUnit.days, stepError),
+        (step, '0', StepUnit.days, stepError),
+        (step, '2.5', StepUnit.months, monthsError),
+        (rows, '', StepUnit.days, rowsError),
+        (rows, '1.5', StepUnit.days, rowsError),
+        (rows, '0', StepUnit.days, rowsError),
+      ]) {
+        final name = field == step ? 'Step' : 'Rows';
+        testWidgets('$name "$text" in ${unit.label} stops the run', (
+          tester,
+        ) async {
+          final container = await pumpBar(tester, unit: unit);
+
+          await tester.enterText(field, text);
+          await tester.tap(find.text('Calculate'));
+          await tester.pump();
+          expect(container.read(seriesRunRequestProvider('planets')), 0);
+          expect(find.text(error), findsOneWidget);
+
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pump();
+          expect(container.read(seriesRunRequestProvider('planets')), 0);
+          expect(find.text(error), findsOneWidget);
+
+          await tester.enterText(field, '3');
+          await tester.pump();
+          expect(find.text(error), findsNothing);
+          await tester.tap(find.text('Calculate'));
+          expect(container.read(seriesRunRequestProvider('planets')), 1);
+        });
+      }
+
+      testWidgets('both fields report at once', (tester) async {
+        await pumpBar(tester);
+        await tester.enterText(step, '0');
+        await tester.enterText(rows, '');
+        await tester.tap(find.text('Calculate'));
+        await tester.pump();
+        expect(find.text(stepError), findsOneWidget);
+        expect(find.text(rowsError), findsOneWidget);
+      });
+
+      testWidgets('a refused step is taken by a unit that accepts it', (
+        tester,
+      ) async {
+        final container = await pumpBar(tester, unit: StepUnit.months);
+        await tester.enterText(step, '2.5');
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(monthsError), findsOneWidget);
+
+        await tester.tap(find.text('Days'));
+        await tester.pump();
+        expect(find.text(monthsError), findsNothing);
+        expect(
+          container.read(seriesSettingsProvider('planets')).stepValue,
+          2.5,
+        );
+        expect(find.widgetWithText(TextField, '2.5'), findsOneWidget);
+      });
+
+      testWidgets('is reported without waiting for Calculate', (tester) async {
+        await pumpBar(tester);
+        await tester.enterText(step, '0');
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(stepError), findsOneWidget);
+      });
+    });
+
+    for (final (from, typed, to, expected) in [
+      (StepUnit.days, '5', StepUnit.months, 5.0),
+      // Refused by the unit being left, accepted by the new one.
+      (StepUnit.months, '2.5', StepUnit.days, 2.5),
+      (StepUnit.days, '2.4', StepUnit.months, 2.0),
+      // Nothing usable was typed, so the stored value stays.
+      (StepUnit.days, '', StepUnit.months, 1.0),
+    ]) {
+      testWidgets(
+        'Step "$typed" typed just before ${from.label} becomes ${to.label}',
+        (tester) async {
+          final container = await pump(
+            tester,
+            const SeriesBar(tabId: 'planets'),
+            size: const Size(2400, 900),
+          );
+          container.read(seriesSettingsProvider('planets').notifier)
+            ..setEnabled(true)
+            ..setStepUnit(from);
+          await tester.pump();
+
+          final step = find.byType(TextField).first;
+          await tester.enterText(step, typed);
+          await tester.tap(find.text(to.label));
+          // Past the debounce the typing started.
+          await tester.pump(const Duration(seconds: 1));
+
+          final settings = container.read(seriesSettingsProvider('planets'));
+          expect(settings.stepUnit, to);
+          expect(settings.stepValue, expected);
+          final shown = tester.widget<TextField>(step).controller!.text;
+          expect(double.parse(shown), expected);
+        },
+      );
+    }
+
     testWidgets('SeriesBar warns above the soft row cap', (tester) async {
       final container = await pump(
         tester,
