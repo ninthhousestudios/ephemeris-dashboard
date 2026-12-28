@@ -71,20 +71,34 @@ class SeriesSettingsNotifier extends StateNotifier<SeriesSettings>
 
   void setLayout(SeriesLayout layout) => _set(state.copyWith(layout: layout));
 
-  void setLabelVisible(String label, bool visible) {
-    final hidden = {...state.hiddenLabels};
-    if (visible) {
-      hidden.remove(label);
-    } else {
-      hidden.add(label);
-    }
-    _set(state.copyWith(hiddenLabels: hidden));
+  void setLabelVisible(String label, bool visible) =>
+      setLabelsVisible([label], visible);
+
+  /// Shows or hides several quantities as one edit. An edit that changes
+  /// nothing is dropped: replacing the set returns the series to its preview.
+  void setLabelsVisible(Iterable<String> labels, bool visible) {
+    final changed = labels.where((l) => state.showsLabel(l) != visible).toSet();
+    if (changed.isEmpty) return;
+    _set(
+      state.copyWith(
+        hiddenLabels: visible
+            ? state.hiddenLabels.difference(changed)
+            : state.hiddenLabels.union(changed),
+      ),
+    );
   }
 }
 
-/// Whether [tabId]'s series is a recompute the user just asked for and that has
-/// not yet started — set true by the series controls when they trigger a run,
-/// cleared by the view once its "Calculating…" placeholder has painted.
+/// Counts the full runs asked for on [tabId]'s series (ADR-0004). A count not
+/// seen before is what lets [seriesSteps] compute every row; without one it
+/// computes the preview row.
+final seriesRunRequestProvider = StateProvider.family<int, String>(
+  (ref, tabId) => 0,
+);
+
+/// Whether [tabId]'s series has a full run that was asked for and has not yet
+/// started: set by [requestSeriesRun], cleared by the view once its
+/// "Calculating…" placeholder has painted.
 ///
 /// It gates [seriesSteps]: while set, the step loop is skipped and the series
 /// reports no rows, so the run lands one frame *after* the placeholder rather
@@ -95,6 +109,16 @@ class SeriesSettingsNotifier extends StateNotifier<SeriesSettings>
 final seriesCalculatingProvider = StateProvider.family<bool, String>(
   (ref, tabId) => false,
 );
+
+/// Asks for every row of [tabId]'s series. [read] is a `ref.read` or a
+/// `container.read`.
+void requestSeriesRun(
+  T Function<T>(ProviderListenable<T> provider) read,
+  String tabId,
+) {
+  read(seriesCalculatingProvider(tabId).notifier).state = true;
+  read(seriesRunRequestProvider(tabId).notifier).update((n) => n + 1);
+}
 
 /// Per-tab series settings, keyed by `TabDescriptor.id`.
 ///

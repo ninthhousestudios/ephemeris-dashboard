@@ -21,7 +21,8 @@ class QuantityPicker extends StatelessWidget {
 
   final List<String> labels;
   final Set<String> hiddenLabels;
-  final void Function(String label, bool visible) onVisibilityChanged;
+  final void Function(Iterable<String> labels, bool visible)
+  onVisibilityChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -38,14 +39,30 @@ class QuantityPicker extends StatelessWidget {
         child: Row(
           children: [
             Text('Quantities ', style: labelStyle),
-            const SizedBox(width: 4),
+            for (final (title, visible) in const [
+              ('All', true),
+              ('None', false),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: ActionChip(
+                  label: Text(title),
+                  onPressed: () => onVisibilityChanged(labels, visible),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            SizedBox(
+              height: 24,
+              child: VerticalDivider(width: 16, color: theme.dividerColor),
+            ),
             ...labels.map(
               (label) => Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: FilterChip(
                   label: Text(label),
                   selected: !hiddenLabels.contains(label),
-                  onSelected: (visible) => onVisibilityChanged(label, visible),
+                  onSelected: (visible) =>
+                      onVisibilityChanged([label], visible),
                   visualDensity: VisualDensity.compact,
                 ),
               ),

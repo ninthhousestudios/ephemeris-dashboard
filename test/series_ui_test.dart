@@ -15,6 +15,7 @@ import 'package:swe_dashboard/core/calculation/series_settings.dart';
 import 'package:swe_dashboard/core/calculation/series_settings_provider.dart';
 import 'package:swe_dashboard/core/calculation/series_spec.dart';
 import 'package:swe_dashboard/core/calculation/series_table.dart';
+import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/export_service.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/widgets/quantity_picker.dart';
@@ -738,10 +739,25 @@ void main() {
       expect(notifications, 0);
     });
 
-    test('enabled runs the compute once per row, at stepping Moments', () {
+    /// A run request, without the placeholder frame a view would clear.
+    void requestRun() => container
+        .read(seriesRunRequestProvider('planets').notifier)
+        .update((n) => n + 1);
+
+    test('enabled computes the first row alone until a run is asked for', () {
       notifier()
         ..setEnabled(true)
         ..setRowCount(3);
+
+      expect(container.read(stepsProvider), hasLength(1));
+      expect(computeCalls, 1);
+    });
+
+    test('a run computes every row, at stepping Moments', () {
+      notifier()
+        ..setEnabled(true)
+        ..setRowCount(3);
+      requestRun();
 
       final steps = container.read(stepsProvider);
 
@@ -752,32 +768,57 @@ void main() {
       expect(uts[2] - uts[1], closeTo(1.0, 1e-9));
     });
 
-    test('a display-only settings edit does not recompute the series', () {
+    test('a layout change keeps the computed series', () {
       notifier()
         ..setEnabled(true)
         ..setRowCount(2);
+      requestRun();
       final first = container.read(stepsProvider);
-      final callsAfterFirst = factoryCalls;
 
-      notifier()
-        ..setLabelVisible('Longitude', false)
-        ..setLayout(SeriesLayout.horizontal);
+      notifier().setLayout(SeriesLayout.vertical);
 
       expect(identical(container.read(stepsProvider), first), isTrue);
-      expect(factoryCalls, callsAfterFirst);
       expect(computeCalls, 2);
     });
 
-    test('an edit to the shape of the series does recompute it', () {
+    test('hiding a quantity returns to the preview, a no-op edit does not', () {
       notifier()
         ..setEnabled(true)
         ..setRowCount(2);
-      container.read(stepsProvider);
+      requestRun();
+      expect(container.read(stepsProvider), hasLength(2));
 
-      notifier().setRowCount(4);
-      expect(container.read(stepsProvider), hasLength(4));
+      notifier().setLabelsVisible(['Longitude', 'Latitude'], true);
+      expect(container.read(stepsProvider), hasLength(2));
+
+      notifier().setLabelVisible('Latitude', false);
+      expect(container.read(stepsProvider), hasLength(1));
+    });
+
+    test('a Context change returns to the preview, at the new Moment', () {
+      notifier()
+        ..setEnabled(true)
+        ..setRowCount(2);
+      requestRun();
+      expect(container.read(stepsProvider), hasLength(2));
+
+      container.read(contextBarProvider.notifier).setJd(2451545.0);
+      final steps = container.read(stepsProvider);
+      expect(steps, hasLength(1));
+      expect((steps.single.$2 as CalcOk<double>).value, 2451545.0);
+    });
+
+    test('an edit to the shape needs a new run', () {
+      notifier()
+        ..setEnabled(true)
+        ..setRowCount(2);
+      requestRun();
+      expect(container.read(stepsProvider), hasLength(2));
 
       notifier().setStepUnit(StepUnit.months);
+      expect(container.read(stepsProvider), hasLength(1));
+
+      requestRun();
       final monthly = container.read(stepsProvider);
       expect(
         (monthly[1].$2 as CalcOk<double>).value -
@@ -796,6 +837,7 @@ void main() {
       Widget child, {
       Size size = const Size(400, 800),
       double textScale = 1.0,
+      int? rowCount,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
@@ -813,6 +855,11 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      if (rowCount != null) {
+        container
+            .read(seriesSettingsProvider('planets').notifier)
+            .setRowCount(rowCount);
+      }
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -860,11 +907,33 @@ void main() {
         ..setStepValue(2.4);
       await tester.pump();
 
+      await tester.ensureVisible(find.text('Months'));
+      await tester.pump();
       await tester.tap(find.text('Months'));
       await tester.pump();
 
       expect(container.read(seriesSettingsProvider('planets')).stepValue, 2.0);
       expect(find.widgetWithText(TextField, '2'), findsOneWidget);
+    });
+
+    testWidgets('Calculate applies a value still being typed', (tester) async {
+      final container = await pump(
+        tester,
+        const SeriesBar(tabId: 'planets'),
+        // Wide enough that focusing Rows does not scroll the button away.
+        size: const Size(2400, 900),
+      );
+      container
+          .read(seriesSettingsProvider('planets').notifier)
+          .setEnabled(true);
+      await tester.pump();
+
+      await tester.enterText(find.widgetWithText(TextField, '30'), '12');
+      expect(container.read(seriesSettingsProvider('planets')).rowCount, 30);
+      await tester.tap(find.text('Calculate'));
+
+      expect(container.read(seriesSettingsProvider('planets')).rowCount, 12);
+      expect(container.read(seriesRunRequestProvider('planets')), 1);
     });
 
     testWidgets('SeriesBar warns above the soft row cap', (tester) async {
@@ -1098,6 +1167,7 @@ void main() {
         tester,
         SeriesView(tabId: 'planets', steps: steps),
         size: const Size(1400, 900),
+        rowCount: 1,
       );
 
       await tester.tap(find.byIcon(Icons.arrow_drop_down));
@@ -1144,6 +1214,7 @@ void main() {
         tester,
         SeriesView(tabId: 'planets', steps: steps),
         size: const Size(1400, 900),
+        rowCount: 1,
       );
 
       // Default layout is horizontal: the Moment is the row identifier and the
@@ -1182,6 +1253,7 @@ void main() {
         tester,
         SeriesView(tabId: 'planets', steps: steps),
         size: const Size(1400, 900),
+        rowCount: 1,
       );
       container
           .read(seriesSettingsProvider('planets').notifier)

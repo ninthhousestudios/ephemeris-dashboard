@@ -16,7 +16,7 @@ import '../core/jd_utils.dart';
 import '../core/swe_utils_provider.dart';
 
 /// Series-mode controls for one tab: the mode toggle, and — once on — the
-/// start Moment, step size and row count.
+/// Calculate button, start Moment, step size and row count.
 ///
 /// Tab-agnostic: it takes a [tabId] (`TabDescriptor.id`) and nothing else, so
 /// every eligible tab wires it in the same one line.
@@ -49,11 +49,13 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
   SeriesSettingsNotifier get _notifier =>
       ref.read(seriesSettingsProvider(widget.tabId).notifier);
 
-  /// Flags the pending run so the view shows "Calculating…" for a frame before
-  /// the synchronous step loop starts. Called only when a control actually
-  /// changes the series, so an unchanged re-entry does not force a needless run.
-  void _markCalculating() =>
-      ref.read(seriesCalculatingProvider(widget.tabId).notifier).state = true;
+  /// Runs the full series with what the fields say now, including a value typed
+  /// too recently for its debounce to have applied it.
+  void _calculate() {
+    _commitStepValue();
+    _commitRowCount();
+    requestSeriesRun(ref.read, widget.tabId);
+  }
 
   SeriesSettings get _settings =>
       ref.read(seriesSettingsProvider(widget.tabId));
@@ -93,37 +95,25 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
     _stepValueDebounce?.cancel();
     _stepValueDebounce = Timer(_debounceDuration, () {
       final value = double.tryParse(text);
-      if (value != null) _applyStepValue(value);
+      if (value != null) _notifier.setStepValue(value);
     });
-  }
-
-  void _applyStepValue(double value) {
-    final changed = value != _settings.stepValue;
-    if (_notifier.setStepValue(value) && changed) _markCalculating();
   }
 
   /// Switching to a calendar unit can invalidate a step value that was fine
   /// for the previous one. The notifier snaps it and returns what it took, so
   /// the field never disagrees with the series it produced.
   void _onStepUnitChanged(StepUnit unit) {
-    final changed = unit != _settings.stepUnit;
     final effective = _notifier.setStepUnit(unit);
     final text = _formatStepValue(effective);
     if (_stepValueController.text != text) _stepValueController.text = text;
-    if (changed) _markCalculating();
   }
 
   void _onRowCountChanged(String text) {
     _rowCountDebounce?.cancel();
     _rowCountDebounce = Timer(_debounceDuration, () {
       final rows = int.tryParse(text);
-      if (rows != null) _applyRowCount(rows);
+      if (rows != null) _notifier.setRowCount(rows);
     });
-  }
-
-  void _applyRowCount(int rows) {
-    final changed = rows != _settings.rowCount;
-    if (_notifier.setRowCount(rows) && changed) _markCalculating();
   }
 
   @override
@@ -149,20 +139,21 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
                   label: const Text('Series'),
                   avatar: const Icon(Icons.timeline, size: 16),
                   selected: settings.enabled,
-                  // Flag the first run so the placeholder shows; disabling
-                  // clears the flag rather than leaving it armed.
-                  onSelected: (on) {
-                    ref
-                            .read(
-                              seriesCalculatingProvider(widget.tabId).notifier,
-                            )
-                            .state =
-                        on;
-                    _notifier.setEnabled(on);
-                  },
+                  onSelected: _notifier.setEnabled,
                   visualDensity: VisualDensity.compact,
                 ),
                 if (settings.enabled) ...[
+                  const SizedBox(width: 8),
+                  // Ahead of the settings it applies: the row scrolls, and at
+                  // its end the button would start out of sight.
+                  FilledButton.icon(
+                    onPressed: _calculate,
+                    icon: const Icon(Icons.play_arrow, size: 16),
+                    label: const Text('Calculate'),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
                   const SizedBox(width: 12),
                   Text('From ', style: labelStyle),
                   Text(_startLabel(), style: theme.textTheme.bodySmall),
@@ -173,7 +164,6 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
                     theme,
                     _stepValueController,
                     onChanged: _onStepValueChanged,
-                    onCommit: _commitStepValue,
                     signed: true,
                   ),
                   const SizedBox(width: 4),
@@ -195,7 +185,6 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
                     theme,
                     _rowCountController,
                     onChanged: _onRowCountChanged,
-                    onCommit: _commitRowCount,
                   ),
                 ],
                 if (widget.trailing != null) ...[
@@ -252,20 +241,19 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
   void _commitStepValue() {
     _stepValueDebounce?.cancel();
     final value = double.tryParse(_stepValueController.text);
-    if (value != null) _applyStepValue(value);
+    if (value != null) _notifier.setStepValue(value);
   }
 
   void _commitRowCount() {
     _rowCountDebounce?.cancel();
     final rows = int.tryParse(_rowCountController.text);
-    if (rows != null) _applyRowCount(rows);
+    if (rows != null) _notifier.setRowCount(rows);
   }
 
   Widget _numberField(
     ThemeData theme,
     TextEditingController controller, {
     required ValueChanged<String> onChanged,
-    required VoidCallback onCommit,
     bool signed = false,
   }) {
     // Floored so the box lands on a whole pixel at fractional zoom.
@@ -275,7 +263,7 @@ class _SeriesBarState extends ConsumerState<SeriesBar> {
       child: TextField(
         controller: controller,
         onChanged: onChanged,
-        onSubmitted: (_) => onCommit(),
+        onSubmitted: (_) => _calculate(),
         style: theme.textTheme.bodySmall,
         decoration: const InputDecoration(
           isDense: true,

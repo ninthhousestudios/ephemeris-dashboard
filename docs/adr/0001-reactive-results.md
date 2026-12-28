@@ -4,6 +4,8 @@ status: accepted
 
 # Results are a reactive projection of the Context (no explicit Calculate trigger)
 
+_Narrowed by ADR-0004: a full time series is computed on request._
+
 **Results are a pure function of the Context (Moment, Location, frame) and Flags,
 recomputed automatically whenever either changes.** There is no Calculate button,
 no activation gate, and no "stale / out of sync" state — by construction, the

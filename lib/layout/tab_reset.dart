@@ -4,7 +4,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/calculation/series_settings_provider.dart';
 import '../core/resettable.dart';
 import 'tab_descriptor.dart';
 
@@ -23,11 +22,6 @@ void Function() resetTab(ProviderContainer container, TabDescriptor tab) {
   return () {
     for (final undo in undos) {
       undo();
-    }
-    // A series coming back runs behind its "Calculating…" placeholder, as it
-    // does when the series controls turn it on.
-    if (container.read(seriesSettingsProvider(tab.id)).enabled) {
-      container.read(seriesCalculatingProvider(tab.id).notifier).state = true;
     }
     refreshFields();
   };

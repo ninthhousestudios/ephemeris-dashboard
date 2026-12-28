@@ -14,6 +14,7 @@
 
 ### Changed
 
+- **Series:** A series is now calculated when you press Calculate, not on every change. Until then its first row is shown as a live preview, so you can set up bodies, options and quantities without waiting. Quantities have All and None buttons
 - **System font size:** The app now follows the font size set in your system settings, and its own zoom applies on top of that. The two together stop at 200%
 - **The app now ships .se3 files** instead of .se1, for the same years (-5400 to 5400). An update adds them next to the .se1 files the app installed before, which it then no longer reads. Years for which you have .se1 files of your own are left alone, and the manager recommends the .se3 there
 - App updates no longer overwrite ephemeris files you downloaded or imported (Android, iOS, macOS)

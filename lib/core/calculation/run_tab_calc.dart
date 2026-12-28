@@ -170,7 +170,7 @@ List<(Moment, CalcOutcome<T>)> _runTabCalcSeries<T>(
     spec = settings.specFrom(Moment.fromUt(jdUt, runner.eph), calendar);
   } on SweException catch (e) {
     return List.generate(
-      settings.rowCount.clamp(1, seriesHardRowCap),
+      settings.effectiveRowCount,
       (_) => (_unbuiltMoment, _calcError<T>(e)),
     );
   }
@@ -263,22 +263,37 @@ List<(Moment, CalcOutcome<T>)> seriesStepsWithOverrides<T>(
   ),
 );
 
-/// Shared gate of the two series-provider entry points.
+/// The last run request each tab's series has served, so that a re-evaluation
+/// can tell a new request from a changed input. Written only by [_seriesSteps].
+class _ServedRun {
+  int request = 0;
+}
+
+final _servedRunProvider = Provider.family<_ServedRun, String>(
+  (ref, tabId) => _ServedRun(),
+);
+
+/// Shared gate of the two series-provider entry points, and the one place that
+/// decides between the full series and its preview (ADR-0004).
 ///
-/// The watch/read split is the subtle part, and the reason this lives in one
-/// place: only the four fields that *shape* the series are watched, while the
-/// settings are then read whole. Hiding a quantity or switching the export
-/// layout writes to the same [SeriesSettings] object, and watching it whole
-/// would recompute the entire series for a display-only edit.
+/// The full series is computed only by the evaluation that follows a run
+/// request. Any other evaluation means an input changed, and yields the first
+/// row alone: a live preview, never rows computed for different settings.
+/// Whatever [run] watches is therefore an input with nothing to declare.
+///
+/// The settings are watched field by field because the layout is stored with
+/// them and must not discard a computed series. The hidden quantities are
+/// watched although the steps do not depend on them: redrawing the full table
+/// for each one costs more than computing it.
 List<(Moment, CalcOutcome<T>)> _seriesSteps<T>(
   Ref ref,
   String tabId,
   List<(Moment, CalcOutcome<T>)> Function(SeriesSettings settings) run,
 ) {
   ref.watch(
-    seriesSettingsProvider(
-      tabId,
-    ).select((s) => (s.enabled, s.stepValue, s.stepUnit, s.rowCount)),
+    seriesSettingsProvider(tabId).select(
+      (s) => (s.enabled, s.stepValue, s.stepUnit, s.rowCount, s.hiddenLabels),
+    ),
   );
   final settings = ref.read(seriesSettingsProvider(tabId));
   // `const`, not `[]`: the empty list is canonicalised, so a provider that
@@ -286,11 +301,15 @@ List<(Moment, CalcOutcome<T>)> _seriesSteps<T>(
   // one and Riverpod notifies nobody. A fresh `[]` is never `==` to the last
   // one, and every step edit made while the series is off would rebuild the tab.
   if (!settings.enabled) return const [];
-  // A run the user just triggered is held back one frame (same canonical empty
-  // list as the disabled case) so the view can paint its "Calculating…"
-  // placeholder before the synchronous step loop blocks the isolate. The flag is
-  // set by the series controls and cleared by the view once the placeholder is
-  // up; see [seriesCalculatingProvider].
+  // A requested run is held back one frame (same canonical empty list as the
+  // disabled case) so the view can paint its "Calculating…" placeholder before
+  // the synchronous step loop blocks the isolate; see
+  // [seriesCalculatingProvider].
   if (ref.watch(seriesCalculatingProvider(tabId))) return const [];
+
+  final request = ref.watch(seriesRunRequestProvider(tabId));
+  final served = ref.read(_servedRunProvider(tabId));
+  if (request == served.request) return run(settings.copyWith(rowCount: 1));
+  served.request = request;
   return run(settings);
 }

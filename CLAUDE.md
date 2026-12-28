@@ -32,7 +32,7 @@ This app supports browser-style zoom via `MediaQuery.textScalerOf`. All UI must 
 
 ## Key Architecture Decisions
 
-1. **Reactive projection (ADR-0001)** — Results are a pure function of the Context and Flags, recomputed on change. No explicit Calculate button, no staleness.
+1. **Reactive projection (ADR-0001)** — Results are a pure function of the Context and Flags, recomputed on change. No explicit Calculate button, no staleness. Exception (ADR-0004): a full time series is computed on Calculate; until then, and after any change to its inputs, its first row is shown live.
 2. **Stateless engine (ADR-0002)** — `RustEph` wraps `rs.Ephemeris` with adapter-local config; no process-wide C globals. Config changes rebuild the engine instance.
 3. **Locked Flags** (formerly "auto-managed flags") — sidereal, topocentric, helio, bary, ephe-source flags are a pure function of the Context; the context bar owns them (shown as disabled chips with lock icon)
 4. **Flag bar uses `ref.listen`** (not `ref.watch` in notifier) for auto-linking to avoid infinite loops

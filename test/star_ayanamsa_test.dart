@@ -431,6 +431,9 @@ void main() {
         stepValue: 40,
         rowCount: 5,
       );
+      container
+          .read(seriesRunRequestProvider(AppTab.ayanamsa.name).notifier)
+          .state++;
       final rows = container.read(ayanamsaSeriesProvider);
       expect(rows, hasLength(5));
       for (final (moment, outcome) in rows) {

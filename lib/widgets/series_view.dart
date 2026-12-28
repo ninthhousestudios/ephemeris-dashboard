@@ -56,7 +56,7 @@ class SeriesView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A run the user just triggered shows a placeholder for one frame before the
+    // A run the user just asked for shows a placeholder for one frame before the
     // synchronous step loop starts (see [seriesCalculatingProvider]); the steps
     // are empty until then, so there is nothing else worth building.
     if (ref.watch(seriesCalculatingProvider(tabId))) {
@@ -66,6 +66,9 @@ class SeriesView extends ConsumerWidget {
     final settings = ref.watch(seriesSettingsProvider(tabId));
     final notifier = ref.read(seriesSettingsProvider(tabId).notifier);
     final table = buildSeriesTable(steps, hiddenLabels: settings.hiddenLabels);
+    // Until a full run, the series is its first row alone (ADR-0004). A series
+    // of one row has nothing further to calculate.
+    final isPreview = steps.length == 1 && settings.effectiveRowCount > 1;
 
     final scale = ref.watch(contextBarProvider.select((s) => s.timeScale));
     final columnTitle = momentColumnTitle ?? 'Date/Time (${scale.label})';
@@ -113,11 +116,11 @@ class SeriesView extends ConsumerWidget {
               child: QuantityPicker(
                 labels: seriesFieldLabels(steps),
                 hiddenLabels: settings.hiddenLabels,
-                onVisibilityChanged: notifier.setLabelVisible,
+                onVisibilityChanged: notifier.setLabelsVisible,
               ),
             ),
             ExportButton.variants(
-              hasResults: !table.isEmpty,
+              hasResults: !table.isEmpty && !isPreview,
               variants: [
                 for (final layout in SeriesLayout.values)
                   ExportVariant(
@@ -133,7 +136,9 @@ class SeriesView extends ConsumerWidget {
               onSelected: (index) =>
                   notifier.setLayout(SeriesLayout.values[index]),
               filenameStem: filenameStem ?? seriesFilenameStem(tabId, steps),
-              disabledTooltip: 'Export disabled: no series rows',
+              disabledTooltip: isPreview
+                  ? 'Export disabled: press Calculate first'
+                  : 'Export disabled: no series rows',
             ),
           ],
         ),
@@ -141,6 +146,17 @@ class SeriesView extends ConsumerWidget {
           alignment: AlignmentDirectional.centerStart,
           child: MissingFileDownload(filenames: neededFiles),
         ),
+        if (isPreview)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: Text(
+              'Preview: 1 of ${settings.effectiveRowCount} rows. '
+              'Press Calculate for the full series.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         SeriesGrid(
           table: table,
           momentLabel: momentLabel,

@@ -50,6 +50,9 @@ class SeriesSettings {
   /// translates a value found under only the old key.
   final SeriesLayout layout;
 
+  /// Rows a full run produces, after the hard cap.
+  int get effectiveRowCount => rowCount.clamp(1, seriesHardRowCap);
+
   bool showsLabel(String label) => !hiddenLabels.contains(label);
 
   /// The series to compute from [start], which is the Context Moment, stepping
