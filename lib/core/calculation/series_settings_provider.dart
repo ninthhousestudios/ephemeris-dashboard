@@ -71,10 +71,7 @@ class SeriesSettingsNotifier extends StateNotifier<SeriesSettings>
 
   void setLayout(SeriesLayout layout) => _set(state.copyWith(layout: layout));
 
-  void setLabelVisible(String label, bool visible) =>
-      setLabelsVisible([label], visible);
-
-  /// Shows or hides several quantities as one edit. An edit that changes
+  /// Shows or hides quantities, as one edit. An edit that changes
   /// nothing is dropped: replacing the set returns the series to its preview.
   void setLabelsVisible(Iterable<String> labels, bool visible) {
     final changed = labels.where((l) => state.showsLabel(l) != visible).toSet();

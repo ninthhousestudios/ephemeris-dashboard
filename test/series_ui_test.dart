@@ -565,7 +565,7 @@ void main() {
 
     test('quantities default visible; hiding is what is persisted', () async {
       expect(read('planets').showsLabel('Latitude'), isTrue);
-      notifier('planets').setLabelVisible('Latitude', false);
+      notifier('planets').setLabelsVisible(['Latitude'], false);
       expect(read('planets').showsLabel('Latitude'), isFalse);
 
       // A fresh container over the same prefs sees the same settings.
@@ -791,7 +791,7 @@ void main() {
       notifier().setLabelsVisible(['Longitude', 'Latitude'], true);
       expect(container.read(stepsProvider), hasLength(2));
 
-      notifier().setLabelVisible('Latitude', false);
+      notifier().setLabelsVisible(['Latitude'], false);
       expect(container.read(stepsProvider), hasLength(1));
     });
 
