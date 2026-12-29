@@ -63,15 +63,22 @@ const _kCustomPathKey = 'ephe.customPath';
 ///
 /// Not on Android: the engine opens files by path, and scoped storage does not
 /// let the app read other apps' files that way, whatever folder is picked.
-bool get customEpheDirSupported =>
-    defaultTargetPlatform != TargetPlatform.android;
+///
+/// Not on iOS: access to a folder outside the app's container has to be claimed
+/// through a security-scoped URL, and kept across launches with a bookmark.
+/// `file_picker` returns only a path. The Simulator does not reliably enforce
+/// this, so a custom directory working there proves nothing.
+bool get customEpheDirSupported => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.iOS => false,
+  _ => true,
+};
 
 class EphemerisDirectoryNotifier
     extends StateNotifier<EphemerisDirectorySettings> {
   EphemerisDirectoryNotifier(this._prefs, EpheBootstrap bootstrap)
     : super(
         EphemerisDirectorySettings(
-          // A custom directory saved by an older Android version is ignored.
+          // A custom directory saved by an older mobile version is ignored.
           useManaged:
               !customEpheDirSupported ||
               (_prefs.getBool(_kUseManagedKey) ?? true),

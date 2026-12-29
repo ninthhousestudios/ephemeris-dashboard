@@ -754,8 +754,8 @@ class _EphemerisManagerScreenState
           if (!customEpheDirSupported) ...[
             const SizedBox(height: 4),
             Text(
-              'Android does not let the app read ephemeris files from other '
-              'folders, so it uses its own.',
+              'On phones and tablets the app keeps ephemeris files in its own '
+              'folder, because the system restricts access to other folders.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

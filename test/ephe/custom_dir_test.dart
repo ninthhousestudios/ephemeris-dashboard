@@ -64,16 +64,22 @@ void main() {
     expect(container.read(resolvedEphePathProvider), '/my files/ephe');
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('Android offers no custom directory and says why', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(find.textContaining('Custom'), findsNothing);
-    expect(find.textContaining('Android does not let'), findsOneWidget);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  testWidgets(
+    'mobile offers no custom directory and says why',
+    (tester) async {
+      await pump(tester);
+      expect(find.textContaining('Custom'), findsNothing);
+      expect(find.textContaining('restricts access'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   for (final (platform, usesManaged) in [
     (TargetPlatform.android, true),
+    (TargetPlatform.iOS, true),
     (TargetPlatform.linux, false),
   ]) {
     test('a saved custom directory on ${platform.name}', () async {
