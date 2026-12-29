@@ -32,6 +32,7 @@
 - Android: the Ephemeris Manager no longer offers a custom directory. Android does not let the app read ephemeris files from other folders, so choosing one never worked properly; a previously chosen one is ignored and the app's own directory is used
 - iOS: the Ephemeris Manager no longer offers a custom directory either, because the app cannot keep its access to a folder outside its own. A previously chosen one is ignored and the app's own directory is used
 - The Ephemeris Manager no longer goes blank when the ephemeris directory cannot be read; it shows the error and lets you choose another directory
+- macOS: a custom ephemeris directory keeps working after the app is restarted. One chosen in an earlier version has to be chosen once more
 - A file export that cannot be written now reports the failure, instead of saving to a folder you did not choose
 - DE440 downloads again; its old address was gone
 - Downloaded ephemeris files can be deleted again on Android, iOS and macOS

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -22,6 +23,7 @@ import '../../core/ephe/manifest.dart';
 import '../../core/ephe/manifest_provider.dart';
 import '../../core/ephe/outdated.dart';
 import '../../core/ephe/scanner.dart';
+import '../../core/ephe/folder_access.dart';
 import '../../core/ephe/types.dart';
 import '../../core/ephe/validation.dart';
 import '../../core/ephe/se3_blocks.dart';
@@ -763,6 +765,20 @@ class _EphemerisManagerScreenState
                     if (picked == null || !mounted) return;
                     // A directory Uri ends in a slash; normalize drops it.
                     final path = p.normalize(picked.toFilePath());
+                    try {
+                      await rememberFolderAccess(path);
+                    } on PlatformException catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'This folder will have to be chosen again after a '
+                            'restart: ${e.message ?? e.code}',
+                          ),
+                        ),
+                      );
+                    }
+                    if (!mounted) return;
                     ref
                         .read(ephemerisDirectoryProvider.notifier)
                         .useCustom(path);

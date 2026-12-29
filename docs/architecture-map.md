@@ -401,6 +401,7 @@ Refresh the bundled snapshot before a release with
 | File | Key symbols | Role |
 |------|-------------|------|
 | `core/ephe/downloads.dart` | `downloadsProvider` (`DownloadsNotifier`), `DownloadRequest`, `DownloadState`, `DownloadKind` | Every queued, running and failed download, by destination path. Any screen can `start`, `enqueue` (one at a time), `cancel` or watch. `DownloadKind` decides what is refreshed afterwards: engine and scan, the atlas, or the asteroid data pack. |
+| `core/ephe/folder_access.dart` | `rememberFolderAccess` | macOS only: has the runner save a security-scoped bookmark for a picked custom directory. The runner (`FolderAccess` in `MainFlutterWindow.swift`) claims it at launch, before Flutter starts, because the engine opens the directory at once. |
 | `core/ephe/downloader.dart` | `EphemerisDownloader` | One transfer: curl or dio, resume, checksum. |
 | `widgets/download_host.dart` | `DownloadHost` | Wraps the shell: reports failures on any tab, stops downloads on app exit. |
 | `widgets/download_progress.dart` | `DownloadProgressCancel` | Spinner and cancel button for one download, by path (manager rows, Other Bodies). |
