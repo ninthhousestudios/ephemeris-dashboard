@@ -309,6 +309,7 @@ void main() {
 
   group('querySimbad mirrors', () {
     const cds = 'simbad.cds.unistra.fr';
+    const idia = 'simbad.idia.ac.za';
     const harvard = 'simbad.harvard.edu';
 
     Future<(SimbadStar?, SimbadException?, List<String>)> query(
@@ -339,24 +340,30 @@ void main() {
       ]) {
         final (star, _, tried) = await query({
           ...failing,
-          harvard: () => ok(_alfUmi),
+          idia: () => ok(_alfUmi),
         });
         expect(star?.nomenName, 'alfUMi');
-        expect(tried, [cds, harvard]);
+        expect(tried, [cds, idia]);
       }
+    });
+
+    test('Harvard is tried when CDS and IDIA are both down', () async {
+      final (star, _, tried) = await query({harvard: () => ok(_alfUmi)});
+      expect(star?.nomenName, 'alfUMi');
+      expect(tried, [cds, idia, harvard]);
     });
 
     test('not-found is final', () async {
       final (_, error, tried) = await query({
         cds: () => ok(_notFound),
-        harvard: () => ok(_alfUmi),
+        idia: () => ok(_alfUmi),
       });
       expect(error, isA<SimbadNotFoundException>());
       expect(tried, [cds]);
     });
 
     testWidgets('a hung CDS falls back after the timeout', (tester) async {
-      final adapter = _ScriptedAdapter({harvard: () => ok(_alfUmi)})
+      final adapter = _ScriptedAdapter({idia: () => ok(_alfUmi)})
         ..hangs.add(cds);
       final dio = Dio()..httpClientAdapter = adapter;
       SimbadStar? star;
@@ -365,17 +372,19 @@ void main() {
       expect(adapter.tried, [cds]);
       await tester.pump(const Duration(seconds: 2));
       await tester.pump();
-      expect(adapter.tried, [cds, harvard]);
+      expect(adapter.tried, [cds, idia]);
       expect(star?.nomenName, 'alfUMi');
     });
 
-    test('both down reports each', () async {
+    test('all down reports each', () async {
       final (_, error, _) = await query({
         cds: () => ok(_outageHtml),
+        idia: () => ResponseBody.fromString('', 502),
         harvard: () => ResponseBody.fromString('', 503),
       });
       expect(error, isNot(isA<SimbadNotFoundException>()));
       expect(error, _simbadError('$cds: returned an HTML page'));
+      expect(error, _simbadError('$idia: HTTP 502'));
       expect(error, _simbadError('$harvard: HTTP 503'));
     });
   });

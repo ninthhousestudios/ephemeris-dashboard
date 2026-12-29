@@ -19,15 +19,18 @@ import 'sefstars_file.dart';
 /// traditional names, the HIP id, and any user-supplied custom names. Every
 /// first field is independently searchable in the app's star search fields.
 
-/// `sim-id` endpoints in the order tried: CDS, then its official Harvard
-/// mirror, which stays up while CDS serves only an HTML outage page.
+/// `sim-id` endpoints in the order tried: CDS, then its official mirrors at
+/// IDIA (South Africa) and Harvard. IDIA goes first because Harvard has been
+/// seen to accept connections and never answer, which costs a full
+/// [simbadTimeout].
 const simbadMirrors = [
   'https://simbad.cds.unistra.fr/simbad/sim-id',
+  'https://simbad.idia.ac.za/simbad/sim-id',
   'https://simbad.harvard.edu/simbad/sim-id',
 ];
 
 /// How long one mirror may take in total before the next is tried.
-const simbadTimeout = Duration(seconds: 30);
+const simbadTimeout = Duration(seconds: 10);
 
 /// Number of comma-separated fields a valid catalog data line must have.
 const expectedFieldCount = 14;
