@@ -69,14 +69,33 @@ class _EphemerisManagerScreenState
 
   Widget _buildWithManifest(ManifestState manifestState) {
     final manifest = manifestState.manifest;
-    final differing = ref.watch(outdatedFilesProvider).value ?? const {};
+    // `value` rethrows, and this provider fails whenever the scan does. Thrown
+    // from here, that would replace the error shown below with a grey screen.
+    final differingAsync = ref.watch(outdatedFilesProvider);
+    final differing = differingAsync.hasError
+        ? const <String>{}
+        : differingAsync.value ?? const <String>{};
     final scanAsync = ref.watch(ephemerisScanProvider);
     final settings = ref.watch(ephemerisDirectoryProvider);
     final resolved = ref.watch(resolvedEphePathProvider);
 
     return scanAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Scan failed: $e')),
+      // With the directory controls: choosing another one is the way out.
+      error: (e, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(
+              'The ephemeris directory could not be read. Choose it again, or '
+              'switch to Managed.\n$e',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+          _buildDirectoryHeader(settings, resolved ?? '', manifestState),
+        ],
+      ),
       data: (scan) {
         final se3 = se3ByBlock(scan.files);
         final oldFiles = _collect(
