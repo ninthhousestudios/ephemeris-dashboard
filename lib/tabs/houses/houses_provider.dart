@@ -10,6 +10,7 @@ import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/export_service.dart';
+import '../../core/flag_provider.dart';
 import '../../core/house_systems.dart';
 import '../../core/persisted_state.dart';
 import '../../core/pref_field.dart';
@@ -55,16 +56,18 @@ class HousesCalcResult {
   double get equatorialAsc => ascmc[4];
 }
 
-/// Pure compute step: one `houses` call, plus the house-system display name.
+/// Pure compute step: one `housesEx` call, plus the house-system display name.
+/// [iflag] puts the cusps and angles in the Context's zodiac.
 HousesCalcResult computeHouses(
   Ephemeris eph, {
   required double jdUt,
   required double lat,
   required double lon,
+  required int iflag,
   required int hsys,
   required String hsysName,
 }) {
-  final r = eph.houses(jdUt, lat, lon, hsys);
+  final r = eph.housesEx(jdUt, iflag, lat, lon, hsys);
   return HousesCalcResult(
     cusps: r.cusps,
     ascmc: r.ascmc,
@@ -81,6 +84,7 @@ HousesCalcResult Function(Ephemeris, Moment) _housesCompute(Ref ref) {
     ),
   );
   final swe = ref.read(sweProvider);
+  final iflag = ref.watch(flagBarProvider.select((f) => f.iflag));
   final hsys = ref.watch(selectedHouseSystemProvider);
 
   return (eph, moment) => computeHouses(
@@ -88,14 +92,14 @@ HousesCalcResult Function(Ephemeris, Moment) _housesCompute(Ref ref) {
     jdUt: moment.ut,
     lat: ctx.latitude,
     lon: ctx.longitude,
+    iflag: iflag,
     hsys: hsys,
     hsysName: swe.houseName(hsys),
   );
 }
 
 final _housesCalcProvider = Provider<CalcOutcome<HousesCalcResult>>((ref) {
-  // `houses` gives tropical cusps whatever the Context's zodiac.
-  return runTabCalc(ref, readsSidereal: false, compute: _housesCompute(ref));
+  return runTabCalc(ref, compute: _housesCompute(ref));
 });
 
 final housesResultProvider = Provider<CalcOutcome<HousesCalcResult>>((ref) {
@@ -107,7 +111,6 @@ final housesSeriesProvider =
       return seriesSteps(
         ref,
         AppTab.houses.name,
-        readsSidereal: false,
         compute: () => _housesCompute(ref),
       );
     });

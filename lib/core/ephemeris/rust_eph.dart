@@ -65,10 +65,26 @@ class RustEph implements Ephemeris {
   }
 
   @override
-  HouseResult houses(double jdUt, double geolat, double geolon, int hsys) {
+  HouseResult houses(double jdUt, double geolat, double geolon, int hsys) =>
+      housesEx(jdUt, 0, geolat, geolon, hsys);
+
+  @override
+  HouseResult housesEx(
+    double jdUt,
+    int flags,
+    double geolat,
+    double geolon,
+    int hsys,
+  ) {
     final houseSystem =
         rs.HouseSystem.fromCharCode(hsys) ?? rs.HouseSystem.placidus;
-    final r = _engine.houses(rs.JdUt1(jdUt), geolat, geolon, houseSystem);
+    final r = _engine.housesEx2(
+      rs.JdUt1(jdUt),
+      rs.CalcFlags(flags),
+      geolat,
+      geolon,
+      houseSystem,
+    );
     return HouseResult(
       cusps: r.cusps,
       ascmc: [

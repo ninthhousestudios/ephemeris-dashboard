@@ -404,7 +404,6 @@ void main() {
         'riseSet': riseSetResultProvider,
         'eclipses': eclipseResultsProvider,
         'heliacal': heliacalResultProvider,
-        'houses': housesResultProvider,
         'phenomena': phenomenaResultsProvider,
         'azAlt': azAltResultProvider,
         'coTrans': coTransResultProvider,
@@ -414,7 +413,6 @@ void main() {
       final series = {
         AppTab.dates: datesSeriesProvider,
         AppTab.riseSet: riseSetSeriesProvider,
-        AppTab.houses: housesSeriesProvider,
         AppTab.phenomena: phenomenaSeriesProvider,
       };
       select(const StarAnchor(star: 'No Such Star', longitude: 0));
@@ -441,6 +439,20 @@ void main() {
       // A tab that does read one reports the star, in both modes.
       expect(container.read(diffResultProvider), isA<CalcError<DiffResult>>());
       expect(container.read(planetsResultsProvider), isA<CalcError<Object?>>());
+      expect(
+        container.read(housesResultProvider),
+        isA<CalcError<HousesCalcResult>>().having(
+          (e) => e.message,
+          'message',
+          contains('not found'),
+        ),
+      );
+      enableSeries(AppTab.houses);
+      final houseRows = container.read(housesSeriesProvider);
+      expect(houseRows, hasLength(3));
+      for (final (_, outcome) in houseRows) {
+        expect(outcome, isA<CalcError<HousesCalcResult>>());
+      }
       enableSeries(AppTab.differential);
       final rows = container.read(diffSeriesProvider);
       expect(rows, hasLength(3));
@@ -451,9 +463,6 @@ void main() {
 
     test('what those tabs show does not depend on the ayanamsha', () {
       List<double> values() {
-        final houses =
-            (container.read(housesResultProvider) as CalcOk<HousesCalcResult>)
-                .value;
         final pheno =
             (container.read(phenomenaResultsProvider)
                     as CalcOk<List<PhenomenaResult>>)
@@ -465,8 +474,6 @@ void main() {
                 .single
                 .result;
         return [
-          ...houses.cusps,
-          ...houses.ascmc,
           for (final p in pheno) ...[p.phaseAngle, p.phase, p.elongation],
           rise.riseJd!,
           rise.setJd!,

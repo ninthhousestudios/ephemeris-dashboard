@@ -7,7 +7,19 @@ abstract class Ephemeris {
   CalcResult calcUt(double jdUt, int body, int flags);
   CalcResult calcPctr(double jdEt, int body, int centerBody, int flags);
 
+  /// Tropical cusps and angles of date, whatever sidereal mode is configured.
   HouseResult houses(double jdUt, double geolat, double geolon, int hsys);
+
+  /// [houses] under calculation [flags] (`swe_houses_ex2`). SEFLG_SIDEREAL gives
+  /// cusps and angles in the configured sidereal mode and SEFLG_NONUT refers
+  /// them to the mean equinox. The result is of date even under SEFLG_J2000.
+  HouseResult housesEx(
+    double jdUt,
+    int flags,
+    double geolat,
+    double geolon,
+    int hsys,
+  );
 
   /// House position of an ecliptic point under [hsys], as swisseph's
   /// `swe_house_pos`: returns a value in 1.0–12.999999 (1.0–36.99 for the

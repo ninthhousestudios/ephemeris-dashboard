@@ -150,7 +150,7 @@ Consequences:
 - A tab whose results do not depend on the ayanamsha passes
   `readsSidereal: false` to `runTabCalc`/`seriesSteps` and is then never
   anchored, so an unresolvable star does not break it: Dates, Rise/Set,
-  Eclipses, Heliacal, Houses (its cusps are tropical), Phenomena, Coordinates.
+  Eclipses, Heliacal, Phenomena, Coordinates.
 - `starNameErrorProvider` refuses a star the catalogue does not have before the
   dialog or the tab editor saves it.
 - The `WithOverrides` variants do not anchor the base globals; `reconfigure`
@@ -507,7 +507,7 @@ Tabs access the engine two ways:
 
 1. **Via runTabCalc**: `runTabCalc(ref, compute: (eph) => eph.calcUt(...))`.
    The `eph` is `RustEph`, inferred-typed as `Ephemeris`.
-   Methods used: calcUt, calcPctr, houses, housePos, getAyanamsaUt, deltat, sidTime,
+   Methods used: calcUt, calcPctr, houses, housesEx, housePos, getAyanamsaUt, deltat, sidTime,
    nodApsUt, getOrbitalElements, fixstar2Ut, azAlt, azAltRev, cotrans, refrac,
    phenoUt, riseTrans, solCrossUt, moonCrossUt, moonCrossNodeUt, helioCrossUt,
    heliacalUt.

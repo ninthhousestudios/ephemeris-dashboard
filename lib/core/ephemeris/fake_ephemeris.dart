@@ -10,6 +10,14 @@ class FakeEphemeris implements Ephemeris {
   onCalcPctr;
   HouseResult Function(double jdUt, double geolat, double geolon, int hsys)?
   onHouses;
+  HouseResult Function(
+    double jdUt,
+    int flags,
+    double geolat,
+    double geolon,
+    int hsys,
+  )?
+  onHousesEx;
   double Function(
     double armc,
     double geolat,
@@ -212,6 +220,18 @@ class FakeEphemeris implements Ephemeris {
   HouseResult houses(double jdUt, double geolat, double geolon, int hsys) {
     if (onHouses == null) throw UnimplementedError('houses not scripted');
     return onHouses!(jdUt, geolat, geolon, hsys);
+  }
+
+  @override
+  HouseResult housesEx(
+    double jdUt,
+    int flags,
+    double geolat,
+    double geolon,
+    int hsys,
+  ) {
+    if (onHousesEx == null) throw UnimplementedError('housesEx not scripted');
+    return onHousesEx!(jdUt, flags, geolat, geolon, hsys);
   }
 
   @override
