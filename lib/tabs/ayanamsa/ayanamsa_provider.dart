@@ -12,6 +12,7 @@ import '../../core/ephemeris/applied_globals.dart';
 import '../../core/ephemeris/ephemeris.dart';
 import '../../core/ephemeris/star_anchor.dart';
 import '../../core/export_service.dart';
+import '../../core/flag_provider.dart';
 import '../../core/persisted_state.dart';
 import '../../core/pref_field.dart';
 import '../../core/swe_constants.dart' show SweException;
@@ -98,6 +99,11 @@ _AyanamsaCompute _ayanamsaCompute(Ref ref) {
   final selected = ref.watch(selectedAyanamsasProvider);
   final compareMode = ref.watch(ayanamsaCompareModeProvider);
   final users = ref.watch(userAyanamsasProvider);
+  // The flags the charts anchor a star with. Selected, because no other flag
+  // changes an ayanamsha.
+  final starFlags = ref.watch(
+    flagBarProvider.select((f) => f.iflag & starAnchorFlagMask),
+  );
 
   final builtins = compareMode ? ayanamsaModesFor().keys.toList() : selected;
 
@@ -136,7 +142,7 @@ _AyanamsaCompute _ayanamsaCompute(Ref ref) {
       try {
         reconfigure(
           star != null
-              ? baseGlobals.withStarAnchor(star)
+              ? baseGlobals.withStarAnchor(star, flags: starFlags)
               : baseGlobals.withSidMode(u.sidMode, t0: u.t0, ayanT0: u.value),
           moment.ut,
         );

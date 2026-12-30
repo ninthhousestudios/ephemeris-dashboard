@@ -5,7 +5,12 @@ import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 
 import '../astro_models.dart';
 import '../context_state.dart';
+import '../swe_constants.dart';
 import 'star_anchor.dart';
+
+/// The calculation flags that change where a star appears, and with it a
+/// star-anchored ayanamsha.
+const starAnchorFlagMask = seFlgTruePos | seFlgNoAberr | seFlgNoGdefl;
 
 class AppliedGlobals {
   const AppliedGlobals({
@@ -113,13 +118,16 @@ class AppliedGlobals {
   }) => _with(sidMode: newSidMode, t0: t0, ayanT0: ayanT0);
 
   /// This configuration under a star-anchored ayanamsha, still to be resolved
-  /// for a Moment.
-  AppliedGlobals withStarAnchor(StarAnchor anchor) => _with(
-    sidMode: rs.SiderealMode.user.value,
-    t0: 0,
-    ayanT0: 0,
-    starAnchor: anchor,
-  );
+  /// for a Moment. [flags] becomes [starAnchorFlags]; it is not taken from this
+  /// configuration, which has none unless it is star-anchored itself.
+  AppliedGlobals withStarAnchor(StarAnchor anchor, {required int flags}) =>
+      _with(
+        sidMode: rs.SiderealMode.user.value,
+        t0: 0,
+        ayanT0: 0,
+        starAnchor: anchor,
+        starAnchorFlags: flags,
+      );
 
   /// The star anchor replaced by the ayanamsha [ayanT0] it gives at [jdUt].
   /// The projection bits stay; t0 is a UT Julian Day, hence the UT bit.

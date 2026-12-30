@@ -8,10 +8,6 @@ import '../swe_constants.dart';
 import 'applied_globals.dart';
 import 'rust_eph.dart';
 
-/// The calculation flags that change where a star appears, and with it a
-/// star-anchored ayanamsha.
-const starAnchorFlagMask = seFlgTruePos | seFlgNoAberr | seFlgNoGdefl;
-
 class EphemerisRunner {
   EphemerisRunner() : _eph = RustEph();
 

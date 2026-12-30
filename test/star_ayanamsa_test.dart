@@ -77,14 +77,14 @@ void main() {
   });
 
   double ayanamsa(StarAnchor anchor, double jd) {
-    runner.applyAt(_base.withStarAnchor(anchor), jd);
+    runner.applyAt(_base.withStarAnchor(anchor, flags: 0), jd);
     return runner.eph.getAyanamsaUt(jd);
   }
 
   /// Without nutation, as the mailing-list values are. The app shows every
   /// ayanamsha with nutation, which is what the engine reports by default.
   double meanAyanamsa(StarAnchor anchor, double jd) {
-    runner.applyAt(_base.withStarAnchor(anchor), jd);
+    runner.applyAt(_base.withStarAnchor(anchor, flags: 0), jd);
     return runner.eph.getAyanamsaExUt(jd, seFlgSwiEph | seFlgNoNut).ayanamsa;
   }
 
@@ -147,21 +147,21 @@ void main() {
     test('an unknown star throws', () {
       const anchor = StarAnchor(star: 'No Such Star', longitude: 0);
       expect(
-        () => runner.applyAt(_base.withStarAnchor(anchor), _j2000),
+        () => runner.applyAt(_base.withStarAnchor(anchor, flags: 0), _j2000),
         throwsA(isA<SweException>()),
       );
     });
 
     test('the engine cannot be configured from an unresolved anchor', () {
       expect(
-        () => runner.apply(_base.withStarAnchor(_spica)),
+        () => runner.apply(_base.withStarAnchor(_spica, flags: 0)),
         throwsStateError,
       );
     });
   });
 
   group('crossings', () {
-    final globals = _base.withStarAnchor(_regulus);
+    final globals = _base.withStarAnchor(_regulus, flags: 0);
     void anchorAt(double jd) => runner.applyAt(globals, jd);
 
     double cross(
@@ -498,6 +498,36 @@ void main() {
       expect(rows.last.star, _regulus);
       expect(rows.last.value, closeTo(ayanamsa(_regulus, _j2000), 1e-9));
     });
+
+    for (final flag in [seFlgTruePos, seFlgNoAberr, seFlgNoGdefl]) {
+      test('its value there is the one the charts use, flag $flag', () {
+        double tabValue() =>
+            (container.read(ayanamsaResultsProvider)
+                    as CalcOk<List<AyanamsaCalcResult>>)
+                .value
+                .last
+                .value;
+
+        final id = container
+            .read(userAyanamsasProvider.notifier)
+            .add(star: _spica);
+        final unflagged = tabValue();
+        container.read(flagBarProvider.notifier).setFlag(flag, true);
+        // The Context's own ayanamsha is Lahiri here, not the star's.
+        final flagged = tabValue();
+        expect(flagged, isNot(closeTo(unflagged, 1e-7)));
+
+        container.read(contextBarProvider.notifier).selectUserAyanamsa(id);
+        final chart = container.read(
+          Provider(
+            (ref) =>
+                runTabCalc(ref, compute: (eph, m) => eph.getAyanamsaUt(m.ut)),
+          ),
+        );
+        expect(flagged, closeTo((chart as CalcOk<double>).value, 1e-10));
+        expect(tabValue(), closeTo(flagged, 1e-10));
+      });
+    }
 
     test('a series anchors every row at its own Moment', () {
       select(_regulus);
