@@ -15,19 +15,39 @@ import 'flag_masks.dart';
 /// `-fGgj` (which the seam is pinned against) is tropical. The ARMC below is of
 /// date, so a body position in any other equinox would be differenced against
 /// the wrong one.
+///
+/// Tropical input gives the right answer in a sidereal Context too, because the
+/// ayanamsha moves body and cusps equally. The exceptions are Whole Sign and
+/// Equal/1=Aries, whose houses *are* the signs: in a sidereal Context they are
+/// counted from [firstSignCusp] with a sidereal body position instead, and
+/// `swe_house_pos` is not called (swe-dashboard/172).
 class HousePosInputs {
   const HousePosInputs({
     required this.armc,
     required this.eps,
     required this.geolat,
     required this.hsys,
+    required this.bodyFlag,
+    this.firstSignCusp,
   });
 
   final double armc;
   final double eps;
   final double geolat;
   final int hsys;
+
+  /// The iflag for the body position [housePosOf] takes: ecliptic and of date,
+  /// and tropical unless [firstSignCusp] is set.
+  final int bodyFlag;
+
+  /// Sidereal longitude at which house 1 starts, when the houses are sidereal
+  /// signs; null when `swe_house_pos` applies.
+  final double? firstSignCusp;
 }
+
+/// 0.001", which the engine adds before dividing Whole Sign houses so that a
+/// body exactly on a cusp falls in the house it starts.
+const double _milliarcsec = 1 / 3600000;
 
 /// Computes the per-Moment [HousePosInputs] for [hsys] at ([lat], [lon]).
 HousePosInputs housePosInputs(
@@ -41,30 +61,62 @@ HousePosInputs housePosInputs(
   final calcFlag = frameOfDateFlag(iflag);
   final houses = eph.houses(jdUt, lat, lon, hsys);
   final eps = eph.calcUt(jdUt, seEclNut, calcFlag).longitude;
+  final siderealSigns =
+      iflag & seFlgSidereal != 0 &&
+      (hsys == hsysWholeSign || hsys == hsysEqualAries);
   return HousePosInputs(
     armc: houses.ascmc[2],
     eps: eps,
     geolat: lat,
     hsys: hsys,
+    bodyFlag: siderealSigns ? calcFlag | seFlgSidereal : calcFlag,
+    firstSignCusp: siderealSigns
+        ? _firstSignCusp(eph, jdUt, lat, lon, hsys, iflag)
+        : null,
   );
 }
 
-/// Raw `swe_house_pos` value (swetest `j`) for a point at tropical ecliptic
-/// ([bodyLon], [bodyLat]): 1.0–12.999999 (1.0–36.99 Gauquelin). The integer
-/// part is the house number; the fraction is the position within the house.
+/// Start of the sidereal sign that is house 1. Read off the Ascendant rather
+/// than the engine's first cusp: under the Ecliptic of t0 and Solar System Plane
+/// projections its Whole Sign cusps are not on sign boundaries.
+double _firstSignCusp(
+  Ephemeris eph,
+  double jdUt,
+  double lat,
+  double lon,
+  int hsys,
+  int iflag,
+) {
+  if (hsys == hsysEqualAries) return 0;
+  final asc = eph.housesEx(jdUt, iflag, lat, lon, hsys).ascmc[0];
+  return (asc / 30).floorToDouble() * 30;
+}
+
+/// House position (swetest `j`) for a point at ecliptic ([bodyLon], [bodyLat]),
+/// as calculated with [HousePosInputs.bodyFlag]: 1.0–12.999999 (1.0–36.99
+/// Gauquelin). The integer part is the house number; the fraction is the
+/// position within the house.
 double housePosOf(
   Ephemeris eph,
   HousePosInputs inputs,
   double bodyLon,
   double bodyLat,
-) => eph.housePos(
-  inputs.armc,
-  inputs.geolat,
-  inputs.eps,
-  inputs.hsys,
-  bodyLon,
-  bodyLat,
-);
+) {
+  final firstSignCusp = inputs.firstSignCusp;
+  if (firstSignCusp != null) {
+    final nudge = inputs.hsys == hsysWholeSign ? _milliarcsec : 0;
+    // Dart's % is never negative for a positive divisor.
+    return (bodyLon - firstSignCusp + nudge) % 360 / 30 + 1;
+  }
+  return eph.housePos(
+    inputs.armc,
+    inputs.geolat,
+    inputs.eps,
+    inputs.hsys,
+    bodyLon,
+    bodyLat,
+  );
+}
 
 /// House number a raw [housePos] falls in (swetest `j` floored): 1–12 (1–36
 /// Gauquelin). NaN in, 0 out.

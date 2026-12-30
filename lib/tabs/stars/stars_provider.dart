@@ -281,10 +281,10 @@ StarResult? computeStar({
   var housePos = double.nan;
   if (hpInputs != null) {
     try {
-      // Dedicated tropical ecliptic-of-date lookup — swe_house_pos can't
-      // honour a sidereal/XYZ config, and its ARMC is of date.
-      final trop = eph.fixstar2Ut(resolvedTerm, jdUt, frameOfDateFlag(iflag));
-      housePos = housePosOf(eph, hpInputs, trop.longitude, trop.latitude);
+      // Dedicated lookup: `r` is in the Context's own frame and representation,
+      // which house position cannot use.
+      final pos = eph.fixstar2Ut(resolvedTerm, jdUt, hpInputs.bodyFlag);
+      housePos = housePosOf(eph, hpInputs, pos.longitude, pos.latitude);
     } catch (_) {
       // This star would not place — NaN renders `—` in a column the other
       // stars still fill.

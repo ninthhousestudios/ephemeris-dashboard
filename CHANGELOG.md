@@ -29,6 +29,7 @@
 ### Fixed
 
 - **Sidereal house cusps:** With a sidereal zodiac, the Houses tab, its series and its export now give sidereal cusps and angles. They were tropical whatever the zodiac. The tab also follows the equinox setting: Mean Equinox of Date now applies to the cusps
+- **Sidereal house positions:** With a sidereal zodiac, House and House Position on Planets, Other Bodies and Stars now count sidereal signs in the Whole Sign and Equal/1=Aries systems. They counted tropical signs, which could give the wrong house. Other house systems were not affected
 - Changing the latitude or longitude by hand now clears the city name. Moving through those fields without editing no longer rounds the coordinates, and an invalid or out-of-range entry is rejected instead of becoming 0
 - Android: the Ephemeris Manager no longer offers a custom directory. Android does not let the app read ephemeris files from other folders, so choosing one never worked properly; a previously chosen one is ignored and the app's own directory is used
 - iOS: the Ephemeris Manager no longer offers a custom directory either, because the app cannot keep its access to a folder outside its own. A previously chosen one is ignored and the app's own directory is used

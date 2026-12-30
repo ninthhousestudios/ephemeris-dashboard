@@ -198,6 +198,7 @@ const hsysRegiomontanus = 0x52;
 const hsysCampanus = 0x43;
 const hsysEqual = 0x45;
 const hsysWholeSign = 0x57;
+const hsysEqualAries = 0x4E;
 const hsysAlcabitius = 0x42;
 const hsysTopocentric = 0x54;
 const hsysMeridian = 0x58;

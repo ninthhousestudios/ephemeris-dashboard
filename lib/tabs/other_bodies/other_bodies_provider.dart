@@ -224,11 +224,10 @@ List<OtherBodyResult> computeOtherBodies({
       var housePos = double.nan;
       if (hpInputs != null) {
         try {
-          // Dedicated tropical ecliptic-of-date calc — swe_house_pos can't
-          // honour a sidereal/XYZ config and its ARMC is of date, so `r` can't
-          // be reused.
-          final trop = eph.calcUt(moment.ut, body, frameOfDateFlag(iflag));
-          housePos = housePosOf(eph, hpInputs, trop.longitude, trop.latitude);
+          // Dedicated calc: `r` is in the Context's own frame and representation,
+          // which house position cannot use.
+          final pos = eph.calcUt(moment.ut, body, hpInputs.bodyFlag);
+          housePos = housePosOf(eph, hpInputs, pos.longitude, pos.latitude);
         } catch (_) {
           // This body would not place — NaN renders `—` in a column the other
           // bodies still fill.
