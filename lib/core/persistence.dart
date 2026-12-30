@@ -11,6 +11,7 @@ import 'calculation/series_spec.dart';
 import 'context_state.dart';
 import 'flag_state.dart';
 import 'pref_field.dart';
+import 'swe_constants.dart';
 import '../layout/tab_definitions.dart';
 
 /// Provider for the SharedPreferences instance, initialized in main().
@@ -205,7 +206,10 @@ class PersistenceService {
   }
 
   int loadHouseSystem() {
-    return _prefs.getInt('houses_hsys') ?? 0x50; // Placidus default
+    final code = _prefs.getInt('houses_hsys') ?? hsysPlacidus;
+    // `A` is Swiss Ephemeris's synonym of `E`. The app used to offer it, so it
+    // may be stored, but the dropdown has no item for it.
+    return code == 0x41 ? hsysEqual : code;
   }
 }
 

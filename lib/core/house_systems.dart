@@ -14,6 +14,8 @@ class HouseSystemDef {
   String get char => String.fromCharCode(code);
 }
 
+/// The selectable house systems. Swiss Ephemeris also accepts `A`, a synonym of
+/// `E` (equal from the Ascendant); it is left out, and a saved `A` loads as `E`.
 final houseSystems = <HouseSystemDef>[
   const HouseSystemDef(0x50, 'Placidus'), // P
   const HouseSystemDef(0x4B, 'Koch'), // K
@@ -22,7 +24,7 @@ final houseSystems = <HouseSystemDef>[
   const HouseSystemDef(0x43, 'Campanus'), // C
   const HouseSystemDef(0x45, 'Equal (Asc)'), // E
   const HouseSystemDef(0x57, 'Whole Sign'), // W
-  const HouseSystemDef(0x41, 'Equal (MC)'), // A
+  const HouseSystemDef(0x44, 'Equal (MC)'), // D
   const HouseSystemDef(0x42, 'Alcabitius'), // B
   const HouseSystemDef(0x4D, 'Morinus'), // M
   const HouseSystemDef(0x55, 'Krusinski'), // U
@@ -31,7 +33,6 @@ final houseSystems = <HouseSystemDef>[
   const HouseSystemDef(0x58, 'Meridian (Axial)'), // X
   const HouseSystemDef(0x47, 'Gauquelin (36)'), // G
   const HouseSystemDef(0x54, 'Polich/Page'), // T
-  const HouseSystemDef(0x44, 'Equal (MC, desc)'), // D
   const HouseSystemDef(0x4E, 'Equal/1=Aries'), // N
   const HouseSystemDef(0x59, 'APC Houses'), // Y
   const HouseSystemDef(0x46, 'Carter Poli-Equatorial'), // F
