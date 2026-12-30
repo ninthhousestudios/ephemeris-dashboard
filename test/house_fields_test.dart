@@ -14,7 +14,7 @@ void main() {
         home: Scaffold(
           body: ResultCard(
             title: 'Sun',
-            fields: houseResultFields(6.5, DisplayFormat.decimal),
+            fields: houseResultFields(6.5, null, DisplayFormat.decimal),
           ),
         ),
       ),

@@ -592,7 +592,8 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
             rawValue: r.speedDist,
           ),
           if (showHorizontal) ...horizontalResultFields(r.horizontal, format),
-          if (r.houseRequested) ...houseResultFields(r.housePos, format),
+          if (r.houseRequested)
+            ...houseResultFields(r.housePos, r.houseError, format),
         ],
       },
     );

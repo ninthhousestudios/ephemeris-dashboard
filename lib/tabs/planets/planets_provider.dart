@@ -45,6 +45,7 @@ class PlanetResult {
     this.horizontal = HorizontalCoords.nan,
     this.housePos = double.nan,
     this.houseRequested = false,
+    this.houseError,
     this.errorMessage,
   });
 
@@ -71,10 +72,14 @@ class PlanetResult {
   /// placed. See [houseNumberOf] and [housePositionDegrees].
   final double housePos;
 
-  /// Whether house position was requested and the house frame was available
+  /// Whether house position was requested and applies to the origin
   /// (geo/topocentric). True with a NaN [housePos] means the body could not be
-  /// placed — surfaced as `—` rather than dropping the column.
+  /// placed (`—`) or, with a [houseError], that the calculation failed.
   final bool houseRequested;
+
+  /// Why [housePos] could not be computed; null when it was, and when the body
+  /// simply has no place in the house system.
+  final String? houseError;
   final String? errorMessage;
 }
 
@@ -131,26 +136,19 @@ List<PlanetResult> computePlanets({
   // geo/topocentric origins, and computed once per Moment (ARMC + obliquity)
   // then reused for every body.
   final doHousePos = includeHousePos && isHorizonOrigin;
-  HousePosInputs? hpInputs;
-  if (doHousePos) {
-    try {
-      hpInputs = housePosInputs(
-        eph,
-        jdUt: moment.ut,
-        lat: geolat,
-        lon: geolon,
-        hsys: hsys,
-        iflag: iflag,
-      );
-    } catch (_) {
-      // No frame, no House column at all: `houseRequested` below reads
-      // hpInputs, so the column is dropped rather than shown as wrong.
-    }
-  }
-  // House position is "requested" once the frame is in hand, even for bodies
-  // that then fail to place — so the column stays stable (`—`) instead of
-  // vanishing from the series picker.
-  final houseRequested = hpInputs != null;
+  final houses = doHousePos
+      ? HousePlacer(
+          eph,
+          jdUt: moment.ut,
+          lat: geolat,
+          lon: geolon,
+          hsys: hsys,
+          iflag: iflag,
+        )
+      : null;
+  // True even for bodies that then fail to place, so the column stays stable
+  // instead of vanishing from the series picker.
+  final houseRequested = houses != null;
 
   // The main `r` is already the frame-of-date tropical ecliptic lon/lat the
   // horizontal transform needs when the Context sets none of the frame bits;
@@ -225,18 +223,12 @@ List<PlanetResult> computePlanets({
         );
       }
 
-      var housePos = double.nan;
-      if (hpInputs != null) {
-        try {
-          // Dedicated calc: `r` is in the Context's own frame and representation,
-          // which house position cannot use.
-          final pos = eph.calcUt(moment.ut, body, hpInputs.bodyFlag);
-          housePos = housePosOf(eph, hpInputs, pos.longitude, pos.latitude);
-        } catch (_) {
-          // This body would not place — NaN renders `—` in a column the other
-          // bodies still fill, which is exactly what happened.
-        }
-      }
+      // Dedicated calc: `r` is in the Context's own frame and representation,
+      // which house position cannot use.
+      final placement = houses?.place((flag) {
+        final pos = eph.calcUt(moment.ut, body, flag);
+        return (pos.longitude, pos.latitude);
+      });
 
       return PlanetResult(
         body: body,
@@ -252,7 +244,8 @@ List<PlanetResult> computePlanets({
         declination: dec,
         dmin: dmin,
         horizontal: horizontal,
-        housePos: housePos,
+        housePos: placement?.housePos ?? double.nan,
+        houseError: placement?.error,
         houseRequested: houseRequested,
       );
     } on SweException catch (e) {
@@ -514,18 +507,8 @@ List<ExportRow> planetsToExportRows(
                         : formatSpeed(r.speedDist, fmt),
                   ),
                   ...horizontalExportRows(r.horizontal, fmt),
-                  if (r.houseRequested) ...[
-                    (
-                      'House',
-                      r.housePos.isNaN ? '—' : '${houseNumberOf(r.housePos)}',
-                    ),
-                    (
-                      'House Pos',
-                      r.housePos.isNaN
-                          ? '—'
-                          : formatAngle(housePositionDegrees(r.housePos), fmt),
-                    ),
-                  ],
+                  if (r.houseRequested)
+                    ...houseExportRows(r.housePos, r.houseError, fmt),
                 ],
         ),
       )

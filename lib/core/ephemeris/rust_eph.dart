@@ -7,6 +7,10 @@ import 'ephemeris.dart';
 import 'result_types.dart';
 import 'star_name.dart';
 
+/// The engine's message for a point Koch cannot place. The exception type does
+/// not say so: a missing Sun declination is a [rs.CErrorException] too.
+const _kochCannotPlace = 'Koch house position failed in circumpolar area';
+
 class RustEph implements Ephemeris {
   RustEph([rs.EphemerisConfig? config])
     : _engine = rs.Ephemeris(config ?? const rs.EphemerisConfig());
@@ -113,15 +117,20 @@ class RustEph implements Ephemeris {
   }) {
     final houseSystem =
         rs.HouseSystem.fromCharCode(hsys) ?? rs.HouseSystem.placidus;
-    return rs.housePos(
-      armc,
-      geolat,
-      eps,
-      houseSystem,
-      bodyLon,
-      bodyLat,
-      sundec: sunDec,
-    );
+    try {
+      return rs.housePos(
+        armc,
+        geolat,
+        eps,
+        houseSystem,
+        bodyLon,
+        bodyLat,
+        sundec: sunDec,
+      );
+    } on rs.CErrorException catch (e) {
+      if (e.message.contains(_kochCannotPlace)) return double.nan;
+      rethrow;
+    }
   }
 
   @override

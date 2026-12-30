@@ -295,7 +295,8 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
               ),
               if (showHorizontal)
                 ...horizontalResultFields(r.horizontal, format),
-              if (r.houseRequested) ...houseResultFields(r.housePos, format),
+              if (r.houseRequested)
+                ...houseResultFields(r.housePos, r.houseError, format),
             ],
     );
   }

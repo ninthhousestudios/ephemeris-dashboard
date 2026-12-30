@@ -26,7 +26,10 @@ abstract class Ephemeris {
   /// Gauquelin sectors) whose integer part is the house number and whose
   /// fraction is the position within that house. [armc] and [eps] come from the
   /// [houses] call for the same Moment/place; [bodyLon]/[bodyLat] are the point's
-  /// tropical ecliptic coordinates. The Sunshine systems need [sunDec], the Sun's
+  /// tropical ecliptic coordinates.
+  ///
+  /// NaN when the house system has no place for the point: Koch, where the point
+  /// is circumpolar. Every other failure throws. The Sunshine systems need [sunDec], the Sun's
   /// declination, and throw without it; the others ignore it.
   double housePos(
     double armc,

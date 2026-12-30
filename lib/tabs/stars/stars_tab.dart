@@ -304,7 +304,8 @@ class _StarsTabState extends ConsumerState<StarsTab> {
                 rawValue: r.speedDist,
               ),
               if (showHorizontal) ...horizontalResultFields(r.horizontal, fmt),
-              if (r.houseRequested) ...houseResultFields(r.housePos, fmt),
+              if (r.houseRequested)
+                ...houseResultFields(r.housePos, r.houseError, fmt),
             ],
     );
   }

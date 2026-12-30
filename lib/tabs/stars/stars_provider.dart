@@ -125,6 +125,7 @@ class StarResult {
     this.horizontal = HorizontalCoords.nan,
     this.housePos = double.nan,
     this.houseRequested = false,
+    this.houseError,
     this.errorMessage,
   });
 
@@ -150,9 +151,14 @@ class StarResult {
   /// could not be resolved. See [houseNumberOf], [housePositionDegrees].
   final double housePos;
 
-  /// Whether house position was requested; true with a NaN [housePos] surfaces
-  /// as `—` instead of dropping the column.
+  /// Whether house position was requested. True with a NaN [housePos] means the
+  /// star could not be placed (`—`) or, with a [houseError], that the
+  /// calculation failed.
   final bool houseRequested;
+
+  /// Why [housePos] could not be computed; null when it was, and when the body
+  /// simply has no place in the house system.
+  final String? houseError;
   final String? errorMessage;
 }
 
@@ -182,7 +188,7 @@ StarResult? computeStar({
   required int iflag,
   required String searchTerm,
   required double Function(String) getMagnitude,
-  HousePosInputs? hpInputs,
+  HousePlacer? houses,
   bool doHorizontal = false,
   double geolon = 0,
   double geolat = 0,
@@ -278,18 +284,12 @@ StarResult? computeStar({
     );
   }
 
-  var housePos = double.nan;
-  if (hpInputs != null) {
-    try {
-      // Dedicated lookup: `r` is in the Context's own frame and representation,
-      // which house position cannot use.
-      final pos = eph.fixstar2Ut(resolvedTerm, jdUt, hpInputs.bodyFlag);
-      housePos = housePosOf(eph, hpInputs, pos.longitude, pos.latitude);
-    } catch (_) {
-      // This star would not place — NaN renders `—` in a column the other
-      // stars still fill.
-    }
-  }
+  // Dedicated lookup: `r` is in the Context's own frame and representation,
+  // which house position cannot use.
+  final placement = houses?.place((flag) {
+    final pos = eph.fixstar2Ut(resolvedTerm, jdUt, flag);
+    return (pos.longitude, pos.latitude);
+  });
 
   return StarResult(
     searchTerm: term,
@@ -305,8 +305,9 @@ StarResult? computeStar({
     rascension: ra,
     declination: dec,
     horizontal: horizontal,
-    housePos: housePos,
-    houseRequested: hpInputs != null,
+    housePos: placement?.housePos ?? double.nan,
+    houseError: placement?.error,
+    houseRequested: houses != null,
   );
 }
 
@@ -344,22 +345,16 @@ List<StarResult> computeStars({
 
   // House position inputs (ARMC + obliquity) computed once per Moment, reused
   // for every star.
-  HousePosInputs? hpInputs;
-  if (includeHousePos) {
-    try {
-      hpInputs = housePosInputs(
-        eph,
-        jdUt: jdUt,
-        lat: geolat,
-        lon: geolon,
-        hsys: hsys,
-        iflag: iflag,
-      );
-    } catch (_) {
-      // No frame, no House column at all: `houseRequested` reads hpInputs, so
-      // the column is dropped rather than shown as wrong.
-    }
-  }
+  final houses = includeHousePos
+      ? HousePlacer(
+          eph,
+          jdUt: jdUt,
+          lat: geolat,
+          lon: geolon,
+          hsys: hsys,
+          iflag: iflag,
+        )
+      : null;
 
   return searchTerms.map((term) {
     try {
@@ -369,7 +364,7 @@ List<StarResult> computeStars({
         iflag: iflag,
         searchTerm: term,
         getMagnitude: getMagnitude,
-        hpInputs: hpInputs,
+        houses: houses,
         doHorizontal: doHorizontal,
         geolon: geolon,
         geolat: geolat,
@@ -388,7 +383,7 @@ List<StarResult> computeStars({
         speedDist: double.nan,
         magnitude: double.nan,
         returnFlag: -1,
-        houseRequested: hpInputs != null,
+        houseRequested: houses != null,
         errorMessage: 'Star not found — check the name or catalog number',
       );
     } on SweException catch (e) {
@@ -403,7 +398,7 @@ List<StarResult> computeStars({
         speedDist: double.nan,
         magnitude: double.nan,
         returnFlag: -1,
-        houseRequested: hpInputs != null,
+        houseRequested: houses != null,
         errorMessage: e.message,
       );
     }
@@ -559,20 +554,8 @@ List<ExportRow> starToExportRows(
                     : formatSpeed(result.speedDist, fmt),
               ),
               ...horizontalExportRows(result.horizontal, fmt),
-              if (result.houseRequested) ...[
-                (
-                  'House',
-                  result.housePos.isNaN
-                      ? '—'
-                      : '${houseNumberOf(result.housePos)}',
-                ),
-                (
-                  'House Pos',
-                  result.housePos.isNaN
-                      ? '—'
-                      : formatAngle(housePositionDegrees(result.housePos), fmt),
-                ),
-              ],
+              if (result.houseRequested)
+                ...houseExportRows(result.housePos, result.houseError, fmt),
             ],
     );
   }).toList();
