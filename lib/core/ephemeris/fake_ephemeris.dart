@@ -241,8 +241,9 @@ class FakeEphemeris implements Ephemeris {
     double eps,
     int hsys,
     double bodyLon,
-    double bodyLat,
-  ) {
+    double bodyLat, {
+    double? sunDec,
+  }) {
     if (onHousePos == null) throw UnimplementedError('housePos not scripted');
     return onHousePos!(armc, geolat, eps, hsys, bodyLon, bodyLat);
   }

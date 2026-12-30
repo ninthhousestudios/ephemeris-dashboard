@@ -29,6 +29,7 @@ class HousePosInputs {
     required this.hsys,
     required this.bodyFlag,
     this.firstSignCusp,
+    this.sunDec,
   });
 
   final double armc;
@@ -43,7 +44,15 @@ class HousePosInputs {
   /// Sidereal longitude at which house 1 starts, when the houses are sidereal
   /// signs; null when `swe_house_pos` applies.
   final double? firstSignCusp;
+
+  /// Declination of the Sun, for the Sunshine systems; null for the others.
+  final double? sunDec;
 }
+
+/// The flags the engine itself uses for the Sun when it computes Sunshine cusps
+/// (`swe_houses_ex`): apparent, geocentric and of date whatever the Context
+/// asks for. Any other Sun would place bodies against different cusps.
+const int _sunshineSunFlag = seFlgSpeed | seFlgEquatorial;
 
 /// 0.001", which the engine adds before dividing Whole Sign houses so that a
 /// body exactly on a cusp falls in the house it starts.
@@ -72,6 +81,9 @@ HousePosInputs housePosInputs(
     bodyFlag: siderealSigns ? calcFlag | seFlgSidereal : calcFlag,
     firstSignCusp: siderealSigns
         ? _firstSignCusp(eph, jdUt, lat, lon, hsys, iflag)
+        : null,
+    sunDec: hsys == hsysSunshineTreindl || hsys == hsysSunshineMakransky
+        ? eph.calcUt(jdUt, seSun, _sunshineSunFlag).latitude
         : null,
   );
 }
@@ -115,6 +127,7 @@ double housePosOf(
     inputs.hsys,
     bodyLon,
     bodyLat,
+    sunDec: inputs.sunDec,
   );
 }
 

@@ -206,6 +206,8 @@ const hsysMorinus = 0x4D;
 const hsysKrusinski = 0x55;
 const hsysVehlow = 0x56;
 const hsysGauquelin = 0x47;
+const hsysSunshineTreindl = 0x49;
+const hsysSunshineMakransky = 0x69;
 
 // Node/apsides method flags
 const seNodBitMean = 1;

@@ -108,11 +108,20 @@ class RustEph implements Ephemeris {
     double eps,
     int hsys,
     double bodyLon,
-    double bodyLat,
-  ) {
+    double bodyLat, {
+    double? sunDec,
+  }) {
     final houseSystem =
         rs.HouseSystem.fromCharCode(hsys) ?? rs.HouseSystem.placidus;
-    return rs.housePos(armc, geolat, eps, houseSystem, bodyLon, bodyLat);
+    return rs.housePos(
+      armc,
+      geolat,
+      eps,
+      houseSystem,
+      bodyLon,
+      bodyLat,
+      sundec: sunDec,
+    );
   }
 
   @override
