@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A `RawAutocomplete` options view: one row per hit, a [title] line and a
 /// [subtitle] line. It tracks the option the keyboard shortcuts highlight

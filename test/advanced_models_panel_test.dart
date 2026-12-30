@@ -4,7 +4,7 @@
 /// The Astronomical Models panel and the context-bar button that opens it.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/astro_model_relevance.dart';

@@ -6,7 +6,7 @@
 /// and that pressing it asks first, then downloads in place.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';

@@ -6,7 +6,7 @@
 /// the engine: the fields must do it, on a model change and on first display.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/astro_models.dart';
