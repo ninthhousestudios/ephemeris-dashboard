@@ -128,6 +128,14 @@ class UserAyanamsa {
 
 const Object _sentinel = Object();
 
+/// A number typed for a [UserAyanamsa], or null when it is not one. Unlike
+/// `double.tryParse`, refuses NaN and infinities (`1e999` included): they have
+/// no JSON form, so one would keep the whole list from being saved.
+double? parseAyanamsaNumber(String text) {
+  final number = double.tryParse(text);
+  return number != null && number.isFinite ? number : null;
+}
+
 /// Display label for [entry] at [index] in the list: its name if it has a
 /// non-blank one, else "User-defined N" numbered from 1 by position.
 String userAyanamsaLabel(UserAyanamsa entry, int index) {

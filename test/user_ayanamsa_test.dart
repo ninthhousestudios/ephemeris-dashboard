@@ -562,6 +562,64 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
     });
 
+    testWidgets('a non-finite t0 or value is refused, and the list saves', (
+      tester,
+    ) async {
+      final container = await sharedApp();
+      await pumpInto(
+        tester,
+        container,
+        Consumer(
+          builder: (context, ref, _) => TextButton(
+            onPressed: () => showUserAyanamsaDialog(context, ref),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final ok = find.widgetWithText(FilledButton, 'OK');
+      final t0 = find.widgetWithText(
+        TextField,
+        't0 (reference Julian Day, TT)',
+      );
+      final value = find.widgetWithText(TextField, 'ayanamsa at t0 (degrees)');
+      bool okEnabled() => tester.widget<FilledButton>(ok).onPressed != null;
+
+      for (final bad in ['1e999', 'Infinity', 'NaN', '']) {
+        await tester.enterText(t0, bad);
+        await tester.pump();
+        expect(okEnabled(), isFalse, reason: 't0 "$bad"');
+        expect(find.text('Enter a number'), findsOneWidget);
+        await tester.enterText(t0, '2451545');
+        await tester.enterText(value, bad);
+        await tester.pump();
+        expect(okEnabled(), isFalse, reason: 'value "$bad"');
+        await tester.enterText(value, '24');
+        await tester.pump();
+        expect(okEnabled(), isTrue);
+      }
+      await tester.tap(ok);
+      await tester.pumpAndSettle();
+
+      await pumpInto(tester, container, const AyanamsaTab());
+      await tester.enterText(
+        find.widgetWithText(TextField, '2451545.0'),
+        '1e999',
+      );
+      await tester.enterText(find.widgetWithText(TextField, '24.0'), 'NaN');
+      await tester.pump();
+      final entry = container.read(userAyanamsasProvider).single;
+      expect((entry.t0, entry.value), (2451545.0, 24.0));
+      expect(
+        userAyanamsaListPref.read(
+          container.read(sharedPrefsProvider),
+          userAyanamsasPrefKey,
+        ),
+        [entry],
+      );
+    });
+
     testWidgets('deleting the selected entry on the tab moves the Context', (
       tester,
     ) async {

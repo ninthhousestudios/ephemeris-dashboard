@@ -400,8 +400,8 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
           // Blank means "no name": the entry falls back to its numbered label
           // rather than showing an empty one.
           name: name.isEmpty ? null : name,
-          t0: double.tryParse(_t0.text),
-          value: double.tryParse(_val.text),
+          t0: parseAyanamsaNumber(_t0.text),
+          value: parseAyanamsaNumber(_val.text),
         );
   }
 
@@ -428,8 +428,8 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
   }
 
   void _commitStarLongitude() {
-    final longitude = double.tryParse(_starLon.text);
-    if (longitude == null || !longitude.isFinite) return;
+    final longitude = parseAyanamsaNumber(_starLon.text);
+    if (longitude == null) return;
     _setStar(StarAnchor(star: _star.star, longitude: longitude));
   }
 

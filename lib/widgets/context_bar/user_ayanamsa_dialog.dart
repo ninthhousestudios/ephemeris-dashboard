@@ -33,10 +33,18 @@ Future<bool> showUserAyanamsaDialog(BuildContext context, WidgetRef ref) async {
 
   StarAnchor? starAnchor() {
     final name = star;
-    final longitude = double.tryParse(starLonCtrl.text);
-    if (name == null || longitude == null || !longitude.isFinite) return null;
+    final longitude = parseAyanamsaNumber(starLonCtrl.text);
+    if (name == null || longitude == null) return null;
     return StarAnchor(star: name, longitude: longitude);
   }
+
+  bool isComplete() => byStar
+      ? starAnchor() != null
+      : parseAyanamsaNumber(t0Ctrl.text) != null &&
+            parseAyanamsaNumber(valCtrl.text) != null;
+
+  String? numberError(TextEditingController ctrl) =>
+      parseAyanamsaNumber(ctrl.text) == null ? 'Enter a number' : null;
 
   final result = await showDialog<bool>(
     context: context,
@@ -120,12 +128,14 @@ Future<bool> showUserAyanamsaDialog(BuildContext context, WidgetRef ref) async {
                     decimal: true,
                     signed: true,
                   ),
+                  onChanged: (_) => setState(() {}),
                   // Tracks the checkbox below, which is the only thing that
                   // decides how the engine reads this number.
                   decoration: InputDecoration(
                     labelText:
                         't0 (reference Julian Day, ${t0IsUt ? 'UT' : 'TT'})',
                     helperText: 'e.g. 2451545.0 for J2000',
+                    errorText: numberError(t0Ctrl),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -135,8 +145,10 @@ Future<bool> showUserAyanamsaDialog(BuildContext context, WidgetRef ref) async {
                     decimal: true,
                     signed: true,
                   ),
-                  decoration: const InputDecoration(
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
                     labelText: 'ayanamsa at t0 (degrees)',
+                    errorText: numberError(valCtrl),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -170,17 +182,13 @@ Future<bool> showUserAyanamsaDialog(BuildContext context, WidgetRef ref) async {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            // Disabled until a star definition is complete, rather than closing
+            // Disabled until the definition is complete, rather than closing
             // without having added anything.
-            onPressed: byStar && starAnchor() == null
+            onPressed: !isComplete()
                 ? null
                 : () {
-                    final t0 = double.tryParse(t0Ctrl.text);
-                    final val = double.tryParse(valCtrl.text);
-                    if (!byStar && (t0 == null || val == null)) {
-                      Navigator.of(ctx).pop(false);
-                      return;
-                    }
+                    final t0 = parseAyanamsaNumber(t0Ctrl.text);
+                    final val = parseAyanamsaNumber(valCtrl.text);
                     final name = nameCtrl.text.trim();
                     final id = ref
                         .read(userAyanamsasProvider.notifier)
