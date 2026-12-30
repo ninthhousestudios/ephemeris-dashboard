@@ -1,12 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [3.0.0] — 2026-12-30
+
+Ephemeris Dashboard 3 runs Swiss Ephemeris 3.
+
+**Results for historical dates change.** Swiss Ephemeris 3 uses a newer default model of ΔT (Stephenson et al. 2020) and a newer tidal acceleration (DE441). For a time given in UT, every position before 1962 moves, the Moon most: by less than 1″ after 1700, about 10″ in the early 1600s, up to 140″ between 700 BCE and 1600, and up to about 25′ around 3000 BCE. To get close to the 2.2 values, open Advanced in the context bar's options and choose Stephenson et al. 2016 for ΔT and −25.8 ″/cy² for the tidal acceleration
 
 ### Added
 
 - **Astronomical models:** An Advanced button in the context bar's options opens pickers for the ΔT, precession (long- and short-term), nutation, frame bias, sidereal time and JPL Horizons approximation models. Each starts at "Default", which follows Swiss Ephemeris; a choice you make is remembered. The panel names the model actually in effect at the current date and says when a setting does not apply, and the button counts the models that are not at their default
 - **JPL Horizons approximation:** A checkbox in the same panel brings body positions close to those of the JPL Horizons system. It needs the JPL ephemeris source and a tropical zodiac, and is grayed out with the reason otherwise
 - **ΔT override and tidal acceleration:** Two optional number fields in the same panel. A ΔT in seconds replaces the ΔT model; a tidal acceleration in ″/cy² adjusts the model's ΔT. Left empty, Swiss Ephemeris decides, as before
+- **Asteroid names and themes:** An optional download (about 3.5 MB, not on web) names some 26,000 asteroids. On Other Bodies you can then find an asteroid by name or number, browse asteroids by theme, and read how one was discovered and named. Picking one downloads its ephemeris file if it is missing
+- **Star-based ayanamsas:** A user-defined ayanamsa can hold a star of your choice at a fixed sidereal longitude, instead of a value at a reference date
+- **Settings are remembered:** Body selections and each tab's options now survive a restart. A reset button in the app bar returns the current tab to its defaults, with an undo, and a closed section shows a dot when something inside is changed
+- **Missing files offered where you need them:** An error caused by a missing ephemeris file now has a button that downloads the file
 - **Ephemeris file updates:** The Ephemeris Manager marks installed files that have a newer published version and can replace them, one at a time or in bulk. Nothing is replaced unless you ask
 - **Swiss Ephemeris 3 files (.se3):** The Ephemeris Manager lists and downloads them. Each holds the planets, the Moon and the main asteroids for 600 years; they cover years -12999 to 16997. The older .se1 files are in a collapsed section at the bottom of the page, which can also delete the ones no longer used
 - More Swiss Ephemeris files to download, covering years -13000 to 17000 (main asteroids -7800 to 8400)
@@ -16,16 +24,23 @@
 ### Changed
 
 - **Series:** A series is now calculated when you press Calculate, not on every change. Until then its first row is shown as a live preview, so you can set up bodies, options and quantities without waiting. Quantities have All and None buttons
+- **Downloads in the background:** Downloads continue when you leave the Ephemeris Manager, and can be cancelled one by one or all at once
+- **Star catalogue:** The catalogue is updated to the Swiss Ephemeris 3 names and merged into the installed copy at launch. Stars you added are kept
+- **Add Stars:** Uses mirrors when SIMBAD itself is unavailable, and reads star names in full
 - **System font size:** The app now follows the font size set in your system settings, and its own zoom applies on top of that. The two together stop at 200%
 - **The app now ships .se3 files** instead of .se1, for the same years (-5400 to 5400). An update adds them next to the .se1 files the app installed before, which it then no longer reads. Years for which you have .se1 files of your own are left alone, and the manager recommends the .se3 there
 - App updates no longer overwrite ephemeris files you downloaded or imported (Android, iOS, macOS)
 - **Download list from the web:** The manager fetches its list of downloadable files when you open it, so files can be added or fixed without an app update. Offline it uses the last known list. Downloads are checked against a SHA-256, except numbered asteroids beyond the named ones, for which none is published
 - Downloaded Swiss Ephemeris files are now the 2026 generation based on JPL DE441.
-- **Swiss Ephemeris 3 engine:** swisseph_rs 0.3.2 → 0.6.0 (Swiss Ephemeris 3.02.00). Results shift slightly from SE2: positions by up to ~0.13″ (Moon), and speeds more noticeably — SE3 changed its speed computation (e.g. Pluto distance speed by ~6e-5 AU/day). Pre-1962 `*Ut` results also move with the new default ΔT model (Stephenson et al. 2020), and Placidus cusp speeds, topocentric (WGS84), some ayanamsas, and eclipse / rise-set / node / heliacal details follow SE3 (the optimum time of a heliacal event by up to ~90 s, some events by a day)
+- **Swiss Ephemeris 3 engine:** swisseph_rs 0.3.2 → 0.6.0 (Swiss Ephemeris 3.02.00). Results shift slightly from SE2: positions by up to ~0.13″ (Moon), and speeds more noticeably — SE3 changed its speed computation (e.g. Pluto distance speed by ~6e-5 AU/day). Results before 1962 also move with the new ΔT model (see the top of this release), and Placidus cusp speeds, topocentric (WGS84), some ayanamsas, and eclipse / rise-set / node / heliacal details follow SE3 (the optimum time of a heliacal event by up to ~90 s, some events by a day)
 - **No silent Moshier fallback:** A Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date now shows an error instead of quietly answering from Moshier, so the selected ephemeris source is always the one that produced the result. With no Swiss Ephemeris files installed at all, the source is still pinned to Moshier, as before
 - **File-in-use badge warns:** The context-bar badge turns to a warning when no installed Swiss file covers the current date, or no JPL file is installed, and its tooltip says results will be errors
 - Heliacal events at high latitude (|lat| ≳ 66°) are reported as an error row by the SE3 engine
 - Android build toolchain: Gradle 9.5, AGP 9.3.1 with built-in Kotlin, Kotlin 2.4.20; file_picker 13, file_saver 0.7
+
+### Removed
+
+- **macOS 10.15 (Catalina) and 11 (Big Sur)** are no longer supported. The app now needs macOS 12 or later
 
 ### Fixed
 
@@ -35,6 +50,9 @@
 - **Equal (MC) houses:** Choosing Equal (MC) gave equal houses from the Ascendant. It now gives equal houses from the MC, previously listed as "Equal (MC, desc)". If you had the old Equal (MC) selected, the app now shows Equal (Asc), and your results do not change
 - When a house position cannot be calculated, House on Planets, Other Bodies and Stars now shows the error. "—" now only means that the house system has no place for the body, as Koch does for circumpolar bodies
 - **Whole Sign cusps in the sidereal projections:** Under Ecliptic of t0 and Solar System Plane, Whole Sign cusps now start at sidereal sign boundaries. They were several degrees off
+- **Differential and Dates:** A custom date stays in the date fields after you switch tabs. Typing a JD updates the date and time, and changing the calendar updates a custom date
+- **Planetocentric:** A body that cannot be calculated shows its error instead of NaN, and no longer makes the whole tab fail
+- On a phone at high zoom, the context bar's dropdowns are no longer squeezed by their labels
 - Changing the latitude or longitude by hand now clears the city name. Moving through those fields without editing no longer rounds the coordinates, and an invalid or out-of-range entry is rejected instead of becoming 0
 - Android: the Ephemeris Manager no longer offers a custom directory. Android does not let the app read ephemeris files from other folders, so choosing one never worked properly; a previously chosen one is ignored and the app's own directory is used
 - iOS: the Ephemeris Manager no longer offers a custom directory either, because the app cannot keep its access to a folder outside its own. A previously chosen one is ignored and the app's own directory is used

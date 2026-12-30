@@ -7,6 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/asteroids/asteroid_licences.dart';
+import '../../core/swe_utils_provider.dart';
+
+/// The `swisseph_rs` release this app is built with, and the Swiss Ephemeris
+/// release that corresponds to. The package exposes neither at runtime;
+/// `test/versions_test.dart` checks the first against pubspec.lock.
+const swissephRsVersion = '0.6.0';
+const swissEphemerisVersion = '3.02.00';
 
 class ConfigTab extends ConsumerWidget {
   const ConfigTab({super.key});
@@ -248,9 +255,113 @@ class ConfigTab extends ConsumerWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
-                  _infoRow(theme, 'Engine (Rust)', '0.1.8'),
+                  _infoRow(theme, 'Swiss Ephemeris', swissEphemerisVersion),
                   const SizedBox(height: 4),
-                  _infoRow(theme, 'Dart Package', '0.3.2'),
+                  _infoRow(
+                    theme,
+                    'Engine (Rust)',
+                    ref.watch(sweProvider).version(),
+                  ),
+                  const SizedBox(height: 4),
+                  _infoRow(theme, 'Dart Package', swissephRsVersion),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          // ── v3 release notes ──
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('New in v3', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  _bullet(
+                    theme,
+                    'Swiss Ephemeris 3. The app now runs on Swiss Ephemeris 3 '
+                    'and ships its new .se3 data files. Results shift '
+                    'slightly for modern dates, and speeds a little more.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Historical dates move. Swiss Ephemeris 3 has a newer '
+                    'model of ΔT, so every position before 1962 changes for a '
+                    'time given in UT, the Moon most: less than 1″ after '
+                    '1700, up to 140″ between 700 BCE and 1600, and more before '
+                    'that. To get close to the v2.2 values, open Advanced in '
+                    'the context bar and choose Stephenson et al. 2016 for ΔT '
+                    'and −25.8 for the tidal acceleration.',
+                  ),
+                  _bullet(
+                    theme,
+                    'No silent fallback. If the file for the ephemeris you '
+                    'selected is missing or does not cover the date, you now '
+                    'get an error, not a less precise Moshier result. Where a '
+                    'file is missing, a button downloads it.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Astronomical models. Advanced, in the context bar, lets '
+                    'you choose the models for ΔT, precession, nutation, '
+                    'frame bias and sidereal time, enter your own ΔT, or '
+                    'approximate JPL Horizons.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Asteroids by name. An optional download names some '
+                    '26,000 asteroids. Search them by name, browse them by '
+                    'theme, and read how each was discovered and named. Not '
+                    'available on web.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Star-based ayanamsas. Define an ayanamsa by holding a '
+                    'star of your choice at a fixed sidereal longitude.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Sidereal houses. With a sidereal zodiac, the Houses tab '
+                    'now gives sidereal cusps and angles; they used to be '
+                    'tropical. Whole Sign house positions now count sidereal '
+                    'signs.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Equal (MC) houses. Equal (MC) now counts from the MC; it '
+                    'used to count from the Ascendant. If you had it '
+                    'selected, the app switches to Equal (Asc) and your '
+                    'results stay the same.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Series on request. A series is calculated when you press '
+                    'Calculate. Until then its first row is shown as a live '
+                    'preview.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Your settings stay. Body selections and tab options are '
+                    'kept when you restart. A reset button returns a tab to '
+                    'its defaults.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Ephemeris Manager. The list of files updates without an '
+                    'app update, installed files can be updated, and '
+                    'downloads continue while you use other tabs.',
+                  ),
+                  _bullet(
+                    theme,
+                    'Nearest city. Type coordinates and the app names the '
+                    'nearest city and offers its time zone.',
+                  ),
+                  _bullet(
+                    theme,
+                    'macOS 12 or later. Catalina (10.15) and Big Sur (11) are '
+                    'no longer supported.',
+                  ),
                 ],
               ),
             ),

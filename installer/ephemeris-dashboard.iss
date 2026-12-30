@@ -14,7 +14,11 @@
 ; repository root is "..".
 
 #define MyAppName "Ephemeris Dashboard"
-#define MyAppVersion "2.1.0"
+; Fallback; keep it equal to the version in pubspec.yaml (test/versions_test.dart
+; checks). To override:  iscc /DMyAppVersion=3.0.1 installer\ephemeris-dashboard.iss
+#ifndef MyAppVersion
+  #define MyAppVersion "3.0.0"
+#endif
 #define MyAppPublisher "Ninth House Studios LLC"
 #define MyAppURL "https://ninthhouse.studio"
 #define MyAppExeName "ephemeris_dashboard.exe"
