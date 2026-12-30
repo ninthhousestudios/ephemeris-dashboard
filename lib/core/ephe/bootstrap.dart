@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'staging_io.dart'
     if (dart.library.js_interop) 'staging_web.dart'
     as staging;
+import 'types.dart';
 
 /// A staging step that tried to do its job and could not — as distinct from
 /// one that looked and found nothing.
@@ -84,7 +85,13 @@ class EpheBootstrap {
   ///
   /// False does *not* imply healthy: check [stagingFailed] to tell "this
   /// build ships no ephemeris files" from "staging broke".
-  bool get hasEpheFiles => bundledPath != null;
+  ///
+  /// On web the files arrive one at a time, the star catalogue first, so it
+  /// takes an ephemeris file among [webFilenames]: a Swiss Ephemeris source
+  /// with only `sefstars.txt` behind it cannot calculate anything.
+  bool get hasEpheFiles =>
+      bundledPath != null &&
+      (webFilenames.isEmpty || webFilenames.any(isSwissEphBinary));
 
   /// Whether some staging step broke, as opposed to legitimately finding
   /// nothing. Independent of [hasEpheFiles]: an earlier probe can fail and a

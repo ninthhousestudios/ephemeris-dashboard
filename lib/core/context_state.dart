@@ -212,6 +212,9 @@ class ContextBarState {
 
 typedef _CtxPref<T extends Object> = TypedPrefField<ContextBarState, T>;
 
+/// Named because the source is not always stored (see `saveContextBar`).
+const epheSourcePrefKey = 'ctx_ephe_source';
+
 /// Every persisted [ContextBarState] field, stated once. Saving and restoring
 /// both fold over this list, so persisting a new field is one row here beside
 /// the field itself — not four hand-synchronised edits keyed by strings, which
@@ -325,7 +328,7 @@ final contextBarPrefFields = <PrefField<ContextBarState>>[
     codec: const EnumPrefCodec(SiderealProjection.values),
   ),
   _CtxPref<EpheSource>(
-    key: 'ctx_ephe_source',
+    key: epheSourcePrefKey,
     getter: (s) => s.epheSource,
     setter: (s, v) => s.copyWith(epheSource: v),
     codec: const EnumPrefCodec(EpheSource.values),

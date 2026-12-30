@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +21,7 @@ void main() async {
   // Before any provider reads the store, so the Context and the user-defined
   // list both come up on the current shape and neither has to know the old one.
   migrateLegacyUserAyanamsa(prefs);
+  if (kIsWeb) clearLegacyWebMoshier(prefs);
   runApp(
     ProviderScope(
       overrides: [

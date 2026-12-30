@@ -60,7 +60,13 @@ class PersistenceService {
 
   /// dateTime/jdUt are NOT persisted — always start at "now". See
   /// [contextBarPrefFields] for the field list both directions fold over.
-  void saveContextBar(ContextBarState s) => _saveAll(contextBarPrefFields, s);
+  ///
+  /// [withEpheSource] false leaves the stored Ephemeris Source as it is.
+  void saveContextBar(ContextBarState s, {bool withEpheSource = true}) =>
+      _saveAll([
+        for (final field in contextBarPrefFields)
+          if (withEpheSource || field.key != epheSourcePrefKey) field,
+      ], s);
 
   ContextBarState restoreContextBar(ContextBarState s) =>
       restoreAll(contextBarPrefFields, s);
@@ -211,6 +217,19 @@ class PersistenceService {
     // may be stored, but the dropdown has no item for it.
     return code == 0x41 ? hsysEqual : code;
   }
+}
+
+const _webMoshierClearedKey = 'migrated_web_moshier_pin';
+
+/// Forget a stored Moshier source, once per browser. Web builds up to 2.2
+/// stored it by themselves while the ephemeris files were loading, so it says
+/// nothing about what the user chose. A Moshier chosen after this is kept.
+void clearLegacyWebMoshier(SharedPreferences prefs) {
+  if (prefs.containsKey(_webMoshierClearedKey)) return;
+  if (prefs.getString(epheSourcePrefKey) == EpheSource.moshier.name) {
+    prefs.remove(epheSourcePrefKey);
+  }
+  prefs.setBool(_webMoshierClearedKey, true);
 }
 
 /// Provider for PersistenceService — reads the SharedPreferences provider.

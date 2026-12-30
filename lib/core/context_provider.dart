@@ -24,7 +24,9 @@ final contextBarProvider =
       final notifier = ContextBarNotifier(
         swe,
         persistence,
-        ref.watch(epheBootstrapProvider).hasEpheFiles,
+        // Only this bit: web replaces the bootstrap value after each batch of
+        // files, and every rebuild of the notifier resets the Moment to now.
+        ref.watch(epheBootstrapProvider.select((b) => b.hasEpheFiles)),
       );
 
       // The Context holds an id into a list it does not own, so it reconciles
@@ -154,7 +156,11 @@ class ContextBarNotifier extends StateNotifier<ContextBarState> {
     }
   }
 
-  void _save() => _persistence.saveContextBar(state);
+  /// While there are no ephemeris files the source is pinned, not chosen, so it
+  /// is not stored: on web that is the state until the first file has loaded,
+  /// and a stored Moshier would outlive it.
+  void _save() =>
+      _persistence.saveContextBar(state, withEpheSource: _hasEpheFiles);
 
   /// Set Julian Day. The Moment is canonical; the civil view is derived on read.
   ///
