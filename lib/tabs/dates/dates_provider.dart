@@ -300,10 +300,7 @@ DatesResult computeDates(
   );
 }
 
-DatesResult Function(Ephemeris, Moment) _datesCompute(
-  Ref ref, {
-  double? overrideJd,
-}) {
+DatesResult Function(Ephemeris, Moment) _datesCompute(Ref ref) {
   final ctx = ref.watch(
     contextBarProvider.select(
       (c) => (longitude: c.longitude, calendar: c.calendar),
@@ -314,7 +311,7 @@ DatesResult Function(Ephemeris, Moment) _datesCompute(
   return (eph, moment) => computeDates(
     eph,
     swe,
-    jdUt: overrideJd ?? moment.ut,
+    jdUt: moment.ut,
     geolon: ctx.longitude,
     iflag: flags.iflag,
     calendar: ctx.calendar,
@@ -322,11 +319,11 @@ DatesResult Function(Ephemeris, Moment) _datesCompute(
 }
 
 final _datesCalcProvider = Provider<CalcOutcome<DatesResult>>((ref) {
-  final overrideJd = ref.watch(datesOverrideJdProvider);
   return runTabCalc(
     ref,
     readsSidereal: false,
-    compute: _datesCompute(ref, overrideJd: overrideJd),
+    compute: _datesCompute(ref),
+    overrideJdUt: ref.watch(datesOverrideJdProvider),
   );
 });
 

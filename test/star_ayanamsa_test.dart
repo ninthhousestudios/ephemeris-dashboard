@@ -588,6 +588,20 @@ void main() {
       expect(overridden.lonA, closeTo(direct.lonA, 1e-10));
     });
 
+    test(
+      "Dates computes at its own date, and follows the Context without one",
+      () {
+        double jd() =>
+            (container.read(datesResultProvider) as CalcOk<DatesResult>)
+                .value
+                .jdUt;
+        container.read(datesOverrideJdProvider.notifier).state = _j2000 + 10000;
+        expect(jd(), _j2000 + 10000);
+        container.read(datesOverrideJdProvider.notifier).state = null;
+        expect(jd(), _j2000);
+      },
+    );
+
     test('the crossing the tab reports agrees with a chart cast for it', () {
       select(_regulus);
       container.read(crossingLonProvider.notifier).state = 100;

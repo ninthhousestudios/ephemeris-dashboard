@@ -145,7 +145,8 @@ unresolved anchor, so forgetting `applyAt` cannot compute in another zodiac.
 Consequences:
 
 - `runTabCalc` anchors at its Moment, and `runTabCalcSeries` again at every step.
-  A tab computing at a date of its own passes `overrideJdUt` (Differential).
+  A tab computing at a date of its own passes `overrideJdUt` (Differential,
+  Dates).
 - A tab whose results do not depend on the ayanamsha passes
   `readsSidereal: false` to `runTabCalc`/`seriesSteps` and is then never
   anchored, so an unresolvable star does not break it: Dates, Rise/Set,
