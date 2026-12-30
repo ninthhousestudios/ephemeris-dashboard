@@ -12,17 +12,17 @@
 /// visibility from 28 to 529 minutes, so it fails loudly if the flag is
 /// dropped again.
 ///
-/// Reference: swetest 2.10.03 over this repo's own `assets/ephe`:
+/// Reference: swetest 3.02.00 over this repo's own `assets/ephe`:
 ///
 /// ```
 /// swetest -edir./assets/ephe -p3 -b1.1.2026 -ut0:00 -geopos13.4,52.5,0 \
 ///         -hev1 -at1013.25,25,50,0.2 -opt36,1,1,0,0,0      # naked eye
-/// #   Venus heliacal rising : 2026/11/01 05:17:11.2 UT (2461345.72027),
-/// #                           opt 05:27:43.2, end 05:44:58.2, dur 27.8 min
+/// #   Venus heliacal rising : 2026/11/01 05:17:11.9 UT (2461345.72028),
+/// #                           opt 05:28:02.9, end 05:44:57.9, dur 27.8 min
 ///
 /// swetest ... -opt36,1,0,50,100,0.8                        # 50x/100mm scope
-/// #   Venus heliacal rising : 2026/10/28 05:46:53.6 UT (2461341.74090),
-/// #                           opt 10:08:23.6, end 14:35:29.6, dur 528.6 min
+/// #   Venus heliacal rising : 2026/10/28 05:46:52.9 UT (2461341.74089),
+/// #                           opt 10:07:02.9, end 14:35:28.9, dur 528.6 min
 /// ```
 ///
 /// swetest prints only the start JD; the optimum and end JDs below are that
@@ -90,9 +90,9 @@ void main() {
       ),
     );
     const day = 2461345.5; // 2026-11-01
-    expect(r.startVisible, closeTo(day + _hms(5, 17, 11.2), tol));
-    expect(r.bestVisible, closeTo(day + _hms(5, 27, 43.2), tol));
-    expect(r.endVisible, closeTo(day + _hms(5, 44, 58.2), tol));
+    expect(r.startVisible, closeTo(day + _hms(5, 17, 11.9), tol));
+    expect(r.bestVisible, closeTo(day + _hms(5, 28, 2.9), tol));
+    expect(r.endVisible, closeTo(day + _hms(5, 44, 57.9), tol));
   });
 
   test('a 50x/100mm telescope matches swetest -opt36,1,0,50,100,0.8', () {
@@ -109,10 +109,10 @@ void main() {
     const day = 2461341.5; // 2026-10-28
     expect(
       r.startVisible,
-      closeTo(day + _hms(5, 46, 53.6), tol),
+      closeTo(day + _hms(5, 46, 52.9), tol),
       reason: 'the optical parameters never reached swe_heliacal_ut',
     );
-    expect(r.bestVisible, closeTo(day + _hms(10, 8, 23.6), tol));
-    expect(r.endVisible, closeTo(day + _hms(14, 35, 29.6), tol));
+    expect(r.bestVisible, closeTo(day + _hms(10, 7, 2.9), tol));
+    expect(r.endVisible, closeTo(day + _hms(14, 35, 28.9), tol));
   });
 }

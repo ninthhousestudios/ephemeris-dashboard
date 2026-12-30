@@ -12,7 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.6.1
-  swisseph_rs: ^0.5.0
+  swisseph_rs: ^0.6.0
   charts_dart:
     git:
       url: https://github.com/ninthhousestudios/charts_dart.git
@@ -42,11 +42,7 @@ flutter:
     - assets/star_catalog/
     - assets/atlas/
 
-dependency_overrides:
-  hooks: ^2.0.2
-  code_assets: ^1.2.0
-
-# Pin explicitly even though false is the 0.5.0 default: the app offers
+# Pin explicitly even though false is the package default: the app offers
 # Moshier / Swiss / JPL as distinct Ephemeris Sources, so a Swiss request with
 # no covering file must error, not be answered from compiled-in sepl_12/18.se3.
 # A future default flip must not silently erase that separation

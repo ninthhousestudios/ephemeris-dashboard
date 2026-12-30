@@ -152,6 +152,22 @@ void main() {
     expectMatches(result(), _sidsp1);
   });
 
+  test('Whole Sign cusps stay on sign boundaries in the projections', () {
+    container.read(selectedHouseSystemProvider.notifier).state = _wholeSign;
+    sidereal(_lahiri);
+    final context = container.read(contextBarProvider.notifier);
+    for (final (projection, reference) in [
+      (SiderealProjection.eclipticT0, _sidt01),
+      (SiderealProjection.solarSystemPlane, _sidsp1),
+    ]) {
+      context.setSiderealProjection(projection);
+      expectMatches(result(), [
+        ..._sid1WholeSign.take(6),
+        ...reference.skip(6),
+      ]);
+    }
+  });
+
   test('the series and the export give the sidereal values', () {
     sidereal(_lahiri);
     container.read(seriesSettingsProvider(AppTab.houses.name).notifier).state =
