@@ -3,7 +3,10 @@
 Living reference for agents planning tasks. Read this first; do targeted
 `sutra_read` on specific symbols, not broad exploration sweeps.
 
-Last updated: 2026-12-28 (swe-dashboard/167: series computes watch only the
+Last updated: 2026-12-30 (swe-dashboard/170: a star that cannot be found fails
+only the tabs that read a sidereal position; see "Star-anchored ayanamshas").
+
+Earlier (swe-dashboard/167: series computes watch only the
 Context fields they use).
 
 Earlier (swe-dashboard/166: a full series is computed on
@@ -143,6 +146,12 @@ Consequences:
 
 - `runTabCalc` anchors at its Moment, and `runTabCalcSeries` again at every step.
   A tab computing at a date of its own passes `overrideJdUt` (Differential).
+- A tab whose results do not depend on the ayanamsha passes
+  `readsSidereal: false` to `runTabCalc`/`seriesSteps` and is then never
+  anchored, so an unresolvable star does not break it: Dates, Rise/Set,
+  Eclipses, Heliacal, Houses (its cusps are tropical), Phenomena, Coordinates.
+- `starNameErrorProvider` refuses a star the catalogue does not have before the
+  dialog or the tab editor saves it.
 - The `WithOverrides` variants do not anchor the base globals; `reconfigure`
   takes the instant. The Ayanamsa tab therefore survives a bad star in the
   Context and reports a bad entry as an error row.

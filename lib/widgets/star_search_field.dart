@@ -11,7 +11,7 @@ class StarSearchField extends ConsumerStatefulWidget {
   const StarSearchField({
     super.key,
     required this.onSelect,
-    this.hintText = 'Star name or Bayer designation (e.g. Spica, alVir)',
+    this.hintText = 'Star name or Bayer designation (e.g. Spica, alfVir)',
     this.dense = false,
   });
 

@@ -17,6 +17,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swe_dashboard/core/ayanamsa_catalog.dart';
 import 'package:swe_dashboard/core/calc_context.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
+import 'package:swe_dashboard/core/calculation/moment.dart';
+import 'package:swe_dashboard/core/calculation/obliquity.dart';
 import 'package:swe_dashboard/core/calculation/run_tab_calc.dart';
 import 'package:swe_dashboard/core/calculation/series_settings.dart';
 import 'package:swe_dashboard/core/calculation/series_settings_provider.dart';
@@ -36,8 +38,16 @@ import 'package:swe_dashboard/core/swe_utils.dart';
 import 'package:swe_dashboard/core/user_ayanamsa.dart';
 import 'package:swe_dashboard/layout/tab_definitions.dart';
 import 'package:swe_dashboard/tabs/ayanamsa/ayanamsa_provider.dart';
+import 'package:swe_dashboard/tabs/coordinates/coordinates_provider.dart';
 import 'package:swe_dashboard/tabs/crossings/crossings_provider.dart';
+import 'package:swe_dashboard/tabs/dates/dates_provider.dart';
 import 'package:swe_dashboard/tabs/differential/differential_provider.dart';
+import 'package:swe_dashboard/tabs/eclipses/eclipses_provider.dart';
+import 'package:swe_dashboard/tabs/heliacal/heliacal_provider.dart';
+import 'package:swe_dashboard/tabs/houses/houses_provider.dart';
+import 'package:swe_dashboard/tabs/phenomena/phenomena_provider.dart';
+import 'package:swe_dashboard/tabs/planets/planets_provider.dart';
+import 'package:swe_dashboard/tabs/rise_set/rise_set_provider.dart';
 
 const _base = AppliedGlobals(
   ephePath: 'assets/ephe',
@@ -385,6 +395,98 @@ void main() {
       expect(rows.first.error, isNull, reason: 'Lahiri is unaffected');
       expect(rows.last.error, contains('not found'));
       expect(container.read(crossingResultProvider), isA<CalcError<Object?>>());
+    });
+
+    test('tabs that read no sidereal position compute despite an unknown '
+        'star, single and series', () {
+      final single = <String, ProviderListenable<CalcOutcome<Object?>>>{
+        'dates': datesResultProvider,
+        'riseSet': riseSetResultProvider,
+        'eclipses': eclipseResultsProvider,
+        'heliacal': heliacalResultProvider,
+        'houses': housesResultProvider,
+        'phenomena': phenomenaResultsProvider,
+        'azAlt': azAltResultProvider,
+        'coTrans': coTransResultProvider,
+        'refrac': refracResultProvider,
+        'obliquity': contextObliquityProvider,
+      };
+      final series = {
+        AppTab.dates: datesSeriesProvider,
+        AppTab.riseSet: riseSetSeriesProvider,
+        AppTab.houses: housesSeriesProvider,
+        AppTab.phenomena: phenomenaSeriesProvider,
+      };
+      select(const StarAnchor(star: 'No Such Star', longitude: 0));
+      for (final MapEntry(:key, :value) in single.entries) {
+        expect(container.read(value), isA<CalcOk<Object?>>(), reason: key);
+      }
+      void enableSeries(AppTab tab) {
+        container.read(seriesSettingsProvider(tab.name).notifier).state =
+            const SeriesSettings(enabled: true, stepValue: 40, rowCount: 3);
+        container.read(seriesRunRequestProvider(tab.name).notifier).state++;
+      }
+
+      for (final MapEntry(key: tab, value: provider) in series.entries) {
+        enableSeries(tab);
+        final rows = container.read(
+          provider as ProviderListenable<List<(Moment, CalcOutcome<Object?>)>>,
+        );
+        expect(rows, hasLength(3), reason: tab.name);
+        for (final (_, outcome) in rows) {
+          expect(outcome, isA<CalcOk<Object?>>(), reason: tab.name);
+        }
+      }
+
+      // A tab that does read one reports the star, in both modes.
+      expect(container.read(diffResultProvider), isA<CalcError<DiffResult>>());
+      expect(container.read(planetsResultsProvider), isA<CalcError<Object?>>());
+      enableSeries(AppTab.differential);
+      final rows = container.read(diffSeriesProvider);
+      expect(rows, hasLength(3));
+      for (final (_, outcome) in rows) {
+        expect(outcome, isA<CalcError<DiffResult>>());
+      }
+    });
+
+    test('what those tabs show does not depend on the ayanamsha', () {
+      List<double> values() {
+        final houses =
+            (container.read(housesResultProvider) as CalcOk<HousesCalcResult>)
+                .value;
+        final pheno =
+            (container.read(phenomenaResultsProvider)
+                    as CalcOk<List<PhenomenaResult>>)
+                .value;
+        final rise =
+            (container.read(riseSetResultProvider)
+                    as CalcOk<List<RiseSetGroupResult>>)
+                .value
+                .single
+                .result;
+        return [
+          ...houses.cusps,
+          ...houses.ascmc,
+          for (final p in pheno) ...[p.phaseAngle, p.phase, p.elongation],
+          rise.riseJd!,
+          rise.setJd!,
+        ];
+      }
+
+      container.read(contextBarProvider.notifier).setAyanamsa(seSidmTrueCitra);
+      final citra = values();
+      select(const StarAnchor(star: 'No Such Star', longitude: 0));
+      expect(values(), citra);
+    });
+
+    test('a star name is checked against the catalogue', () {
+      final errorFor = container.read(starNameErrorProvider);
+      for (final good in ['Spica', 'alfVir', ',alfVir']) {
+        expect(errorFor(good), isNull, reason: good);
+      }
+      for (final bad in ['alVir', ',alVir', 'No Such Star', '12']) {
+        expect(errorFor(bad), contains(bad), reason: bad);
+      }
     });
 
     test('the Ayanamsa tab lists it with its value', () {

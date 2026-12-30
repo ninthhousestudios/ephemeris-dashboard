@@ -190,6 +190,7 @@ final _azAltCalcProvider = Provider<CalcOutcome<CoordResult>>((ref) {
   final i = ref.watch(azAltInputProvider);
   return runTabCalc(
     ref,
+    readsSidereal: false,
     compute: (eph, moment) => computeCoordinates(
       eph: eph,
       op: i.forward ? CoordOp.azAlt : CoordOp.azAltRev,
@@ -219,6 +220,7 @@ final _coTransCalcProvider = Provider<CalcOutcome<CoordResult>>((ref) {
   final epsAbs = i.eps.abs();
   return runTabCalc(
     ref,
+    readsSidereal: false,
     compute: (eph, moment) => computeCoordinates(
       eph: eph,
       op: CoordOp.cotrans,
@@ -247,6 +249,7 @@ final _refracCalcProvider = Provider<CalcOutcome<CoordResult>>((ref) {
   final i = ref.watch(refracInputProvider);
   return runTabCalc(
     ref,
+    readsSidereal: false,
     compute: (eph, moment) => computeCoordinates(
       eph: eph,
       op: CoordOp.refrac,

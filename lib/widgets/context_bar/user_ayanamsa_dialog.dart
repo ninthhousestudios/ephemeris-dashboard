@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/context_provider.dart';
+import '../../core/ephemeris/applied_globals_provider.dart';
 import '../../core/ephemeris/star_anchor.dart';
 import '../../core/user_ayanamsa.dart';
 import '../star_search_field.dart';
@@ -28,6 +29,7 @@ Future<bool> showUserAyanamsaDialog(BuildContext context, WidgetRef ref) async {
   var t0IsUt = false;
   var byStar = false;
   String? star;
+  String? starError;
 
   StarAnchor? starAnchor() {
     final name = star;
@@ -81,8 +83,18 @@ Future<bool> showUserAyanamsaDialog(BuildContext context, WidgetRef ref) async {
                 const SizedBox(height: 4),
                 StarSearchField(
                   dense: true,
-                  onSelect: (name) => setState(() => star = name),
+                  onSelect: (name) => setState(() {
+                    starError = ref.read(starNameErrorProvider)(name);
+                    if (starError == null) star = name;
+                  }),
                 ),
+                if (starError case final error?)
+                  Text(
+                    error,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: starLonCtrl,

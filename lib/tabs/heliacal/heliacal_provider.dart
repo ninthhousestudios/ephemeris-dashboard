@@ -275,6 +275,7 @@ final _heliacalCalcProvider = Provider<CalcOutcome<List<HeliacalCalcResult>>>((
 
   return runTabCalc(
     ref,
+    readsSidereal: false,
     compute: (eph, moment) => computeHeliacal(
       eph: eph,
       jdUt: moment.ut,

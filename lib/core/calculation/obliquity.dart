@@ -53,6 +53,7 @@ final contextObliquityProvider = Provider<CalcOutcome<ObliquityNutation>>((
   final flags = ref.watch(flagBarProvider);
   return runTabCalc(
     ref,
+    readsSidereal: false,
     compute: (eph, moment) =>
         computeObliquityNutation(eph, moment.ut, flags.iflag),
   );

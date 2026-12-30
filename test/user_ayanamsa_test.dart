@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swe_dashboard/core/ayanamsa_catalog.dart';
 import 'package:swe_dashboard/core/calc_context.dart';
 import 'package:swe_dashboard/core/context_provider.dart';
+import 'package:swe_dashboard/core/ephe/bootstrap.dart';
 import 'package:swe_dashboard/core/ephemeris/runner.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/core/swe_utils.dart';
@@ -384,7 +385,14 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           sharedPrefsProvider.overrideWithValue(prefs),
-          epheBootstrapOverride,
+          // The shipped files: the editors check a star against the catalogue.
+          epheSeedProvider.overrideWithValue(
+            const EpheBootstrap(
+              bundledPath: 'assets/ephe',
+              managedPath: null,
+              webFilenames: [],
+            ),
+          ),
           ...tabOverrides,
           ayanamsaCompareOverride(compare: false),
         ],
@@ -500,15 +508,18 @@ void main() {
         isNull,
         reason: 'no star and no longitude yet',
       );
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(StarSearchField),
-          matching: find.byType(TextField),
-        ),
-        'Regulus',
-      );
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      Future<void> enterStar(String name) async {
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(StarSearchField),
+            matching: find.byType(TextField),
+          ),
+          name,
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
       await tester.enterText(
         find.widgetWithText(
           TextField,
@@ -516,7 +527,15 @@ void main() {
         ),
         '120',
       );
-      await tester.pumpAndSettle();
+      await enterStar('alVir');
+      expect(find.textContaining('"alVir" cannot be used'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(ok).onPressed,
+        isNull,
+        reason: 'a star the engine cannot find is not accepted',
+      );
+      await enterStar('Regulus');
+      expect(find.textContaining('cannot be used'), findsNothing);
       await tester.tap(ok);
       await tester.pumpAndSettle();
 
@@ -530,6 +549,9 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, '120.0'), '119.5');
       await tester.pump();
       const edited = StarAnchor(star: 'Regulus', longitude: 119.5);
+      expect(container.read(userAyanamsasProvider).single.star, edited);
+      await enterStar('alVir');
+      expect(find.textContaining('"alVir" cannot be used'), findsOneWidget);
       expect(container.read(userAyanamsasProvider).single.star, edited);
       await tester.tap(find.text('Fixed'));
       await tester.pump();

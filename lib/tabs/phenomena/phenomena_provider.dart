@@ -105,7 +105,8 @@ List<PhenomenaResult> Function(Ephemeris, Moment) _phenomenaCompute(Ref ref) {
 final _phenomenaCalcProvider = Provider<CalcOutcome<List<PhenomenaResult>>>((
   ref,
 ) {
-  return runTabCalc(ref, compute: _phenomenaCompute(ref));
+  // Phase, elongation, size and magnitude: the engine ignores the sidereal flag.
+  return runTabCalc(ref, readsSidereal: false, compute: _phenomenaCompute(ref));
 });
 
 final phenomenaResultsProvider = Provider<CalcOutcome<List<PhenomenaResult>>>((
@@ -119,6 +120,7 @@ final phenomenaSeriesProvider =
       return seriesSteps(
         ref,
         AppTab.phenomena.name,
+        readsSidereal: false,
         compute: () => _phenomenaCompute(ref),
       );
     });

@@ -94,7 +94,8 @@ HousesCalcResult Function(Ephemeris, Moment) _housesCompute(Ref ref) {
 }
 
 final _housesCalcProvider = Provider<CalcOutcome<HousesCalcResult>>((ref) {
-  return runTabCalc(ref, compute: _housesCompute(ref));
+  // `houses` gives tropical cusps whatever the Context's zodiac.
+  return runTabCalc(ref, readsSidereal: false, compute: _housesCompute(ref));
 });
 
 final housesResultProvider = Provider<CalcOutcome<HousesCalcResult>>((ref) {
@@ -106,6 +107,7 @@ final housesSeriesProvider =
       return seriesSteps(
         ref,
         AppTab.houses.name,
+        readsSidereal: false,
         compute: () => _housesCompute(ref),
       );
     });

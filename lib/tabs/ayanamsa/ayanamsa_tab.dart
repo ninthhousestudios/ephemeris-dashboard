@@ -8,6 +8,7 @@ import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
+import '../../core/ephemeris/applied_globals_provider.dart';
 import '../../core/ephemeris/star_anchor.dart';
 import '../../core/export_service.dart';
 import '../../core/user_ayanamsa.dart';
@@ -378,6 +379,9 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
     text: _star.longitude.toString(),
   );
 
+  /// Why the star last chosen was refused.
+  String? _starError;
+
   @override
   void dispose() {
     _starLon.dispose();
@@ -406,6 +410,21 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
     ref
         .read(userAyanamsasProvider.notifier)
         .update(widget.entry.id, star: star);
+  }
+
+  /// [_setStar] for a star not yet in use: one the engine cannot find is
+  /// refused, and the entry stays as it was.
+  void _chooseStar(StarAnchor star) {
+    final error = ref.read(starNameErrorProvider)(star.star);
+    setState(() => _starError = error);
+    if (error == null) _setStar(star);
+  }
+
+  void _useFixedValue() {
+    setState(() => _starError = null);
+    ref
+        .read(userAyanamsasProvider.notifier)
+        .update(widget.entry.id, star: null);
   }
 
   void _commitStarLongitude() {
@@ -455,74 +474,87 @@ class _UserAyanamsaEditorState extends ConsumerState<_UserAyanamsaEditor> {
       ],
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            field(_name, 'Name', hint: widget.fallbackName, numeric: false),
-            const SizedBox(width: 8),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Fixed')),
-                ButtonSegment(value: true, label: Text('Star')),
-              ],
-              selected: {star != null},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => notifier.update(
-                widget.entry.id,
-                star: s.first ? _star : null,
-              ),
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            ),
-            const SizedBox(width: 8),
-            if (star != null) ...[
-              Text('Star: ${star.star}', style: theme.textTheme.labelSmall),
-              const SizedBox(width: 4),
-              SizedBox(
-                width: (240 * scale).floorToDouble(),
-                child: StarSearchField(
-                  dense: true,
-                  hintText: 'Change star',
-                  onSelect: (name) => _setStar(
-                    StarAnchor(star: name, longitude: _star.longitude),
-                  ),
+    final row = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          field(_name, 'Name', hint: widget.fallbackName, numeric: false),
+          const SizedBox(width: 8),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Fixed')),
+              ButtonSegment(value: true, label: Text('Star')),
+            ],
+            selected: {star != null},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) =>
+                s.first ? _chooseStar(_star) : _useFixedValue(),
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          ),
+          const SizedBox(width: 8),
+          if (star != null) ...[
+            Text('Star: ${star.star}', style: theme.textTheme.labelSmall),
+            const SizedBox(width: 4),
+            SizedBox(
+              width: (240 * scale).floorToDouble(),
+              child: StarSearchField(
+                dense: true,
+                hintText: 'Change star',
+                onSelect: (name) => _chooseStar(
+                  StarAnchor(star: name, longitude: _star.longitude),
                 ),
               ),
-              const SizedBox(width: 8),
-              field(
-                _starLon,
-                'at sidereal longitude (°)',
-                onChanged: _commitStarLongitude,
-              ),
-            ] else ...[
-              // t0 is typed, not computed, so nothing is converted here — the
-              // label only says which scale the number the user enters is read
-              // on. That is the entry's own `jdisut` flag, not the Context
-              // Scale: the engine reads t0 on this flag alone, so a label
-              // following the global setting would name a scale that has no
-              // bearing on this field.
-              field(_t0, 't0 (JD ${widget.entry.t0IsUt ? 'UT' : 'TT'})'),
-              const SizedBox(width: 8),
-              field(_val, 'ayanamsa at t0 (°)'),
-              const SizedBox(width: 4),
-              Checkbox(
-                value: widget.entry.t0IsUt,
-                visualDensity: VisualDensity.compact,
-                onChanged: (v) =>
-                    notifier.update(widget.entry.id, t0IsUt: v ?? false),
-              ),
-              Text('t0 UT', style: theme.textTheme.labelSmall),
-            ],
-            IconButton(
-              icon: const Icon(Icons.close, size: 16),
-              tooltip: 'Remove ${widget.entry.name ?? widget.fallbackName}',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => notifier.removeById(widget.entry.id),
             ),
+            const SizedBox(width: 8),
+            field(
+              _starLon,
+              'at sidereal longitude (°)',
+              onChanged: _commitStarLongitude,
+            ),
+          ] else ...[
+            // t0 is typed, not computed, so nothing is converted here — the
+            // label only says which scale the number the user enters is read
+            // on. That is the entry's own `jdisut` flag, not the Context
+            // Scale: the engine reads t0 on this flag alone, so a label
+            // following the global setting would name a scale that has no
+            // bearing on this field.
+            field(_t0, 't0 (JD ${widget.entry.t0IsUt ? 'UT' : 'TT'})'),
+            const SizedBox(width: 8),
+            field(_val, 'ayanamsa at t0 (°)'),
+            const SizedBox(width: 4),
+            Checkbox(
+              value: widget.entry.t0IsUt,
+              visualDensity: VisualDensity.compact,
+              onChanged: (v) =>
+                  notifier.update(widget.entry.id, t0IsUt: v ?? false),
+            ),
+            Text('t0 UT', style: theme.textTheme.labelSmall),
           ],
-        ),
+          IconButton(
+            icon: const Icon(Icons.close, size: 16),
+            tooltip: 'Remove ${widget.entry.name ?? widget.fallbackName}',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => notifier.removeById(widget.entry.id),
+          ),
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row,
+          // Below the row, not in it, so that it is not scrolled out of view.
+          if (_starError case final error?)
+            Text(
+              error,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -323,7 +323,11 @@ DatesResult Function(Ephemeris, Moment) _datesCompute(
 
 final _datesCalcProvider = Provider<CalcOutcome<DatesResult>>((ref) {
   final overrideJd = ref.watch(datesOverrideJdProvider);
-  return runTabCalc(ref, compute: _datesCompute(ref, overrideJd: overrideJd));
+  return runTabCalc(
+    ref,
+    readsSidereal: false,
+    compute: _datesCompute(ref, overrideJd: overrideJd),
+  );
 });
 
 final datesResultProvider = Provider<CalcOutcome<DatesResult>>((ref) {
@@ -333,7 +337,12 @@ final datesResultProvider = Provider<CalcOutcome<DatesResult>>((ref) {
 final datesSeriesProvider = Provider<List<(Moment, CalcOutcome<DatesResult>)>>((
   ref,
 ) {
-  return seriesSteps(ref, AppTab.dates.name, compute: () => _datesCompute(ref));
+  return seriesSteps(
+    ref,
+    AppTab.dates.name,
+    readsSidereal: false,
+    compute: () => _datesCompute(ref),
+  );
 });
 
 // ── Card sections (the single label/value source) ─────────────────────────────

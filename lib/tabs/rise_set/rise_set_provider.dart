@@ -388,6 +388,7 @@ final _riseSetCalcProvider = Provider<CalcOutcome<List<RiseSetGroupResult>>>((
 
   return runTabCalc(
     ref,
+    readsSidereal: false,
     compute: (eph, _) {
       return [
         for (final target in targets)
@@ -479,6 +480,7 @@ final riseSetSeriesProvider =
       return seriesSteps(
         ref,
         AppTab.riseSet.name,
+        readsSidereal: false,
         compute: () => _riseSetSeriesCompute(ref),
       );
     });

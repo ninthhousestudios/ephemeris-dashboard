@@ -112,3 +112,20 @@ final contextSweProvider = Provider<SweUtils>((ref) {
   }
   return SweUtils(runner);
 });
+
+/// Checks a star name against the star catalogue in use: null when the engine
+/// finds it, else why not. For refusing a star before it is saved as a
+/// [StarAnchor].
+///
+/// Asks for the magnitude, the one star lookup that needs neither a date nor
+/// planetary files, so a good star is not refused for want of either.
+final starNameErrorProvider = Provider<String? Function(String star)>(
+  (ref) => (star) {
+    try {
+      ref.read(contextSweProvider).fixstar2Mag(star);
+      return null;
+    } on rs.SweException catch (e) {
+      return '"$star" cannot be used: ${e.message}';
+    }
+  },
+);

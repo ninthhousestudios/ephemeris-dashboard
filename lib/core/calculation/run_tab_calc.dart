@@ -69,12 +69,17 @@ CalcError<T> _calcError<T>(SweException e) =>
 /// [overrideJdUt] runs the calculation at a date of the tab's own instead of
 /// the Context Moment. It is given here rather than used inside [compute] so
 /// that the engine is configured for the date actually computed.
+///
+/// [readsSidereal] false declares that nothing [compute] returns depends on the
+/// ayanamsha. A star-anchored one is then not resolved, so a star that cannot
+/// be found fails only the tabs it matters to (swe-dashboard/170).
 CalcOutcome<T> runTabCalc<T>(
   Ref ref, {
   required T Function(Ephemeris eph, Moment moment) compute,
   double? overrideJdUt,
+  bool readsSidereal = true,
 }) => _runTabCalc(ref, (runner, globals, moment) {
-  runner.applyAt(globals, moment.ut);
+  if (readsSidereal) runner.applyAt(globals, moment.ut);
   return compute(runner.eph, moment);
 }, overrideJdUt: overrideJdUt);
 
@@ -109,13 +114,17 @@ CalcOutcome<T> runTabCalcWithOverrides<T>(
 /// [AppliedGlobals] are Context-derived but not Moment-derived — sidereal
 /// mode, topocentric position and ephemeris source do not change as the
 /// Moment steps. So the engine is configured once, outside the loop. The one
-/// exception is a star-anchored ayanamsha, resolved again for every step.
+/// exception is a star-anchored ayanamsha, resolved again for every step unless
+/// [readsSidereal] is false (see [runTabCalc]).
 List<(Moment, CalcOutcome<T>)> runTabCalcSeries<T>(
   Ref ref, {
   required T Function(Ephemeris eph, Moment moment) compute,
   required SeriesSettings settings,
+  bool readsSidereal = true,
 }) => _runTabCalcSeries(ref, settings, (eph, moment, globals, reconfigure) {
-  if (globals.starAnchor != null) reconfigure(globals, moment.ut);
+  if (readsSidereal && globals.starAnchor != null) {
+    reconfigure(globals, moment.ut);
+  }
   return compute(eph, moment);
 });
 
@@ -241,10 +250,16 @@ List<(Moment, CalcOutcome<T>)> seriesSteps<T>(
   Ref ref,
   String tabId, {
   required StepCompute<T> Function() compute,
+  bool readsSidereal = true,
 }) => _seriesSteps(
   ref,
   tabId,
-  (settings) => runTabCalcSeries(ref, compute: compute(), settings: settings),
+  (settings) => runTabCalcSeries(
+    ref,
+    compute: compute(),
+    settings: settings,
+    readsSidereal: readsSidereal,
+  ),
 );
 
 /// [seriesSteps] for a tab that varies the engine configuration per step —

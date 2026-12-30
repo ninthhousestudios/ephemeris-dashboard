@@ -236,6 +236,7 @@ final _eclipsesCalcProvider = Provider<CalcOutcome<List<EclipseEvent>>>((ref) {
 
   return runTabCalc(
     ref,
+    readsSidereal: false,
     compute: (eph, moment) {
       final results = <EclipseEvent>[];
       var searchJd = moment.ut;
