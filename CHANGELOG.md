@@ -25,7 +25,7 @@
 - **No silent Moshier fallback:** A Swiss Ephemeris or JPL calculation whose file is missing or does not cover the date now shows an error instead of quietly answering from Moshier, so the selected ephemeris source is always the one that produced the result. With no Swiss Ephemeris files installed at all, the source is still pinned to Moshier, as before
 - **File-in-use badge warns:** The context-bar badge turns to a warning when no installed Swiss file covers the current date, or no JPL file is installed, and its tooltip says results will be errors
 - Heliacal events at high latitude (|lat| ≳ 66°) are reported as an error row by the SE3 engine
-- Android build toolchain: Gradle 9.1, AGP 9.0.1 with built-in Kotlin, Kotlin 2.3.20; file_picker 13, file_saver 0.7
+- Android build toolchain: Gradle 9.5, AGP 9.3.1 with built-in Kotlin, Kotlin 2.4.20; file_picker 13, file_saver 0.7
 
 ### Fixed
 
