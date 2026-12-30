@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/calculation/calc_outcome.dart';
-import '../../core/calculation/house_pos.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../core/display_format.dart';
 import '../../core/export_service.dart';
@@ -15,6 +14,7 @@ import '../../layout/tab_definitions.dart';
 import '../../widgets/body_display_controls.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/horizontal_fields.dart';
+import '../../widgets/house_fields.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
@@ -304,22 +304,7 @@ class _StarsTabState extends ConsumerState<StarsTab> {
                 rawValue: r.speedDist,
               ),
               if (showHorizontal) ...horizontalResultFields(r.horizontal, fmt),
-              if (r.houseRequested) ...[
-                ResultField(
-                  label: 'House',
-                  value: r.housePos.isNaN
-                      ? '—'
-                      : '${houseNumberOf(r.housePos)}',
-                  rawValue: houseNumberOf(r.housePos).toDouble(),
-                ),
-                ResultField(
-                  label: 'House Pos',
-                  value: r.housePos.isNaN
-                      ? '—'
-                      : formatAngle(housePositionDegrees(r.housePos), fmt),
-                  rawValue: housePositionDegrees(r.housePos),
-                ),
-              ],
+              if (r.houseRequested) ...houseResultFields(r.housePos, fmt),
             ],
     );
   }

@@ -14,7 +14,6 @@ import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_catalog.dart';
 import '../../core/body_selection.dart';
 import '../../core/calculation/calc_outcome.dart';
-import '../../core/calculation/house_pos.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../core/context_provider.dart';
 import '../../core/display_format.dart';
@@ -33,6 +32,7 @@ import '../../widgets/body_display_controls.dart';
 import '../../widgets/download_progress.dart';
 import '../../widgets/export_button.dart';
 import '../../widgets/horizontal_fields.dart';
+import '../../widgets/house_fields.dart';
 import '../../widgets/result_card.dart';
 import '../../widgets/result_card_grid.dart';
 import '../../widgets/series_bar.dart';
@@ -592,20 +592,7 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
             rawValue: r.speedDist,
           ),
           if (showHorizontal) ...horizontalResultFields(r.horizontal, format),
-          if (r.houseRequested) ...[
-            ResultField(
-              label: 'House',
-              value: r.housePos.isNaN ? '—' : '${houseNumberOf(r.housePos)}',
-              rawValue: houseNumberOf(r.housePos).toDouble(),
-            ),
-            ResultField(
-              label: 'House Pos',
-              value: r.housePos.isNaN
-                  ? '—'
-                  : formatAngle(housePositionDegrees(r.housePos), format),
-              rawValue: housePositionDegrees(r.housePos),
-            ),
-          ],
+          if (r.houseRequested) ...houseResultFields(r.housePos, format),
         ],
       },
     );

@@ -6,8 +6,16 @@ import 'package:flutter/services.dart';
 
 /// A single key-value pair in a result card.
 class ResultField {
-  const ResultField({required this.label, required this.value, this.rawValue});
+  const ResultField({
+    required this.label,
+    required this.value,
+    this.rawValue,
+    this.tooltip,
+  });
   final String label;
+
+  /// Explains the label on hover, or long press on touch screens (optional).
+  final String? tooltip;
 
   /// Formatted value (respects current DisplayFormat).
   final String value;
@@ -99,12 +107,7 @@ class ResultCard extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: 80 * MediaQuery.textScalerOf(context).scale(1.0),
-                      child: Text(
-                        f.label,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      child: _FieldLabel(f),
                     ),
                     Expanded(
                       child: SelectableText(
@@ -165,5 +168,24 @@ class ResultCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.field);
+
+  final ResultField field;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = Text(
+      field.label,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    final tooltip = field.tooltip;
+    return tooltip == null ? label : Tooltip(message: tooltip, child: label);
   }
 }

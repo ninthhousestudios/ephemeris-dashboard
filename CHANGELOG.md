@@ -11,6 +11,7 @@
 - **Swiss Ephemeris 3 files (.se3):** The Ephemeris Manager lists and downloads them. Each holds the planets, the Moon and the main asteroids for 600 years; they cover years -12999 to 16997. The older .se1 files are in a collapsed section at the bottom of the page, which can also delete the ones no longer used
 - More Swiss Ephemeris files to download, covering years -13000 to 17000 (main asteroids -7800 to 8400)
 - **Nearest city:** When you type a latitude or longitude yourself, the context bar names the nearest city within 100 km and can link its time zone. It warns when the linked time zone looks wrong for the new place
+- House Pos on the result cards has a tooltip saying what it measures
 
 ### Changed
 
