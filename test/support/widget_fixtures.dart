@@ -51,6 +51,7 @@ import 'package:swe_dashboard/tabs/stars/stars_tab.dart';
 import 'package:swe_dashboard/theme/app_themes.dart';
 import 'package:swe_dashboard/widgets/context_bar/advanced_models_button.dart';
 import 'package:swe_dashboard/widgets/context_bar/context_bar.dart';
+import 'package:swe_dashboard/widgets/context_bar/ephe_source_selector.dart';
 import 'package:swe_dashboard/widgets/ephe_manager/ephe_manager_screen.dart';
 import 'package:swe_dashboard/widgets/flag_bar/flag_bar.dart';
 import 'package:swe_dashboard/widgets/result_card.dart';
@@ -315,6 +316,31 @@ typedef WidgetCase = ({String name, Widget widget, List<Override> overrides});
 final List<WidgetCase> allWidgetCases = [
   (name: 'app_shell', widget: const AppShell(), overrides: tabOverrides),
   (name: 'context_bar', widget: const ContextBar(), overrides: const []),
+  // Swiss Ephemeris chosen, but its directory is empty: the Ephe dropdown gets
+  // an extra line. In the half-width slot it has in the mobile ContextBar, and
+  // not in the whole bar, whose own overflows would show up here again.
+  (
+    name: 'ephe_source_unavailable',
+    widget: const Row(
+      children: [
+        Expanded(child: SizedBox.shrink()),
+        SizedBox(width: 8),
+        Expanded(child: EpheSourceSelector()),
+      ],
+    ),
+    overrides: [
+      epheSeedProvider.overrideWithValue(
+        const EpheBootstrap(
+          bundledPath: '/nonexistent/ephe',
+          managedPath: '/nonexistent/ephe',
+          webFilenames: [],
+        ),
+      ),
+      ephemerisScanProvider.overrideWith(
+        (ref) async => EphemerisScan(const [], DateTime(2026), ''),
+      ),
+    ],
+  ),
   (
     name: 'advanced_models_dialog',
     widget: const AdvancedModelsDialog(),

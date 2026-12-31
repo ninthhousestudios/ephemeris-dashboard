@@ -19,6 +19,7 @@ import '../../core/context_provider.dart';
 import '../../core/context_state.dart';
 import '../../core/display_format.dart';
 import '../../core/ephe/dir_provider.dart';
+import '../../core/ephe/scanner.dart' show epheFilesRevisionProvider;
 import '../../core/ephemeris/star_name.dart'
     show resolvedStarLookupTerm, starLookupTerm;
 import '../../core/ephemeris/ephemeris.dart';
@@ -84,6 +85,8 @@ final starCatalogProvider = FutureProvider<List<StarCatalogEntry>>((ref) async {
   }
   final ephePath = ref.watch(resolvedEphePathProvider);
   if (ephePath == null) return const [];
+  // sefstars.txt can be downloaded, dropped in or found by a rescan.
+  ref.watch(epheFilesRevisionProvider);
   final file = File('$ephePath/sefstars.txt');
   if (!file.existsSync()) return const [];
   return _parseSefstars(file.readAsStringSync());

@@ -145,6 +145,11 @@ class _StarSearchFieldState extends ConsumerState<StarSearchField> {
 
   @override
   Widget build(BuildContext context) {
+    // Search again when the catalogue has loaded or changed, unless the field
+    // was left: its suggestions are closed then.
+    ref.listen(starCatalogProvider, (_, _) {
+      if (_focusNode.hasFocus) _onSearchChanged();
+    });
     final theme = Theme.of(context);
     final textStyle = widget.dense
         ? theme.textTheme.bodySmall
