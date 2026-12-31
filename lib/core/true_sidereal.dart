@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ayanamsa_catalog.dart';
 import 'calc_context.dart';
+import 'calculation/flag_masks.dart';
 import 'context_provider.dart';
 import 'context_state.dart';
 import 'ephemeris/applied_globals_provider.dart';
@@ -563,7 +564,7 @@ final trueSiderealBinningProvider = Provider<TrueSiderealBinningState>((ref) {
   // Ecliptic longitude in the active sidereal frame: strip any XYZ/equatorial
   // coordinate toggle (the binning is longitude-only; the in-sign line does not
   // render under those coordinates anyway).
-  final iflag = ref.watch(flagBarProvider).iflag & ~seFlgXyz & ~seFlgEquatorial;
+  final iflag = eclipticFlag(ref.watch(flagBarProvider).iflag);
 
   try {
     runner.apply(globals);

@@ -14,14 +14,19 @@ const int epheMask = seFlgJplEph | seFlgSwiEph | seFlgMosEph;
 /// The ephemeris source selected by [iflag], as a flag on its own.
 int epheSourceFlag(int iflag) => iflag & epheMask;
 
+/// The flag for a calc that must return an **ecliptic** longitude/latitude in
+/// the Context's own zodiac: strips the XYZ and equatorial bits and keeps the
+/// sidereal one. For a longitude-only quantity, which has no other coordinate
+/// mode to show.
+int eclipticFlag(int iflag) => iflag & ~seFlgXyz & ~seFlgEquatorial;
+
 /// The flag for a calc that must return a plain **tropical ecliptic**
 /// longitude/latitude: strips the sidereal, XYZ and equatorial bits.
 ///
 /// The equatorial bit matters most: without stripping it, an Equatorial-mode
 /// request feeds RA/Dec where ecliptic lon/lat is expected, silently corrupting
 /// both quantities.
-int tropicalEclipticFlag(int iflag) =>
-    iflag & ~seFlgSidereal & ~seFlgXyz & ~seFlgEquatorial;
+int tropicalEclipticFlag(int iflag) => eclipticFlag(iflag) & ~seFlgSidereal;
 
 /// The bits that anchor the coordinate grid to something other than the true
 /// equinox of date. Unlike the XYZ and equatorial bits — which only change how

@@ -8,6 +8,7 @@ import '../../core/body_selection.dart';
 import '../../core/asteroids/asteroid_pack_provider.dart';
 import '../../core/body_utils.dart';
 import '../../core/calculation/calc_outcome.dart';
+import '../../core/calculation/flag_masks.dart';
 import '../../core/calculation/moment.dart';
 import '../../core/calculation/run_tab_calc.dart';
 import '../../core/display_format.dart';
@@ -108,7 +109,9 @@ DiffResult Function(Ephemeris, Moment) _diffCompute(Ref ref) {
   return (eph, moment) => computeDifferential(
     eph: eph,
     jdUt: moment.ut,
-    iflag: flags.iflag,
+    // Longitudes only: the coordinate mode set for other tabs must not turn
+    // them into right ascensions or X coordinates.
+    iflag: eclipticFlag(flags.iflag),
     bodyA: bodyA,
     bodyB: bodyB,
     nameA: bodyName(swe, bodyA, asteroidNames),
