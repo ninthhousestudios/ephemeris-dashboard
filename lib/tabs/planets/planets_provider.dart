@@ -118,10 +118,7 @@ List<PlanetResult> computePlanets({
   bool earthAsAntiSun = false,
   int hsys = 0x50,
 }) {
-  final isHorizonOrigin =
-      origin == Origin.geocentric || origin == Origin.topocentric;
-
-  final doHorizontal = includeHorizontal && isHorizonOrigin;
+  final doHorizontal = includeHorizontal && origin.hasHorizon;
   double? gmstHours;
   if (doHorizontal) {
     try {
@@ -135,7 +132,7 @@ List<PlanetResult> computePlanets({
   // House position is a geocentric-observer quantity — only meaningful for the
   // geo/topocentric origins, and computed once per Moment (ARMC + obliquity)
   // then reused for every body.
-  final doHousePos = includeHousePos && isHorizonOrigin;
+  final doHousePos = includeHousePos && origin.hasHorizon;
   final houses = doHousePos
       ? HousePlacer(
           eph,

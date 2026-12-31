@@ -126,12 +126,9 @@ List<OtherBodyResult> computeOtherBodies({
   bool includeHousePos = false,
   int hsys = 0x50,
 }) {
-  final isHorizonOrigin =
-      origin == Origin.geocentric || origin == Origin.topocentric;
-
   // Horizontal coordinates are a geocentric-observer quantity: only the
   // geo/topocentric origins. GMST is per-Moment, reused for every body.
-  final doHorizontal = includeHorizontal && isHorizonOrigin;
+  final doHorizontal = includeHorizontal && origin.hasHorizon;
   double? gmstHours;
   if (doHorizontal) {
     try {
@@ -149,7 +146,7 @@ List<OtherBodyResult> computeOtherBodies({
 
   // House position is a geocentric-observer quantity: only the geo/topocentric
   // origins, computed once per Moment then reused for every body.
-  final doHousePos = includeHousePos && isHorizonOrigin;
+  final doHousePos = includeHousePos && origin.hasHorizon;
   final houses = doHousePos
       ? HousePlacer(
           eph,

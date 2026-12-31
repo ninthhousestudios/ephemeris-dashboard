@@ -35,7 +35,12 @@ class SeriesSettingsNotifier extends StateNotifier<SeriesSettings>
     _persistence.eraseSeriesSettings(_tabId);
     return () {
       state = before;
-      if (wasStored) _persistence.saveSeriesSettings(_tabId, before);
+      if (wasStored) {
+        _persistence.saveSeriesSettings(_tabId, before);
+      } else {
+        // The settings may have been changed since the reset.
+        _persistence.eraseSeriesSettings(_tabId);
+      }
     };
   }
 

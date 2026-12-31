@@ -103,6 +103,13 @@ const horizonsApproxToggle = FlagDef(
       'Adjusts body positions to agree closely with the JPL Horizons system.',
 );
 
+/// Whether [value] is a Toggle Flag the app offers, in the flag bar or the
+/// Astronomical Models panel.
+bool isOfferedToggle(int value) =>
+    value == horizonsApproxToggle.value ||
+    flagToggles.any((def) => def.value == value) ||
+    positionCorrectionToggles.any((def) => def.value == value);
+
 /// Flags that are auto-locked by context bar settings.
 /// These should NOT appear as user toggles — they are managed automatically.
 const autoManagedFlags = {

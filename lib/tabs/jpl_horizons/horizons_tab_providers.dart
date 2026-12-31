@@ -82,11 +82,17 @@ class HorizonsTabNotifier extends StateNotifier<HorizonsTabState>
     final before = state.draft;
     state = state.copyWith(draft: defaults);
     final persistence = _ref.read(persistenceProvider);
-    for (final field in horizonsDraftPrefFields) {
-      persistence.erase(field.key);
+    void eraseStored() {
+      for (final field in horizonsDraftPrefFields) {
+        persistence.erase(field.key);
+      }
     }
+
+    eraseStored();
     return () {
       state = state.copyWith(draft: before);
+      // The draft may have been edited since the reset.
+      eraseStored();
       persistence.saveChanged(horizonsDraftPrefFields, defaults, before);
     };
   }

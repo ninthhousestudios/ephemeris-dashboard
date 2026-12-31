@@ -155,6 +155,27 @@ void main() {
     expect(prefs.getKeys(), isEmpty);
   });
 
+  test('an undo also discards what was changed since the reset', () {
+    final c = launch();
+    final undos = [for (final d in resettable) resetTab(c, d)];
+    // Only what a tab owns: an app-wide setting is not the undo's to restore.
+    for (final s in BodySelection.values) {
+      c.read(bodySelectionProvider(s).notifier).setSingle(sePluto);
+    }
+    c.read(heliacalPressureProvider.notifier).state = 900.5;
+    for (final d in resettable) {
+      c.read(seriesSettingsProvider(d.id).notifier).setRowCount(7);
+    }
+    c
+        .read(horizonsTabProvider.notifier)
+        .updateDraft((d) => d.copyWith(target: '499', csvFormat: false));
+    expect(prefs.getKeys(), isNotEmpty);
+    for (final undo in undos) {
+      undo();
+    }
+    expect(prefs.getKeys(), isEmpty);
+  });
+
   test('a series layout stored by an old version does not come back', () {
     prefs.setString('series_planets_export_layout', 'vertical');
     final c = launch();

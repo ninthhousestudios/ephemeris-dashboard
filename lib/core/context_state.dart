@@ -378,6 +378,10 @@ enum Origin {
 
   const Origin(this.label);
   final String label;
+
+  /// Whether the origin is an observer on Earth. Horizontal coordinates and
+  /// house positions exist only for these.
+  bool get hasHorizon => this == geocentric || this == topocentric;
 }
 
 /// Tropical vs sidereal zodiac reference.

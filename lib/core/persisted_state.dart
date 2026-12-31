@@ -70,7 +70,12 @@ class PersistedController<T extends Object> extends StateController<T>
     _persistence.erase(prefKey);
     return () {
       super.state = before;
-      if (wasStored) _persistence.saveValue(_codec, prefKey, before);
+      if (wasStored) {
+        _persistence.saveValue(_codec, prefKey, before);
+      } else {
+        // The setting may have been changed since the reset.
+        _persistence.erase(prefKey);
+      }
     };
   }
 }

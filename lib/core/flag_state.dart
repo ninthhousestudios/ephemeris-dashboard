@@ -4,6 +4,7 @@
 import 'swe_constants.dart';
 
 import 'context_state.dart';
+import 'flag_definitions.dart';
 import 'pref_field.dart';
 
 /// Immutable state for the flag bar.
@@ -134,6 +135,8 @@ final flagBarPrefFields = <PrefField<FlagBarState>>[
     key: 'flag_toggles',
     getter: (s) => s.toggles,
     setter: (s, v) => s.copyWith(toggles: v),
-    codec: intSetPref,
+    // 1.0 offered Radians, J2000 and No Nut here. Restoring one would set a flag
+    // that no control shows or clears.
+    codec: const IntSetPrefCodec(isOfferedToggle),
   ),
 ];

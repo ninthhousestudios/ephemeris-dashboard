@@ -192,9 +192,11 @@ class EnumPrefCodec<E extends Enum> extends PrefCodec<E> {
 
 /// Stored as a list of decimal strings. Entries that no longer parse are
 /// dropped rather than read as 0 — a 0 is not a flag value, so it would only
-/// sit in the set forever.
-class _IntSetPrefCodec extends PrefCodec<Set<int>> {
-  const _IntSetPrefCodec();
+/// sit in the set forever. So are those [isKnown] rejects, when it is given.
+class IntSetPrefCodec extends PrefCodec<Set<int>> {
+  const IntSetPrefCodec([this.isKnown]);
+
+  final bool Function(int value)? isKnown;
 
   @override
   void write(SharedPreferences prefs, String key, Set<int> value) =>
@@ -204,7 +206,9 @@ class _IntSetPrefCodec extends PrefCodec<Set<int>> {
   Set<int>? read(SharedPreferences prefs, String key) {
     final stored = prefs.getStringList(key);
     if (stored == null) return null;
-    return {for (final s in stored) ?int.tryParse(s)};
+    final values = {for (final s in stored) ?int.tryParse(s)};
+    final isKnown = this.isKnown;
+    return isKnown == null ? values : values.where(isKnown).toSet();
   }
 }
 
@@ -269,4 +273,4 @@ const doublePref = _DoublePrefCodec();
 const intPref = _IntPrefCodec();
 const boolPref = _BoolPrefCodec();
 const stringPref = _StringPrefCodec();
-const intSetPref = _IntSetPrefCodec();
+const intSetPref = IntSetPrefCodec();

@@ -66,6 +66,33 @@ void main() {
     expect(store.restoreFlagBar(_defaults).lockedFlags, 0);
   });
 
+  test('a stored toggle the app no longer offers is dropped', () async {
+    // 1.0 offered Radians, J2000 and No Nut as toggles (swe-dashboard/188).
+    final store = await _storeHolding(
+      const FlagBarState(
+        toggles: {
+          seFlgSpeed,
+          seFlgIcrs,
+          seFlgTruePos,
+          seFlgNoAberr,
+          seFlgNoGdefl,
+          seFlgJplHorApprox,
+          seFlgRadians,
+          seFlgJ2000,
+          seFlgNoNut,
+        },
+      ),
+    );
+    expect(store.restoreFlagBar(_defaults).toggles, {
+      seFlgSpeed,
+      seFlgIcrs,
+      seFlgTruePos,
+      seFlgNoAberr,
+      seFlgNoGdefl,
+      seFlgJplHorApprox,
+    });
+  });
+
   test('the notifier restores on construction', () async {
     final store = await _storeHolding(_custom);
     final notifier = FlagBarNotifier(store)..restoreFromPersistence();

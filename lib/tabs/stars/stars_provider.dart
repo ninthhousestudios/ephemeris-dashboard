@@ -333,9 +333,7 @@ List<StarResult> computeStars({
 }) {
   // Horizontal coordinates are a geocentric-observer quantity: only the
   // geo/topocentric origins. GMST is per-Moment, reused for every star.
-  final doHorizontal =
-      includeHorizontal &&
-      (origin == Origin.geocentric || origin == Origin.topocentric);
+  final doHorizontal = includeHorizontal && origin.hasHorizon;
   double? gmstHours;
   if (doHorizontal) {
     try {
@@ -346,9 +344,9 @@ List<StarResult> computeStars({
     }
   }
 
-  // House position inputs (ARMC + obliquity) computed once per Moment, reused
-  // for every star.
-  final houses = includeHousePos
+  // House position is a geocentric-observer quantity too. Its inputs (ARMC +
+  // obliquity) are computed once per Moment, reused for every star.
+  final houses = includeHousePos && origin.hasHorizon
       ? HousePlacer(
           eph,
           jdUt: jdUt,

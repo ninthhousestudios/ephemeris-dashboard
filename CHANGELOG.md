@@ -57,6 +57,8 @@ Ephemeris Dashboard 3 runs Swiss Ephemeris 3.
 - **Whole Sign cusps in the sidereal projections:** Under Ecliptic of t0 and Solar System Plane, Whole Sign cusps now start at sidereal sign boundaries. They were several degrees off
 - **Differential and Dates:** A custom date stays in the date fields after you switch tabs. Typing a JD updates the date and time, and changing the calendar updates a custom date. Differential also reads and shows its date on the context's calendar; it always used Gregorian
 - **Differential:** With Equatorial or XYZ selected, it showed right ascensions or X coordinates as longitudes. It now always compares ecliptic longitudes
+- **Settings from 1.0:** A Radians, J2000 or No Nut flag switched on in 1.0 is no longer restored. The app has no control for them anymore, so they stayed on, and Radians made positions wrong
+- **Stars:** House position is no longer shown for the heliocentric and barycentric origins, where it has no meaning. Planets and Other Bodies already left it out
 - **Windows:** Upgrading removes the ephemeris files that came with the old version from the program folder, so files you delete in the Ephemeris Manager stay deleted
 - **Planetocentric:** A body that cannot be calculated shows its error instead of NaN, and no longer makes the whole tab fail
 - On a phone at high zoom, the context bar's dropdowns are no longer squeezed by their labels
