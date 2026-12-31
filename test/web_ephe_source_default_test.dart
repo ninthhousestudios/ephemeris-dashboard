@@ -15,6 +15,7 @@ import 'package:swe_dashboard/core/ephe/bootstrap.dart';
 import 'package:swe_dashboard/core/ephe/filename_parser.dart';
 import 'package:swe_dashboard/core/ephe/scanner.dart';
 import 'package:swe_dashboard/core/ephe/types.dart';
+import 'package:swe_dashboard/core/ephemeris/applied_globals_provider.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/widgets/context_bar/ephe_source_selector.dart';
 
@@ -95,6 +96,47 @@ void main() {
     final state = container.read(contextBarProvider);
     expect(state.altitude, 123);
     expect(state.epheSource, EpheSource.swissEph);
+  });
+
+  testWidgets('the first file changes only the Ephemeris Source', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    final notifier = container.read(contextBarProvider.notifier)
+      ..setJd(2400000.5)
+      ..setUtcOffset(3.5);
+    final before = container.read(contextBarProvider);
+    await load(tester, _firstEphe);
+
+    expect(
+      container.read(contextBarProvider),
+      before.copyWith(epheSource: EpheSource.swissEph),
+    );
+    expect(container.read(contextBarProvider.notifier), same(notifier));
+  });
+
+  testWidgets('the first file brings back a stored Ephemeris Source', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    await container
+        .read(sharedPrefsProvider)
+        .setString(epheSourcePrefKey, EpheSource.moshier.name);
+    await load(tester, _firstEphe);
+    expect(container.read(contextBarProvider).epheSource, EpheSource.moshier);
+  });
+
+  testWidgets('every batch of files changes the engine config', (tester) async {
+    final container = await pump(tester);
+    await load(tester, _firstEphe);
+    final first = container.read(appliedGlobalsProvider);
+    await load(tester, _more);
+    final second = container.read(appliedGlobalsProvider);
+    expect(second, isNot(first));
+
+    // The same files again are no reason to rebuild the engine.
+    await load(tester, _more);
+    expect(container.read(appliedGlobalsProvider), second);
   });
 
   testWidgets('later files keep the Moment and a chosen Moshier', (

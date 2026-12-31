@@ -173,6 +173,17 @@ EpheFile _probeJplFile(String rootDir, EpheFile parsed) {
 /// replaced or deleted one reaches Calculations only through a new engine.
 final epheFilesRevisionProvider = StateProvider<int>((ref) => 0);
 
+/// What the engine config carries as its file revision: the changes reported
+/// through [epheFilesRevisionProvider], plus the files loaded so far on web,
+/// which arrive after the engine was first created. Both only ever grow, so
+/// the sum changes with either. On native the second part is always 0.
+final engineFilesRevisionProvider = Provider<int>((ref) {
+  final loadedOnWeb = ref.watch(
+    epheBootstrapProvider.select((b) => b.webFilenames.length),
+  );
+  return ref.watch(epheFilesRevisionProvider) + loadedOnWeb;
+});
+
 /// Call after files in the ephemeris directory changed: lists them again, and
 /// has the engine open them again.
 final epheFilesChangedProvider = Provider<void Function()>(

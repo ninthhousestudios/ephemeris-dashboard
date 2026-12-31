@@ -70,7 +70,7 @@ final appliedGlobalsProvider = Provider<AppliedGlobals>((ref) {
     ephePath,
     asteroidNumbers: asteroidMpcs,
     planetMoonNumbers: moonIds,
-    epheFilesRevision: ref.watch(epheFilesRevisionProvider),
+    epheFilesRevision: ref.watch(engineFilesRevisionProvider),
   );
   if (globals.epheSource == EpheSource.jpl && globals.jplFile == null) {
     // swallow: the scan is only a fallback for picking an installed JPL file;

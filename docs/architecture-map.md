@@ -349,7 +349,8 @@ probes.dart         ← EpheProbe taxonomy + nativeEpheProbes(PlatformFacts) —
 | `staging_io.dart` | `stageEpheSource`, `isValidEpheDir`, `currentPlatformFacts` | Executes the plan. First probe yielding a dir with a `.se1` or `.se3` wins; then seeds `<appSupport>/ephe`. |
 | `seeding.dart` | `seedEpheFiles` | Adds bundled files to the managed directory, on every launch. Never overwrites; adds an `.se3` only where every `.se1` of its block is the app's own (hash in `retired_bundle.dart` or the bundled manifest), because the engine ignores a block's `.se1` once it has an `.se3` (swe-dashboard/127). |
 | `se3_blocks.dart` | `se1ChunkFamilies`, `se3ByBlock`, `se1Blocks` | That precedence rule, for the scanner's files: used by the file-in-use badge and the manager's "older files" section. |
-| `staging_web.dart` | `stageEpheSource` | Loads WASM, pushes bundled assets into MEMFS at `/ephe`. No managed dir. |
+| `staging_web.dart` | `stageEpheSource` | Loads WASM, then pushes bundled assets into MEMFS at `/ephe` after the first frame. No managed dir. |
+| `progressive_load.dart` | `loadEpheFilesProgressively` | The web load loop, testable off the web: one file at a time, a failed one is recorded as a `StagingFailure` and retried once at the end. |
 | `bootstrap.dart` | `EpheBootstrap`, `StagingFailure`, `epheBootstrapProvider`, `bootstrapEpheSource` | The result as a value: `bundledPath`, `managedPath`, `webFilenames`, `hasEpheFiles`, `failures`/`stagingFailed`. |
 | `simbad.dart` | `querySimbad`, `parseSimbadResponse`, `buildEntryLines`, `dedupEntries` | Add Stars: SIMBAD lookup (CDS, then the IDIA and Harvard mirrors, 10 s each; SIMBAD's own errors are final), label-based record parser, catalogue lines. Port of swisseph-rs `make_swe_stars`. |
 | `sefstars_file.dart` | `appendToSefstars`, `fixPrefixOrder`, `starNameKey` | Adds lines to `sefstars.txt`, reordering when needed so no name follows a longer name of another star. Our engine matches exactly and doesn't need this; C's legacy `swe_fixstar` on a shared directory does. |
@@ -381,7 +382,7 @@ drifting stub is a compile error, not a runtime surprise.
 
 Consumers read the value, never a global: `resolvedEphePathProvider` and
 `ephemerisScanProvider` (`ephe/`), `contextBarProvider` (injects `hasEpheFiles`
-into `ContextBarNotifier`), `libraryInfoProvider` (config tab), and the
+into `ContextBarNotifier`, and listens: a change moves only the Ephemeris Source), `libraryInfoProvider` (config tab), and the
 Ephemeris Manager screen.
 
 ### Download manifest (swe-dashboard/141)
@@ -400,7 +401,8 @@ app release; a new file *format* does, and older versions skip its family.
 | `jpl_header.dart` | `readJplSpan` | Date range of an installed `.eph`, from the file itself. |
 
 `epheFilesRevisionProvider` (`scanner.dart`) is bumped when files change under
-the running app, by calling `epheFilesChangedProvider`, which also rescans. It is part of `AppliedGlobals`, because the engine opens its
+the running app, by calling `epheFilesChangedProvider`, which also rescans. `engineFilesRevisionProvider`
+adds the number of files loaded so far on web. That sum is part of `AppliedGlobals`, because the engine opens its
 files when it is created and otherwise never sees a new or replaced one.
 
 Refresh the bundled snapshot before a release with

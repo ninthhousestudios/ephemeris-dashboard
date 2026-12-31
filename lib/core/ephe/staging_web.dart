@@ -8,6 +8,7 @@ import 'package:swisseph_rs/swisseph_rs.dart'
 import '../ephe_assets.dart';
 import 'bootstrap.dart';
 import 'filename_parser.dart';
+import 'progressive_load.dart';
 import 'types.dart';
 
 /// Web half of the staging seam. See `bootstrap.dart`.
@@ -37,35 +38,22 @@ Future<EpheBootstrap> stageEpheSource() async {
 /// Files load in [_byLoadPriority] order — the fixed-star catalog first, then
 /// `.se3` chunks by proximity of their date range to today — so the era a demo
 /// user is most likely to look at is available before the deep-past/future
-/// chunks finish. Emissions are coalesced (see below) so a full 19-file load
-/// does not restart the scan 19 times.
+/// chunks finish. [loadEpheFilesProgressively] has the rules for failed files
+/// and for how often this emits.
 Stream<EpheBootstrap> progressiveEpheLoad() async* {
-  final names = await listEpheAssets();
-  if (names.isEmpty) return;
-
-  final ordered = _byLoadPriority(names);
-  final loaded = <String>[];
-  for (var i = 0; i < ordered.length; i++) {
-    final name = ordered[i];
-    final data = await rootBundle.load('assets/ephe/$name');
-    loadEpheFile(
-      name,
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-    );
-    loaded.add(name);
-
-    // Emit promptly for the first few files (so Swiss Ephemeris for the
-    // current era appears fast), then coalesce to cut scan churn, and always
-    // emit the final state.
-    final isLast = i == ordered.length - 1;
-    if (i < 6 || i % 6 == 5 || isLast) {
-      yield EpheBootstrap(
-        bundledPath: '/ephe',
-        managedPath: null,
-        webFilenames: List.unmodifiable(loaded),
+  // The fallback keeps an unreadable manifest from passing for an empty bundle.
+  final names = await listEpheAssets(fallback: bundledEpheFileNames());
+  yield* loadEpheFilesProgressively(
+    directory: '/ephe',
+    ordered: _byLoadPriority(names),
+    load: (name) async {
+      final data = await rootBundle.load('assets/ephe/$name');
+      loadEpheFile(
+        name,
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
       );
-    }
-  }
+    },
+  );
 }
 
 /// Order bundled ephemeris files by how likely a user is to need them, nearest

@@ -24,9 +24,13 @@ final contextBarProvider =
       final notifier = ContextBarNotifier(
         swe,
         persistence,
-        // Only this bit: web replaces the bootstrap value after each batch of
-        // files, and every rebuild of the notifier resets the Moment to now.
-        ref.watch(epheBootstrapProvider.select((b) => b.hasEpheFiles)),
+        // Read, not watched: on web this turns true while the app is in use,
+        // and a rebuild of the notifier would reset the Moment to now.
+        ref.read(epheBootstrapProvider).hasEpheFiles,
+      );
+      ref.listen<bool>(
+        epheBootstrapProvider.select((b) => b.hasEpheFiles),
+        (_, hasEpheFiles) => notifier.setHasEpheFiles(hasEpheFiles),
       );
 
       // The Context holds an id into a list it does not own, so it reconciles
@@ -114,9 +118,27 @@ class ContextBarNotifier extends StateNotifier<ContextBarState> {
   final JdUtils _jdUtils;
   final PersistenceService _persistence;
 
-  /// Whether startup staged any `.se1` files. When false the Ephemeris
+  /// Whether any ephemeris files are available. When false the Ephemeris
   /// Source is pinned to Moshier no matter what is persisted or selected.
-  final bool _hasEpheFiles;
+  /// On web it turns true once the first file has loaded.
+  bool _hasEpheFiles;
+
+  /// Pin or unpin the Ephemeris Source as files become available. Touches
+  /// nothing else in the Context, which the user may already have edited.
+  void setHasEpheFiles(bool hasEpheFiles) {
+    if (hasEpheFiles == _hasEpheFiles) return;
+    _hasEpheFiles = hasEpheFiles;
+    state = state.copyWith(
+      epheSource: hasEpheFiles
+          // The stored choice, else the ephemeris we ship.
+          ? _persistence
+                .restoreContextBar(
+                  state.copyWith(epheSource: EpheSource.swissEph),
+                )
+                .epheSource
+          : EpheSource.moshier,
+    );
+  }
 
   static ContextBarState _initialState(SweUtils swe, bool hasEpheFiles) {
     final now = DateTime.now().toUtc();
