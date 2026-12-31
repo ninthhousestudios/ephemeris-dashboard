@@ -17,6 +17,7 @@ import '../../core/atlas/atlas.dart';
 import '../../core/atlas/atlas_catalog.dart';
 import '../../core/body_catalog.dart';
 import '../../core/ephe/catalog.dart';
+import '../../core/ephe/delete_files.dart';
 import '../../core/ephe/dir_provider.dart';
 import '../../core/ephe/downloads.dart';
 import '../../core/ephe/manifest.dart';
@@ -1108,9 +1109,12 @@ class _EphemerisManagerScreenState
   }
 
   /// Whether deleting [f] is not offered: the app ships it, so the next launch
-  /// would put it back. An `.se3` next to `.se1` files of the same years can go
+  /// would put it back, which it does only in a directory of its own. An `.se3` next to `.se1` files of the same years can go
   /// all the same, since that is how a user returns to their own `.se1`.
+  ///
+  /// For use while building: watches.
   bool _isProtected(EpheFile f, EphemerisScan scan) =>
+      ref.watch(epheDirIsRestoredProvider) &&
       _bundled.contains(f.filename) &&
       !(f.family == BodyFamily.se3 &&
           se1Blocks(scan.files).contains(f.startYear));
@@ -1150,14 +1154,14 @@ class _EphemerisManagerScreenState
     final selectable = effective.status != EpheFileStatus.downloading;
     final isPartial = effective.status == EpheFileStatus.partial;
     final isProtected = _isProtected(f, scan);
-    final mpc = f.mpcNumber;
+    final entry = manifest.entryFor(f.filename);
     return EpheFileRow(
       file: effective,
       // A manifest fetched before comets were published does not name them.
-      displayName:
-          manifest.entryFor(f.filename)?.displayName ??
-          (mpc == null ? null : BodyCatalog.namedComets[mpc]),
-      note: _formatNote(f, scan),
+      displayName: entry?.displayName ?? _nameWithoutEntry(f, manifest),
+      note: isPartial && entry == null
+          ? 'Not in the download list, so it cannot be resumed'
+          : _formatNote(f, scan),
       onUpdate:
           effective.status == EpheFileStatus.installed &&
               outdated.contains(f.filename)
@@ -1170,7 +1174,9 @@ class _EphemerisManagerScreenState
                   isPartial)
           ? () => _handleDelete(effective)
           : null,
-      onDownload: effective.status == EpheFileStatus.missing || isPartial
+      onDownload:
+          entry != null &&
+              (effective.status == EpheFileStatus.missing || isPartial)
           ? () => _download([f])
           : null,
       onDropIn: effective.status == EpheFileStatus.missing
@@ -1190,6 +1196,17 @@ class _EphemerisManagerScreenState
             })
           : null,
     );
+  }
+
+  /// The body's name, for a file the manifest does not list. A long asteroid
+  /// file is told from the short one by its filename.
+  static String? _nameWithoutEntry(EpheFile f, EphemerisManifest manifest) {
+    final mpc = f.mpcNumber;
+    if (mpc == null) return null;
+    final comet = BodyCatalog.namedComets[mpc];
+    if (comet != null) return comet;
+    final name = manifest.asteroidEntryFor(mpc)?.displayName;
+    return name == null ? null : '$name  (${f.filename})';
   }
 
   Future<void> _handleBulkDelete(List<EpheFile> files, {String? note}) async {
@@ -1218,19 +1235,17 @@ class _EphemerisManagerScreenState
     if (confirmed != true || !mounted) return;
     final dir = ref.read(resolvedEphePathProvider);
     if (dir == null) return;
-    final errors = <String>[];
-    for (final f in files) {
-      try {
-        _deleteFileAndPart(dir, f);
-        _selected.remove(f.filename);
-      } catch (e) {
-        errors.add('${f.filename}: $e');
-      }
-    }
-    if (!mounted) return;
-    setState(() {});
-    _filesChanged();
-    if (errors.isNotEmpty) {
+    final failed = ref.read(deleteEpheFilesProvider)(dir, files);
+    setState(
+      () => _selected.removeAll([
+        for (final f in files)
+          if (!failed.containsKey(f.filename)) f.filename,
+      ]),
+    );
+    if (failed.isNotEmpty) {
+      final errors = [
+        for (final MapEntry(:key, :value) in failed.entries) '$key: $value',
+      ];
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Some deletes failed: ${errors.join('; ')}')),
       );
@@ -1238,13 +1253,16 @@ class _EphemerisManagerScreenState
   }
 
   Future<void> _handleDelete(EpheFile f) async {
+    final canDownload = _manifest?.entryFor(f.filename) != null;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete ${f.filename}?'),
-        content: const Text(
-          'This will remove the file from disk. You can re-download it '
-          'from the catalog afterwards.',
+        content: Text(
+          'This will remove the file from disk. '
+          '${canDownload ? 'You can download it again afterwards.' : 'It is '
+                    'not in the download list, so you cannot download it '
+                    'again here.'}',
         ),
         actions: [
           TextButton(
@@ -1261,26 +1279,12 @@ class _EphemerisManagerScreenState
     if (confirmed != true || !mounted) return;
     final dir = ref.read(resolvedEphePathProvider);
     if (dir == null) return;
-    try {
-      _deleteFileAndPart(dir, f);
-      _filesChanged();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Delete failed: $e')));
+    final failed = ref.read(deleteEpheFilesProvider)(dir, [f]);
+    if (failed.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Delete failed: ${failed.values.single}')),
+      );
     }
-  }
-
-  /// Remove both the final file and any matching .part alongside it.
-  /// Safe on absent files. Honors [EpheFile.subdir] so asteroid files
-  /// stored under `astX/` are deleted from the right location.
-  void _deleteFileAndPart(String dir, EpheFile file) {
-    final parent = file.subdir.isEmpty ? dir : '$dir/${file.subdir}';
-    final full = File('$parent/${file.filename}');
-    if (full.existsSync()) full.deleteSync();
-    final part = File('$parent/${file.filename}.part');
-    if (part.existsSync()) part.deleteSync();
   }
 
   /// Ask what has to be asked, then hand [files] to the app-wide downloads.

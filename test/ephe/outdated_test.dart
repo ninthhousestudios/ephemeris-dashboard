@@ -65,6 +65,27 @@ void main() {
     expect(await findOutdatedFiles(scan, manifest.entryFor), isEmpty);
   });
 
+  test('does not compare a long asteroid file with the short one', () async {
+    Directory('${dir.path}/ast0').createSync();
+    write('ast0/se00433.se1', 'long');
+    final manifest = EphemerisManifest.parse(
+      manifestText(
+        1,
+        files: [
+          {
+            ...manifestEntry('se00433s.se1'),
+            'family': 'numberedAsteroid',
+            'subdir': 'ast0',
+          },
+        ],
+      ),
+    );
+    expect(manifest.entries, hasLength(1));
+    final scan = await scanEphemerisDirectory(dir.path);
+    expect(scan.files, hasLength(1));
+    expect(await findOutdatedFiles(scan, manifest.entryFor), isEmpty);
+  });
+
   test('an interrupted update lists the installed file only', () async {
     write('sepl_18.se1', 'whole');
     File('${dir.path}/sepl_18.se1.part').writeAsBytesSync([1]);

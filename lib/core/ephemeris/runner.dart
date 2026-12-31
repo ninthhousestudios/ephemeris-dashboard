@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ninth House Studios LLC
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 
 import '../context_state.dart';
 import '../swe_constants.dart';
@@ -57,6 +58,15 @@ class EphemerisRunner {
       _eph.reconfigure(globals.toEphemerisConfig());
       _last = globals;
     }
+  }
+
+  /// Make the engine close every ephemeris file, until the next [apply].
+  ///
+  /// Takes a configuration without a directory: with one, the engine opens the
+  /// main-asteroid files and every `.se3` whatever the Ephemeris Source.
+  void releaseFiles() {
+    _eph.reconfigure(const rs.EphemerisConfig());
+    _last = null;
   }
 
   RustEph get eph => _eph;

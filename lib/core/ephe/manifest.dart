@@ -89,14 +89,16 @@ class EphemerisManifest {
   Iterable<CatalogEntry> ofFamily(BodyFamily family) =>
       entries.where((e) => e.family == family);
 
-  /// The download for [filename], or null when there is none. Numbered
-  /// asteroids that are not listed come from the manifest's URL template.
+  /// The download for exactly [filename], or null when there is none. Numbered
+  /// asteroids that are not listed come from the manifest's URL template, which
+  /// has the short files only: a long one (`se00433.se1`) has no download.
   CatalogEntry? entryFor(String filename) {
     final listed = _byFilename[filename];
     if (listed != null) return listed;
     final parsed = parseEpheFilename(filename, 0);
     final mpc = parsed?.mpcNumber;
-    return mpc == null ? null : asteroidEntryFor(mpc);
+    final entry = mpc == null ? null : asteroidEntryFor(mpc);
+    return entry?.filename == filename ? entry : null;
   }
 
   /// The download for asteroid [mpcNumber]. Null for MPC 1–4, which have no

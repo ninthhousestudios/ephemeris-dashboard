@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../persistence.dart';
@@ -125,4 +126,17 @@ final resolvedEphePathProvider = Provider<String?>((ref) {
     return settings.managedPath ?? bundled;
   }
   return settings.customPath ?? bundled;
+});
+
+/// Whether the directory in use is one the app puts its shipped files back
+/// into: the managed one (seeded at every launch), or the bundled one it falls
+/// back to. Decided by path, so either also counts when picked as custom.
+final epheDirIsRestoredProvider = Provider<bool>((ref) {
+  final path = ref.watch(resolvedEphePathProvider);
+  if (path == null) return false;
+  final bootstrap = ref.watch(epheBootstrapProvider);
+  return [
+    bootstrap.managedPath,
+    bootstrap.bundledPath,
+  ].nonNulls.any((own) => p.equals(own, path));
 });

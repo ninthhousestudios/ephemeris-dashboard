@@ -108,6 +108,21 @@ void main() {
       expect(m.asteroidEntryFor(4), isNull);
     });
 
+    test('are found by their exact filename only', () {
+      final m = _parse([
+        _entry({
+          'filename': 'se00433s.se1',
+          'family': 'numberedAsteroid',
+          'subdir': 'ast0',
+        }),
+      ]);
+      expect(m.entryFor('se00433s.se1'), isNotNull);
+      // The long files: listed short one, and one from the template.
+      expect(m.entryFor('se00433.se1'), isNull);
+      expect(m.entryFor('se00005.se1'), isNull);
+      expect(m.entryFor('se433s.se1'), isNull);
+    });
+
     test('a listed one wins over the template', () {
       final m = _parse([
         _entry({

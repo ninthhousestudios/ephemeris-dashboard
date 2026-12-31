@@ -68,6 +68,10 @@ Ephemeris Dashboard 3 runs Swiss Ephemeris 3.
 - A file export that cannot be written now reports the failure, instead of saving to a folder you did not choose
 - DE440 downloads again; its old address was gone
 - Downloaded ephemeris files can be deleted again on Android, iOS and macOS
+- **Windows:** Ephemeris files in use can be deleted. Deleting a selected asteroid's file or any .se3 file failed with "Access is denied"
+- In a custom ephemeris directory, the files that also ship with the app can now be deleted. They are protected only in the app's own directory, where the next launch would put them back
+- A long asteroid file (such as `se00433.se1`) is no longer marked "Update available" because it differs from the short one
+- A partial download that is no longer in the download list says so, instead of offering a Resume that did nothing
 - Downloaded or deleted ephemeris files take effect at once, instead of after the next settings change or restart
 - JPL files show the date range the file really covers (DE406e: -5410 to 5409)
 - Swiss Ephemeris files before year 0 were listed as starting a year late, so year -600 and similar dates wrongly showed "No Swiss file"

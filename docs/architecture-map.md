@@ -325,7 +325,7 @@ Coordinates and Math calculator inputs.
 | `rust_eph.dart` | `RustEph` | Production adapter. `implements Ephemeris`. Wraps `rs.Ephemeris` (stateless Rust engine); `reconfigure(EphemerisConfig)` swaps engine. A thin pass-through — no stored config state — except that every star-name argument goes through `checkStarName` first. |
 | `star_name.dart` | `checkStarName`, `isLineNumberStarName`, `starLookupTerm` | Digit-led star names: SE reads them as sefstars.txt line numbers and silently returns another star. `checkStarName` rejects them at the seam (`InvalidArgException`); `starLookupTerm` picks `,nomen` for a digit-led trad name (swe-dashboard/122). |
 | `fake_ephemeris.dart` | `FakeEphemeris` | Test adapter. `implements Ephemeris`. Optional `on*` callbacks per method. |
-| `runner.dart` | `EphemerisRunner`, `ephemerisRunnerProvider` | Owns the RustEph singleton (exposed as `eph`). `apply(globals)` diffs AppliedGlobals, calls `reconfigure` if changed. |
+| `runner.dart` | `EphemerisRunner`, `ephemerisRunnerProvider` | Owns the RustEph singleton (exposed as `eph`). `apply(globals)` diffs AppliedGlobals, calls `reconfigure` if changed. `releaseFiles()` closes every ephemeris file until the next `apply`. |
 | `applied_globals.dart` | `AppliedGlobals` | Equatable value object: ephePath, sidMode, topo, jplFile, astroModels, epheFilesRevision. `toEphemerisConfig()` builds `rs.EphemerisConfig` (ΔT override seconds → days). `withSidMode()` for per-mode overrides, `withJplFile()` for the scan fallback. Pure config leaf — must not import `calc_context`. |
 | `applied_globals_provider.dart` | `appliedGlobalsProvider`, `appliedGlobalsFromContext` | Wiring layer: derives AppliedGlobals from EffectiveContext (sid-mode bit packing, topo, JPL-file fallback to the first of `installedJplFilesProvider`). The only file bridging context→engine config, which keeps `lib/core` imports acyclic (swe-dashboard/114). |
 
@@ -407,6 +407,13 @@ app release; a new file *format* does, and older versions skip its family.
 the running app, by calling `epheFilesChangedProvider`, which also rescans. `engineFilesRevisionProvider`
 adds the number of files loaded so far on web. That sum is part of `AppliedGlobals`, because the engine opens its
 files when it is created and otherwise never sees a new or replaced one.
+
+Ephemeris files are deleted only through `deleteEpheFilesProvider`
+(`delete_files.dart`): it has the engine release its files (Windows does not
+delete a mapped file, and the engine maps every `.se3` in its directory whatever
+the Ephemeris Source), deletes, then calls `epheFilesChangedProvider`.
+`epheDirIsRestoredProvider` (`dir_provider.dart`) says whether the app puts its
+shipped files back into the directory in use; only there are they protected.
 
 Refresh the bundled snapshot before a release with
 `tool/update_manifest_snapshot.sh`.
