@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Ninth House Studios LLC
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 import '../../core/body_catalog.dart';
@@ -14,13 +13,12 @@ import '../../core/context_provider.dart';
 import '../../core/date_time_input.dart';
 import '../../core/display_format.dart';
 import '../../core/export_service.dart';
-import '../../core/jd_utils.dart';
 import '../../core/persisted_state.dart';
 import '../../core/sign_names.dart';
-import '../../core/swe_utils_provider.dart';
 import '../../layout/tab_definitions.dart';
 import '../../widgets/disclosure_header.dart';
 import '../../widgets/export_button.dart';
+import '../../widgets/own_moment_fields.dart';
 import '../../widgets/series_bar.dart';
 import '../../widgets/series_view.dart';
 import 'differential_provider.dart';
@@ -33,7 +31,14 @@ class DifferentialTab extends ConsumerStatefulWidget {
   ConsumerState<DifferentialTab> createState() => _DifferentialTabState();
 }
 
-class _DifferentialTabState extends ConsumerState<DifferentialTab> {
+class _DifferentialTabState extends ConsumerState<DifferentialTab>
+    with OwnMomentFields {
+  @override
+  StateProvider<double?> get ownMomentProvider => diffOverrideJdProvider;
+
+  @override
+  bool get commitsWhileTyping => true;
+
   /// The bodies behind "Extra": centaurs and minors, Earth, and the
   /// interpolated lunar apsides.
   static const _extraBodies = <int>[
@@ -47,135 +52,14 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
   bool get _showAsteroids =>
       ref.watch(disclosureProvider(Disclosure.differentialAsteroids));
 
-  /// The user typed in a field without the entry (yet) becoming the override.
-  /// Deliberately widget state: an uncommitted entry dies with the tab.
-  bool _edited = false;
-
-  /// The fields show the tab's own Moment, not the Context's. Derived from the
-  /// override, which outlives this widget: a flag kept here alone was lost on a
-  /// tab switch while the override went on driving the results
-  /// (swe-dashboard/159).
-  bool get _isCustom => _edited || ref.watch(diffOverrideJdProvider) != null;
-
   final _asteroidCtrlA = TextEditingController();
   final _asteroidCtrlB = TextEditingController();
-  final _dateCtrl = TextEditingController();
-  final _timeCtrl = TextEditingController();
-  final _jdCtrl = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    final jd = ref.read(diffOverrideJdProvider);
-    if (jd != null) _showMoment(jd);
-  }
 
   @override
   void dispose() {
     _asteroidCtrlA.dispose();
     _asteroidCtrlB.dispose();
-    _dateCtrl.dispose();
-    _timeCtrl.dispose();
-    _jdCtrl.dispose();
     super.dispose();
-  }
-
-  JdUtils get _jdUtils => JdUtils(ref.read(sweProvider));
-
-  void _showMoment(double jd) {
-    _showCivil(jd);
-    final jdStr = jd.toStringAsFixed(8);
-    if (_jdCtrl.text != jdStr) _jdCtrl.text = jdStr;
-  }
-
-  /// The Date and Time half of [_showMoment]. A JD being typed syncs through
-  /// this alone: rewriting the JD text would fight the user mid-entry.
-  void _showCivil(double jd) {
-    if (!isRepresentableJd(jd)) {
-      // No civil date to name; blank beats naming some other Moment.
-      _dateCtrl.clear();
-      _timeCtrl.clear();
-      return;
-    }
-    final dt = _jdUtils.jdToDateTime(jd);
-    final dateStr = fmtDate(dt);
-    final timeStr = fmtTime(dt);
-    if (_dateCtrl.text != dateStr) _dateCtrl.text = dateStr;
-    if (_timeCtrl.text != timeStr) _timeCtrl.text = timeStr;
-  }
-
-  double? _parseDateTime() {
-    final d = parseDateFields(_dateCtrl.text);
-    if (d == null) return null;
-    final t = parseTimeFields(_timeCtrl.text);
-    try {
-      return _jdUtils.dateTimeToJd(
-        DateTime.utc(
-          d.year,
-          d.month,
-          d.day,
-          t?.hour ?? 0,
-          t?.minute ?? 0,
-          t?.second ?? 0,
-        ),
-      );
-    } on ArgumentError {
-      return null;
-    }
-  }
-
-  void _syncJdFromDateTimeFields() {
-    final jd = _parseDateTime();
-    if (jd != null) _jdCtrl.text = jd.toStringAsFixed(8);
-  }
-
-  void _setNow() {
-    _showMoment(_jdUtils.dateTimeToJd(DateTime.now().toUtc()));
-    _commitTimeOverride();
-  }
-
-  void _resetToContext() {
-    ref.read(diffOverrideJdProvider.notifier).state = null;
-    // The next build shows the Context Moment again.
-    setState(() => _edited = false);
-  }
-
-  void _commitTimeOverride() {
-    final jd = double.tryParse(_jdCtrl.text) ?? _parseDateTime();
-    if (jd != null) {
-      ref.read(diffOverrideJdProvider.notifier).state = jd;
-    }
-  }
-
-  Future<void> _pickDate() async {
-    final d = parseDateFields(_dateCtrl.text);
-    final current = d != null ? DateTime(d.year, d.month, d.day) : null;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current ?? DateTime.now(),
-      firstDate: DateTime(-4000),
-      lastDate: DateTime(4000),
-    );
-    if (picked == null) return;
-    _dateCtrl.text = fmtDate(picked);
-    _syncJdFromDateTimeFields();
-    setState(() => _edited = true);
-    _commitTimeOverride();
-  }
-
-  Future<void> _pickTime() async {
-    final t = parseTimeFields(_timeCtrl.text);
-    final picked = await showPreciseTimePicker(
-      context: context,
-      initialHour: t?.hour ?? 0,
-      initialMinute: t?.minute ?? 0,
-      initialSecond: t?.second ?? 0,
-    );
-    if (picked == null) return;
-    _timeCtrl.text = fmtHms(picked.$1, picked.$2, picked.$3);
-    _syncJdFromDateTimeFields();
-    setState(() => _edited = true);
-    _commitTimeOverride();
   }
 
   // ── Body selection ──
@@ -211,9 +95,6 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
 
   @override
   Widget build(BuildContext context) {
-    // Sync time fields from context when not custom
-    if (!_isCustom) _showMoment(ref.watch(contextBarProvider).jdUt);
-
     final bodyA = ref.watch(
       singleBodyProvider(BodySelection.differentialBodyA),
     );
@@ -224,9 +105,6 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
     final jd = ref.watch(contextBarProvider).jdUt;
     final diffOutcome = ref.watch(diffResultProvider);
     final theme = Theme.of(context);
-    final labelStyle = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,70 +112,17 @@ class _DifferentialTabState extends ConsumerState<DifferentialTab> {
         // ── Date/Time input row ──
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Row(
-            children: [
-              Text('Date ', style: labelStyle),
-              Expanded(
-                child: TextField(
-                  controller: _dateCtrl,
-                  style: theme.textTheme.bodySmall,
-                  decoration: dateTimeInputDecoration('YYYY-MM-DD'),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d-]')),
-                  ],
-                  onChanged: (_) {
-                    setState(() => _edited = true);
-                    _syncJdFromDateTimeFields();
-                    _commitTimeOverride();
-                  },
-                ),
-              ),
-              dateTimeIconButton(Icons.calendar_today, 'Pick date', _pickDate),
-              const SizedBox(width: 12),
-              Text('Time (UT) ', style: labelStyle),
-              Expanded(
-                child: TextField(
-                  controller: _timeCtrl,
-                  style: theme.textTheme.bodySmall,
-                  decoration: dateTimeInputDecoration('HH:MM:SS'),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d:]')),
-                  ],
-                  onChanged: (_) {
-                    setState(() => _edited = true);
-                    _syncJdFromDateTimeFields();
-                    _commitTimeOverride();
-                  },
-                ),
-              ),
-              dateTimeIconButton(Icons.access_time, 'Pick time', _pickTime),
-              const SizedBox(width: 12),
-              Text('JD ', style: labelStyle),
-              Expanded(
-                child: TextField(
-                  controller: _jdCtrl,
-                  style: theme.textTheme.bodySmall,
-                  decoration: dateTimeInputDecoration('2460000.0'),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                  ],
-                  onChanged: (text) {
-                    setState(() => _edited = true);
-                    final jd = double.tryParse(text);
-                    if (jd != null) _showCivil(jd);
-                    _commitTimeOverride();
-                  },
-                ),
-              ),
-              if (_isCustom) ...[
+          child: buildMomentRow(
+            trailing: [
+              if (isCustomMoment) ...[
                 const SizedBox(width: 4),
                 dateTimeIconButton(
                   Icons.sync,
                   'Reset to context',
-                  _resetToContext,
+                  resetToContext,
                 ),
               ],
-              dateTimeIconButton(Icons.update, 'Now', _setNow),
+              dateTimeIconButton(Icons.update, 'Now', setNow),
             ],
           ),
         ),
