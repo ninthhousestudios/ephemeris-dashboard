@@ -57,6 +57,7 @@ void main() {
     Widget widget, {
     AppliedGlobals? globals,
     List<String> installed = const [],
+    EpheFileStatus status = EpheFileStatus.installed,
     List<Override> overrides = const [],
   }) async {
     downloader = FakeDownloader();
@@ -112,7 +113,7 @@ void main() {
                   startYear: 0,
                   endYear: 0,
                   sizeBytes: 1,
-                  status: EpheFileStatus.installed,
+                  status: status,
                 ),
             ],
             DateTime(2026),
@@ -159,6 +160,20 @@ void main() {
       installed: ['sepl_18.se3'],
     );
     expect(find.byType(OutlinedButton), findsNothing);
+  });
+
+  testWidgets('a damaged file is named, and offered if it can be', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const MissingFileDownload(filenames: {'sepl_24.se3', 'sepl_96.se3'}),
+      installed: ['sepl_24.se3', 'sepl_96.se3'],
+      status: EpheFileStatus.corrupt,
+    );
+    expect(find.text('sepl_24.se3 is damaged'), findsOneWidget);
+    expect(find.text('sepl_96.se3 is damaged'), findsOneWidget);
+    expect(find.text('Download sepl_24.se3'), findsOneWidget);
   });
 
   testWidgets('press: licence, then the download in place with cancel', (

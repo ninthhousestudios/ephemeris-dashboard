@@ -195,4 +195,29 @@ void main() {
     expect(out.existsSync(), isTrue);
     expect(out.readAsBytesSync(), payload);
   });
+
+  for (final honorRange in [true, false]) {
+    test('dio resumes only a 206, range honoured: $honorRange', () async {
+      final payload = List<int>.generate(8192, (i) => (i * 7) & 0xFF);
+      final (url, stop) = await _serve(payload, honorRange: honorRange);
+      addTearDown(stop);
+      File(
+        '${tmp.path}/payload.bin.part',
+      ).writeAsBytesSync(payload.sublist(0, 3000));
+
+      final entry = CatalogEntry(
+        filename: 'payload.bin',
+        family: BodyFamily.unknown,
+        url: url,
+        sizeBytes: payload.length,
+      );
+      final events = await EphemerisDownloader(
+        Dio(),
+        useCurl: false,
+      ).download(spec: entry.toDownloadSpec(), destDir: tmp.path).toList();
+
+      expect(File('${tmp.path}/payload.bin').readAsBytesSync(), payload);
+      expect(events.map((e) => e.fraction), everyElement(lessThanOrEqualTo(1)));
+    });
+  }
 }

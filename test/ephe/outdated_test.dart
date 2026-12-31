@@ -13,20 +13,27 @@ import 'package:swe_dashboard/core/ephe/types.dart';
 
 import '../support/fake_manifest_source.dart';
 
+const _asteroid = 'test/fixtures/se90377s.se1';
+
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('outdated_test_'));
   tearDown(() => dir.deleteSync(recursive: true));
 
+  /// A file the scan accepts, which has no checksum for the data that [tail]
+  /// replaces the end of.
   List<int> write(String name, String tail) {
-    final bytes = 'SWISSEPH$tail'.codeUnits;
+    final bytes = File(
+      name.contains('sepl') ? 'assets/ephe/sepl_18.se3' : _asteroid,
+    ).readAsBytesSync();
+    bytes.setAll(bytes.length - tail.length, tail.codeUnits);
     File('${dir.path}/$name').writeAsBytesSync(bytes);
     return bytes;
   }
 
   test('flags files that differ in size or only in content', () async {
     final same = write('sepl_00.se1', 'same');
-    write('sepl_06.se1', 'longer than published');
+    final other = write('sepl_06.se1', 'longer than published');
     write('sepl_12.se1', 'old!');
     write('sepl_18.se1', 'not in the manifest');
     final manifest = EphemerisManifest.parse(
@@ -38,8 +45,8 @@ void main() {
             sizeBytes: same.length,
             sha256: sha256.convert(same).toString(),
           ),
-          manifestEntry('sepl_06.se1', sizeBytes: 12),
-          manifestEntry('sepl_12.se1', sizeBytes: 12),
+          manifestEntry('sepl_06.se1', sizeBytes: other.length - 1),
+          manifestEntry('sepl_12.se1', sizeBytes: same.length),
         ],
       ),
     );
@@ -82,7 +89,7 @@ void main() {
     );
     expect(manifest.entries, hasLength(1));
     final scan = await scanEphemerisDirectory(dir.path);
-    expect(scan.files, hasLength(1));
+    expect(scan.files.single.status, EpheFileStatus.installed);
     expect(await findOutdatedFiles(scan, manifest.entryFor), isEmpty);
   });
 

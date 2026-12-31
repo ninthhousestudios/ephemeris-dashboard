@@ -46,7 +46,8 @@ const int kProgressIntervalMs = 200;
 enum _Engine { curl, dio }
 
 class EphemerisDownloader {
-  EphemerisDownloader(this._dio);
+  /// [useCurl] picks the engine; by default it is curl if that is on PATH.
+  EphemerisDownloader(this._dio, {bool? useCurl}) : _curlAvailable = useCurl;
   final Dio _dio;
 
   /// Cached result of probing for `curl` on PATH. null = not probed yet.
@@ -231,11 +232,21 @@ class EphemerisDownloader {
 
       final headers = <String, String>{};
       if (partSize > 0) headers['Range'] = 'bytes=$partSize-';
+      int? status;
+      var resumedAt = partSize;
 
       try {
         await _dio.download(
           spec.url,
-          partPath,
+          // Called between the response's status and its body.
+          (Headers _) {
+            if (resumedAt > 0 && status != HttpStatus.partialContent) {
+              // The server ignored the Range and sends the whole file.
+              partFile.writeAsBytesSync(const []);
+              resumedAt = 0;
+            }
+            return partPath;
+          },
           cancelToken: cancel,
           deleteOnError: false,
           // When resuming, append to the existing .part instead of
@@ -246,14 +257,17 @@ class EphemerisDownloader {
           options: Options(
             headers: headers,
             // Accept 200 (fresh) and 206 (range resume).
-            validateStatus: (s) => s != null && s >= 200 && s < 300,
+            validateStatus: (s) {
+              status = s;
+              return s != null && s >= 200 && s < 300;
+            },
           ),
           onReceiveProgress: (r, t) {
             final nowMs = DateTime.now().millisecondsSinceEpoch;
             if (nowMs - lastEmitMs < kProgressIntervalMs) return;
             lastEmitMs = nowMs;
-            final total = t > 0 ? partSize + t : sizeHint;
-            controller.add(DownloadProgress(partSize + r, total));
+            final total = t > 0 ? resumedAt + t : sizeHint;
+            controller.add(DownloadProgress(resumedAt + r, total));
           },
         );
         return; // success

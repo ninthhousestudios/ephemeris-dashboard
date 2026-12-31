@@ -20,13 +20,14 @@ import '../core/ephe/downloads.dart';
 import '../core/ephe/manifest_provider.dart';
 import '../core/ephe/needed_files.dart';
 import '../core/ephe/scanner.dart';
+import '../core/ephe/types.dart';
 import '../core/ephemeris/applied_globals_provider.dart';
 import 'download_progress.dart';
 import 'ephe_downloads.dart';
 
 /// Offers whichever of [filenames] are not installed but can be downloaded,
-/// all with one press. Nothing on web, when none is missing, or when the
-/// manifest lists none of them.
+/// all with one press, and names those that are there but damaged. Nothing on
+/// web or when none is missing; no button when the manifest lists none of them.
 ///
 /// Showing it never goes online: it reads the saved or bundled manifest
 /// ([localManifestProvider]). Only pressing it reads the published one.
@@ -38,6 +39,28 @@ class MissingFileDownload extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (kIsWeb || filenames.isEmpty) return const SizedBox.shrink();
+    // swallow: without a scan nothing is known to be damaged, and the plain
+    // error stands.
+    final scan = ref.watch(ephemerisScanProvider).valueOrNull;
+    final damaged = [
+      for (final f in scan?.files ?? const <EpheFile>[])
+        if (f.status == EpheFileStatus.corrupt &&
+            filenames.contains(f.filename))
+          f.filename,
+    ];
+    final download = _buildDownload(context, ref);
+    if (damaged.isEmpty) return download;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final name in damaged) Text('$name is damaged'),
+        download,
+      ],
+    );
+  }
+
+  Widget _buildDownload(BuildContext context, WidgetRef ref) {
     final dir = ref.watch(resolvedEphePathProvider);
     // swallow: while the local manifest loads, or if the bundled one is
     // unreadable (a broken build, reported by the manager), the plain error

@@ -7,6 +7,7 @@ import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 import '../context_state.dart';
 import '../swe_constants.dart';
 import 'applied_globals.dart';
+import 'ephe_stand_in.dart';
 import 'rust_eph.dart';
 
 class EphemerisRunner {
@@ -14,6 +15,9 @@ class EphemerisRunner {
 
   final RustEph _eph;
   AppliedGlobals? _last;
+
+  /// In use while files of [_last] are damaged.
+  EpheStandIn? _standIn;
 
   /// Configure the engine for a calculation at [jdUt].
   ///
@@ -53,10 +57,40 @@ class EphemerisRunner {
     EpheSource.moshier => seFlgMosEph,
   };
 
+  /// Configure the engine for [globals]. Files the engine refuses as damaged
+  /// are left out, so only what needs them fails.
   void apply(AppliedGlobals globals) {
-    if (_last != globals) {
+    if (_last == globals) return;
+    final known = _standIn;
+    if (known != null && known.covers(globals)) {
+      _eph.reconfigure(known.adapt(globals).toEphemerisConfig());
+    } else {
+      final standIn = _reconfigure(globals);
+      known?.dispose();
+      _standIn = standIn;
+    }
+    _last = globals;
+  }
+
+  /// Returns the stand-in it took, or null when no file is damaged.
+  EpheStandIn? _reconfigure(AppliedGlobals globals) {
+    try {
       _eph.reconfigure(globals.toEphemerisConfig());
-      _last = globals;
+      return null;
+    } on rs.SweException catch (e) {
+      // A file that cannot be opened is reported as not found.
+      if (e is! rs.FileFormatException && e is! rs.FileNotFoundException) {
+        rethrow;
+      }
+      final standIn = EpheStandIn.forDamageIn(globals);
+      if (standIn == null) rethrow;
+      try {
+        _eph.reconfigure(standIn.adapt(globals).toEphemerisConfig());
+        return standIn;
+      } catch (_) {
+        standIn.dispose();
+        rethrow;
+      }
     }
   }
 
@@ -67,11 +101,17 @@ class EphemerisRunner {
   void releaseFiles() {
     _eph.reconfigure(const rs.EphemerisConfig());
     _last = null;
+    _standIn?.dispose();
+    _standIn = null;
   }
 
   RustEph get eph => _eph;
 
-  void close() => _eph.close();
+  void close() {
+    _eph.close();
+    _standIn?.dispose();
+    _standIn = null;
+  }
 }
 
 final ephemerisRunnerProvider = Provider<EphemerisRunner>((ref) {

@@ -12,6 +12,7 @@ import 'bootstrap.dart';
 import 'dir_provider.dart';
 import 'filename_parser.dart';
 import 'jpl_header.dart';
+import 'se_header.dart';
 import 'types.dart';
 
 class EphemerisScan {
@@ -22,8 +23,8 @@ class EphemerisScan {
 }
 
 /// Scan [dir] for Swiss Ephemeris + JPL files and return the resulting
-/// [EphemerisScan]. Files smaller than 16 KB are flagged corrupt; the rest
-/// trust filename-derived metadata.
+/// [EphemerisScan]. A Swiss Ephemeris file whose header does not parse is
+/// flagged corrupt; the rest trust filename-derived metadata.
 /// On web there is no directory to walk, so the caller passes the filenames
 /// that startup loaded into MEMFS ([EpheBootstrap.webFilenames]).
 Future<EphemerisScan> scanEphemerisDirectory(
@@ -34,7 +35,7 @@ Future<EphemerisScan> scanEphemerisDirectory(
     return _scanWebMemfs(dir, webFilenames);
   }
   // The desktop scan is all synchronous IO (`listSync`, per-file `lengthSync`,
-  // and `_probeSeFile` opening every SE file to read its magic bytes). Run it
+  // and `_probeSeFile` opening every SE file to check its header). Run it
   // on a background isolate so watching the provider — i.e. opening the
   // Ephemeris Manager tab — never blocks the UI frame. `EphemerisScan` and
   // `EpheFile` are plain immutable data, sendable across the isolate boundary;
@@ -123,35 +124,13 @@ void _scanOneDir(
   }
 }
 
-/// SE files begin with the ASCII magic `SWISSEPH`.
-const _seMagic = [0x53, 0x57, 0x49, 0x53, 0x53, 0x45, 0x50, 0x48]; // SWISSEPH
-
 EpheFile _probeSeFile(String rootDir, EpheFile parsed) {
-  if (isSwissEphBinary(parsed.filename)) {
-    final filePath = p.join(rootDir, parsed.relativePath);
-    try {
-      final file = File(filePath);
-      final raf = file.openSync();
-      try {
-        final header = raf.readSync(8);
-        if (header.length < 8 || !_matchesMagic(header)) {
-          return parsed.copyWith(status: EpheFileStatus.corrupt);
-        }
-      } finally {
-        raf.closeSync();
-      }
-    } catch (_) {
-      return parsed.copyWith(status: EpheFileStatus.corrupt);
-    }
-  }
-  return parsed.copyWith(status: EpheFileStatus.installed);
-}
-
-bool _matchesMagic(List<int> header) {
-  for (var i = 0; i < _seMagic.length; i++) {
-    if (header[i] != _seMagic[i]) return false;
-  }
-  return true;
+  final damaged =
+      isSwissEphBinary(parsed.filename) &&
+      isSwissEphFileDamaged(File(p.join(rootDir, parsed.relativePath)));
+  return parsed.copyWith(
+    status: damaged ? EpheFileStatus.corrupt : EpheFileStatus.installed,
+  );
 }
 
 /// Fill in the date range of a JPL file from the file's own header. When that

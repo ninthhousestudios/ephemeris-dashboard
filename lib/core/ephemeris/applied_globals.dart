@@ -177,6 +177,29 @@ class AppliedGlobals {
     epheFilesRevision: epheFilesRevision,
   );
 
+  /// This configuration reading other files: `EpheStandIn`'s way of leaving
+  /// damaged ones out.
+  AppliedGlobals withFiles({
+    required String ephePath,
+    required String? jplFile,
+    required List<int> asteroidNumbers,
+    required List<int> planetMoonNumbers,
+  }) => AppliedGlobals(
+    ephePath: ephePath,
+    epheSource: epheSource,
+    sidMode: sidMode,
+    userAyanT0: userAyanT0,
+    userAyanValue: userAyanValue,
+    starAnchor: starAnchor,
+    starAnchorFlags: starAnchorFlags,
+    topo: topo,
+    jplFile: jplFile,
+    asteroidNumbers: asteroidNumbers,
+    planetMoonNumbers: planetMoonNumbers,
+    astroModels: astroModels,
+    epheFilesRevision: epheFilesRevision,
+  );
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
