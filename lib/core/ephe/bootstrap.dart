@@ -23,12 +23,23 @@ import 'types.dart';
 /// not extract — and a silent Moshier fallback would hide it.
 @immutable
 class StagingFailure {
-  const StagingFailure(this.probeName, this.message);
+  const StagingFailure(this.probeName, this.message, {this.filename});
 
   /// The probe's [EpheProbe.name], so the report says which step broke.
   final String probeName;
 
   final String message;
+
+  /// The one file this failure is about, or null when the step deals with the
+  /// ephemeris files as a whole.
+  final String? filename;
+
+  /// Whether it can leave the app without planet files. False for the star
+  /// catalogue, which no planet position reads.
+  bool get affectsPlanets => switch (filename) {
+    null => true,
+    final name => isSwissEphBinary(name),
+  };
 
   @override
   String toString() => '$probeName: $message';
@@ -47,6 +58,7 @@ class EpheBootstrap {
     required this.managedPath,
     required this.webFilenames,
     this.failures = const [],
+    this.loading = false,
   });
 
   /// No ephemeris files anywhere and nothing broken — every probe simply
@@ -59,7 +71,8 @@ class EpheBootstrap {
     : bundledPath = null,
       managedPath = null,
       webFilenames = const [],
-      failures = const [];
+      failures = const [],
+      loading = false;
 
   /// The staged read-only directory the app ships (native), or the MEMFS
   /// root the ephemeris files were loaded into (web). Null when nothing was
@@ -79,6 +92,10 @@ class EpheBootstrap {
   /// including a build that legitimately ships no ephemeris files, where
   /// every probe merely missed.
   final List<StagingFailure> failures;
+
+  /// Whether files are still arriving, so that a missing one may yet come and
+  /// a failed one will be tried again. Web only; always false on native.
+  final bool loading;
 
   /// Whether ephemeris files are available at all. When false the Context is
   /// pinned to Moshier.

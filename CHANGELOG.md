@@ -45,6 +45,7 @@ Ephemeris Dashboard 3 runs Swiss Ephemeris 3.
 ### Fixed
 
 - **Web:** Swiss Ephemeris is now the default, as on the other platforms. The app switched itself to Moshier while its files were loading, and remembered that. If you want Moshier on web, choose it once more
+- **Ephemeris files that fail to load:** The badge showing the file in use now says so, with the reason, when that is why the current date has no file or the app is on Moshier. On web it no longer suggests installing a file, which is not possible there
 - **Sidereal house cusps:** With a sidereal zodiac, the Houses tab, its series and its export now give sidereal cusps and angles. They were tropical whatever the zodiac. The tab also follows the equinox setting: Mean Equinox of Date now applies to the cusps
 - **Sidereal house positions:** With a sidereal zodiac, House and House Position on Planets, Other Bodies and Stars now count sidereal signs in the Whole Sign and Equal/1=Aries systems. They counted tropical signs, which could give the wrong house. Other house systems were not affected
 - **Sunshine house positions:** House and House Position on Planets, Other Bodies and Stars now work in both Sunshine house systems. They always showed "—"

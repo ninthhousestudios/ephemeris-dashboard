@@ -165,9 +165,8 @@ SE_SIDM_USER does not know the star moves, a difference below 0.4"/day.
 
 **Deliberate non-kernel tabs:** `math` is a JUSTIFIED EXCEPTION — a stateless
 calculator over user-typed inputs; pure math (`degnorm`/`splitDeg`/…)
-touching no Applied Globals, so no kernel/`CalcOutcome`. `config` is
-OFF-PATTERN by design — a library-metadata reader (`libraryInfoProvider`) with
-no Context dependency. Both carry doc comments pointing at swe-dashboard/14.
+touching no Applied Globals, so no kernel/`CalcOutcome` (swe-dashboard/14).
+`config` calculates nothing and has no provider of its own.
 
 Richer result shapes among the search / multi-call tabs:
 - `dates` and `rise_set` embed **per-field** error strings in their result
@@ -367,8 +366,11 @@ files" is what made a packaging regression invisible.
 
 Staging never aborts startup — Moshier is a real ephemeris, so a broken probe
 leaves a usable app. Failures are collected, logged via `debugPrint`, carried
-on `EpheBootstrap.failures`, and described by `libraryInfoProvider`, which no
-screen shows at present.
+on `EpheBootstrap.failures`, and shown by the file-in-use badge, but only where
+one explains what the user sees: the file for the current date failed to load,
+or there are no files at all and the app is on Moshier for that reason
+(swe-dashboard/183). While `EpheBootstrap.loading` is true (web), a failure is
+not final and the badge says files are still loading.
 `hasEpheFiles == false` does not imply healthy; check `stagingFailed`.
 
 `main()` awaits `bootstrapEpheSource()` once and installs the result via
@@ -383,7 +385,7 @@ drifting stub is a compile error, not a runtime surprise.
 
 Consumers read the value, never a global: `resolvedEphePathProvider` and
 `ephemerisScanProvider` (`ephe/`), `contextBarProvider` (injects `hasEpheFiles`
-into `ContextBarNotifier`, and listens: a change moves only the Ephemeris Source), `libraryInfoProvider` (config tab), and the
+into `ContextBarNotifier`, and listens: a change moves only the Ephemeris Source), `FileInUseIndicator`, and the
 Ephemeris Manager screen.
 
 ### Download manifest (swe-dashboard/141)
@@ -620,7 +622,7 @@ controller, focus node, and sync/commit logic.
 | `true_sidereal_set_dialog.dart` | `showTrueSiderealSetDialog` — New/Manage tabs for `TrueSiderealSet`s: 13 constellations, each an editable name + two edge stars picked via `StarSearchField`, prefilled with the Chimenti default; New adds+activates, Manage renames/re-picks (live), marks active, or deletes (swe-dashboard/102) |
 | `projection_selector.dart` | `ProjectionSelector` — sidereal projection plane (SE_SIDBIT_ECL_T0 / SSY_PLANE), disabled when tropical |
 | `ephe_source_selector.dart` | `EpheSourceSelector` — ephemeris source dropdown |
-| `file_in_use_indicator.dart` | `FileInUseIndicator` — loaded chart file badge |
+| `file_in_use_indicator.dart` | `FileInUseIndicator` — the ephemeris file in use for the current date, or why there is none |
 | `advanced_models_button.dart` | `AdvancedModelsButton` — opens the Astronomical Models panel; its label counts `pinnedNonDefault`. `AdvancedModelsDialog` — one picker per model (null = Default) and a number field each for the ΔT override and tidal acceleration (empty = null; invalid text is reported inline and not applied), gated and captioned by `astroModelRelevanceProvider`, plus reset. Choices apply at once (swe-dashboard/137, /139) |
 | `labeled_dropdown.dart` | `LabeledDropdown<T>` — reusable labeled dropdown layout; `labelAbove` stacks it for long labels/values. T may be nullable, with null a real choice. `LabelAbove` is that stacked layout for any other input |
 

@@ -34,13 +34,19 @@ void main() {
     final (states, attempts) = await run(files, {});
     expect(attempts, files);
     expect(states.last.webFilenames, files);
+    expect([for (final s in states) s.loading], [true, true, true, false]);
     expect(states.last.stagingFailed, isFalse);
   });
 
   test('a failed file is reported, skipped, then retried', () async {
     final (states, attempts) = await run(files, {'sepl_18.se3': 1});
     expect(attempts, [...files, 'sepl_18.se3']);
-    expect(states[1].failures.single.probeName, 'load sepl_18.se3');
+    expect(states[1].failures.single.filename, 'sepl_18.se3');
+    // Not done after the last file: the failed one is still to be retried.
+    expect(
+      [for (final s in states) s.loading],
+      [...files.map((_) => true), false],
+    );
     expect(states.last.webFilenames, unorderedEquals(files));
     expect(states.last.stagingFailed, isFalse);
   });

@@ -233,7 +233,11 @@ Future<StagingFailure?> _updateStarCatalog(String managed) async {
     );
     return null;
   } catch (e) {
-    return StagingFailure('star catalogue update', '$e');
+    return StagingFailure(
+      'star catalogue update',
+      '$e',
+      filename: 'sefstars.txt',
+    );
   }
 }
 

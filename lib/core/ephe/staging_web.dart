@@ -28,7 +28,12 @@ Future<EpheBootstrap> stageEpheSource() async {
   await initializeWasm(wasmAssetPath);
   // WASM is up but no files are in MEMFS yet: Moshier mode. The files arrive
   // via progressiveEpheLoad, which the bootstrap notifier subscribes to.
-  return const EpheBootstrap.none();
+  return const EpheBootstrap(
+    bundledPath: null,
+    managedPath: null,
+    webFilenames: [],
+    loading: true,
+  );
 }
 
 /// Stream the bundled ephemeris files into MEMFS one at a time, emitting the
