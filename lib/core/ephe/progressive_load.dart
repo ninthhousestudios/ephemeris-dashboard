@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import 'bootstrap.dart';
 
 /// Loads the files [ordered] into [directory] one at a time through [load],
@@ -50,6 +52,9 @@ Stream<EpheBootstrap> loadEpheFilesProgressively({
   }
   for (final name in failures.keys.toList()) {
     await attempt(name);
+    if (failures[name] case final failure?) {
+      debugPrint('[ephe] staging failure — $failure');
+    }
     yield snapshot();
   }
 }

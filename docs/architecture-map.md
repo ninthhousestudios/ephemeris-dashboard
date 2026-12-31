@@ -367,7 +367,8 @@ files" is what made a packaging regression invisible.
 
 Staging never aborts startup — Moshier is a real ephemeris, so a broken probe
 leaves a usable app. Failures are collected, logged via `debugPrint`, carried
-on `EpheBootstrap.failures`, and shown in the Config tab's library info.
+on `EpheBootstrap.failures`, and described by `libraryInfoProvider`, which no
+screen shows at present.
 `hasEpheFiles == false` does not imply healthy; check `stagingFailed`.
 
 `main()` awaits `bootstrapEpheSource()` once and installs the result via
