@@ -25,31 +25,20 @@ class EpheSourceSelector extends ConsumerWidget {
       for (final s in EpheSource.values)
         if (s == source || available.contains(s)) s,
     ];
-    final theme = Theme.of(context);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LabeledDropdown<EpheSource>(
-          // With Moshier chosen and no .se1/.se3/JPL files present it is the
-          // only entry; the disabled dropdown says that on its own.
-          label: 'Ephe',
-          value: source,
-          items: items,
-          itemLabel: (s) => s.label,
-          onChanged: items.length <= 1
-              ? null
-              : (v) => ref.read(contextBarProvider.notifier).setEpheSource(v),
-        ),
-        if (!available.contains(source))
-          Text(
-            'Unavailable: no readable files',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.error,
-            ),
-          ),
-      ],
+    return LabeledDropdown<EpheSource>(
+      // With Moshier chosen and no .se1/.se3/JPL files present it is the only
+      // entry; the disabled dropdown says that on its own.
+      label: 'Ephe',
+      value: source,
+      items: items,
+      itemLabel: (s) => s.label,
+      errorText: available.contains(source)
+          ? null
+          : 'Unavailable: no readable files',
+      onChanged: items.length <= 1
+          ? null
+          : (v) => ref.read(contextBarProvider.notifier).setEpheSource(v),
     );
   }
 }

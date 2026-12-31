@@ -240,9 +240,12 @@ Set<EpheSource> availableEpheSources(EphemerisScan scan) {
   return sources;
 }
 
+/// Filenames of the installed JPL files, by name. With none chosen the engine
+/// uses the first, so a rescan keeps the previous list until it is done.
 final installedJplFilesProvider = Provider<List<String>>((ref) {
   final scan = ref.watch(ephemerisScanProvider);
   return scan.when(
+    skipLoadingOnReload: true,
     data: (s) =>
         s.files
             .where(

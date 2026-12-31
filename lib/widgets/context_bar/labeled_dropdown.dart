@@ -14,6 +14,7 @@ class LabeledDropdown<T> extends StatelessWidget {
     required this.itemLabel,
     required this.onChanged,
     this.labelAbove = false,
+    this.errorText,
     super.key,
   });
 
@@ -27,6 +28,10 @@ class LabeledDropdown<T> extends StatelessWidget {
   /// Always put the label on its own line, for long labels and values: the label wraps
   /// and a value too wide for the box is ellipsized.
   final bool labelAbove;
+
+  /// Shown under the dropdown in the error colour, for a [value] that is
+  /// chosen but cannot be used now.
+  final String? errorText;
 
   final String label;
   final T value;
@@ -77,11 +82,28 @@ class LabeledDropdown<T> extends StatelessWidget {
         ),
       ),
     );
-    if (above) return LabelAbove(label: label, child: dropdown);
-    return Row(
+    final labeled = above
+        ? LabelAbove(label: label, child: dropdown)
+        : Row(
+            children: [
+              _labelText(context, label),
+              Expanded(child: dropdown),
+            ],
+          );
+    final error = errorText;
+    if (error == null) return labeled;
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _labelText(context, label),
-        Expanded(child: dropdown),
+        labeled,
+        Text(
+          error,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
       ],
     );
   }

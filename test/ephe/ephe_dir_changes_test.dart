@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Ninth House Studios LLC
 
 /// What the app does when the files in the ephemeris directory come and go
-/// under it (swe-dashboard/185).
+/// under it (swe-dashboard/185, /189).
 library;
 
 import 'dart:io';
@@ -19,6 +19,7 @@ import 'package:swe_dashboard/core/ephe/types.dart';
 import 'package:swe_dashboard/core/ephemeris/applied_globals_provider.dart';
 import 'package:swe_dashboard/core/persistence.dart';
 import 'package:swe_dashboard/widgets/context_bar/ephe_source_selector.dart';
+import 'package:swe_dashboard/widgets/context_bar/jpl_file_selector.dart';
 import 'package:swe_dashboard/widgets/star_search_field.dart';
 
 import '../support/widget_fixtures.dart';
@@ -124,6 +125,93 @@ void main() {
       await tester.tap(find.text(EpheSource.moshier.label).last);
       await tester.pumpAndSettle();
       expect(container.read(contextBarProvider).epheSource, EpheSource.moshier);
+      expect(unavailable, findsNothing);
+    });
+  });
+
+  group('the chosen JPL file', () {
+    late List<String> installed;
+
+    Future<ProviderContainer> pump(WidgetTester tester) async {
+      await pumpAppWidget(
+        tester,
+        const JplFileSelector(),
+        size: kDesktop,
+        isLight: true,
+        overrides: [
+          _seed('/drive/ephe'),
+          ephemerisScanProvider.overrideWith((ref) async => _scanOf(installed)),
+        ],
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(JplFileSelector)),
+      );
+      container.read(contextBarProvider.notifier).setEpheSource(EpheSource.jpl);
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    final unavailable = find.textContaining('Unavailable');
+
+    String? stored(ProviderContainer container) =>
+        container.read(sharedPrefsProvider).getString('ctx_jpl_filename');
+
+    testWidgets('outlives a directory with another JPL file', (tester) async {
+      installed = ['de440.eph', 'de441.eph'];
+      final container = await pump(tester);
+      container.read(contextBarProvider.notifier).setJplFilename('de441.eph');
+      await tester.pumpAndSettle();
+      expect(unavailable, findsNothing);
+
+      Future<void> rescan(List<String> next) async {
+        installed = next;
+        container.read(epheFilesChangedProvider)();
+        await tester.pumpAndSettle();
+      }
+
+      void expectChosen() {
+        expect(container.read(contextBarProvider).jplFilename, 'de441.eph');
+        expect(stored(container), 'de441.eph');
+        expect(container.read(appliedGlobalsProvider).jplFile, 'de441.eph');
+        expect(find.text('de441.eph'), findsOneWidget);
+      }
+
+      await rescan(['de440.eph']);
+      expectChosen();
+      expect(unavailable, findsOneWidget);
+      final whileMissing = container.read(appliedGlobalsProvider);
+
+      await rescan(['de440.eph', 'de441.eph']);
+      expectChosen();
+      expect(unavailable, findsNothing);
+      // A new config is what makes the engine open the file again.
+      expect(container.read(appliedGlobalsProvider), isNot(whileMissing));
+    });
+
+    testWidgets('can be changed while unavailable', (tester) async {
+      installed = ['de440.eph'];
+      final container = await pump(tester);
+      container.read(contextBarProvider.notifier).setJplFilename('de441.eph');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('de441.eph'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('de440.eph').last);
+      await tester.pumpAndSettle();
+      expect(container.read(contextBarProvider).jplFilename, 'de440.eph');
+      expect(stored(container), 'de440.eph');
+      expect(unavailable, findsNothing);
+    });
+
+    testWidgets('when there is none, is the one the engine uses', (
+      tester,
+    ) async {
+      // Not in name order: a directory listing comes in any order.
+      installed = ['de441.eph', 'de440.eph'];
+      final container = await pump(tester);
+      expect(container.read(contextBarProvider).jplFilename, isNull);
+      expect(stored(container), isNull);
+      expect(container.read(appliedGlobalsProvider).jplFile, 'de440.eph');
+      expect(find.text('de440.eph'), findsOneWidget);
       expect(unavailable, findsNothing);
     });
   });

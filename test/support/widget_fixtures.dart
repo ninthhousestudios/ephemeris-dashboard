@@ -23,7 +23,10 @@ import 'package:swe_dashboard/core/ephemeris/star_anchor.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/display_format.dart';
 import 'package:swe_dashboard/core/persisted_state.dart';
+import 'package:swe_dashboard/core/context_provider.dart';
+import 'package:swe_dashboard/core/context_state.dart';
 import 'package:swe_dashboard/core/persistence.dart';
+import 'package:swe_dashboard/core/swe_utils_provider.dart';
 import 'package:swe_dashboard/core/pref_field.dart';
 import 'package:swe_dashboard/core/swe_constants.dart';
 import 'package:swe_dashboard/layout/app_shell.dart';
@@ -52,6 +55,7 @@ import 'package:swe_dashboard/theme/app_themes.dart';
 import 'package:swe_dashboard/widgets/context_bar/advanced_models_button.dart';
 import 'package:swe_dashboard/widgets/context_bar/context_bar.dart';
 import 'package:swe_dashboard/widgets/context_bar/ephe_source_selector.dart';
+import 'package:swe_dashboard/widgets/context_bar/jpl_file_selector.dart';
 import 'package:swe_dashboard/widgets/ephe_manager/ephe_manager_screen.dart';
 import 'package:swe_dashboard/widgets/flag_bar/flag_bar.dart';
 import 'package:swe_dashboard/widgets/result_card.dart';
@@ -338,6 +342,41 @@ final List<WidgetCase> allWidgetCases = [
       ),
       ephemerisScanProvider.overrideWith(
         (ref) async => EphemerisScan(const [], DateTime(2026), ''),
+      ),
+    ],
+  ),
+  // The same for a chosen JPL file that is missing while another is installed.
+  (
+    name: 'jpl_file_unavailable',
+    widget: const Row(
+      children: [
+        Expanded(child: JplFileSelector()),
+        SizedBox(width: 8),
+        Expanded(child: SizedBox.shrink()),
+      ],
+    ),
+    overrides: [
+      contextBarProvider.overrideWith(
+        (ref) =>
+            ContextBarNotifier(
+                ref.watch(sweProvider),
+                ref.watch(persistenceProvider),
+                true,
+              )
+              ..setEpheSource(EpheSource.jpl)
+              ..setJplFilename('de441.eph'),
+      ),
+      ephemerisScanProvider.overrideWith(
+        (ref) async => EphemerisScan(
+          [
+            parseEpheFilename(
+              'de440.eph',
+              484065,
+            )!.copyWith(status: EpheFileStatus.installed),
+          ],
+          DateTime(2026),
+          '',
+        ),
       ),
     ],
   ),

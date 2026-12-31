@@ -14,7 +14,6 @@ import '../calc_context.dart';
 import '../context_state.dart';
 import '../ephe/dir_provider.dart';
 import '../ephe/scanner.dart';
-import '../ephe/types.dart';
 import '../swe_utils.dart';
 import 'applied_globals.dart';
 import 'runner.dart';
@@ -73,19 +72,10 @@ final appliedGlobalsProvider = Provider<AppliedGlobals>((ref) {
     epheFilesRevision: ref.watch(engineFilesRevisionProvider),
   );
   if (globals.epheSource == EpheSource.jpl && globals.jplFile == null) {
-    // swallow: the scan is only a fallback for picking an installed JPL file;
-    // while it loads or if it failed, jplFile stays null and the engine
-    // surfaces the missing-file error itself. The watch rebuilds on scan data.
-    final scan = ref.watch(ephemerisScanProvider).valueOrNull;
-    if (scan != null) {
-      final jplFiles = scan.files.where(
-        (f) =>
-            f.family == BodyFamily.jpl && f.status == EpheFileStatus.installed,
-      );
-      if (jplFiles.isNotEmpty) {
-        globals = globals.withJplFile(jplFiles.first.filename);
-      }
-    }
+    // None chosen: use the first installed one. While the first scan runs, or
+    // if it failed, jplFile stays null and the engine reports the missing file.
+    final installed = ref.watch(installedJplFilesProvider);
+    if (installed.isNotEmpty) globals = globals.withJplFile(installed.first);
   }
   return globals;
 });

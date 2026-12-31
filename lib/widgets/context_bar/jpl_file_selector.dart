@@ -7,8 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/context_provider.dart';
 import '../../core/context_state.dart';
 import '../../core/ephe/scanner.dart';
+import '../../core/ephemeris/applied_globals_provider.dart';
 import 'labeled_dropdown.dart';
 
+/// Picks the JPL file, while JPL is the Ephemeris Source.
+///
+/// Shows the file the engine is configured with: the chosen one, or the first
+/// installed one when none is chosen. Writes only on a user's pick, so a chosen
+/// file that is missing stays chosen, marked unavailable, until it is back.
+/// With no JPL file installed at all it hides, and the Ephemeris Source is what
+/// is marked unavailable.
 class JplFileSelector extends ConsumerWidget {
   const JplFileSelector({super.key});
 
@@ -17,26 +25,20 @@ class JplFileSelector extends ConsumerWidget {
     final source = ref.watch(contextBarProvider.select((s) => s.epheSource));
     if (source != EpheSource.jpl) return const SizedBox.shrink();
 
-    final jplFiles = ref.watch(installedJplFilesProvider);
-    if (jplFiles.isEmpty) return const SizedBox.shrink();
+    final installed = ref.watch(installedJplFilesProvider);
+    final inUse = ref.watch(appliedGlobalsProvider.select((g) => g.jplFile));
+    if (installed.isEmpty || inUse == null) return const SizedBox.shrink();
 
-    final selected = ref.watch(contextBarProvider.select((s) => s.jplFilename));
-    final effective = (selected != null && jplFiles.contains(selected))
-        ? selected
-        : jplFiles.first;
-
-    if (effective != selected) {
-      Future.microtask(
-        () => ref.read(contextBarProvider.notifier).setJplFilename(effective),
-      );
-    }
+    final isInstalled = installed.contains(inUse);
+    final items = [...installed, if (!isInstalled) inUse]..sort();
 
     return LabeledDropdown<String>(
       label: 'JPL file',
-      value: effective,
-      items: jplFiles,
+      value: inUse,
+      items: items,
       itemLabel: (f) => f,
-      onChanged: jplFiles.length <= 1
+      errorText: isInstalled ? null : 'Unavailable: not installed',
+      onChanged: items.length <= 1
           ? null
           : (v) => ref.read(contextBarProvider.notifier).setJplFilename(v),
     );

@@ -327,7 +327,7 @@ Coordinates and Math calculator inputs.
 | `fake_ephemeris.dart` | `FakeEphemeris` | Test adapter. `implements Ephemeris`. Optional `on*` callbacks per method. |
 | `runner.dart` | `EphemerisRunner`, `ephemerisRunnerProvider` | Owns the RustEph singleton (exposed as `eph`). `apply(globals)` diffs AppliedGlobals, calls `reconfigure` if changed. |
 | `applied_globals.dart` | `AppliedGlobals` | Equatable value object: ephePath, sidMode, topo, jplFile, astroModels, epheFilesRevision. `toEphemerisConfig()` builds `rs.EphemerisConfig` (ΔT override seconds → days). `withSidMode()` for per-mode overrides, `withJplFile()` for the scan fallback. Pure config leaf — must not import `calc_context`. |
-| `applied_globals_provider.dart` | `appliedGlobalsProvider`, `appliedGlobalsFromContext` | Wiring layer: derives AppliedGlobals from EffectiveContext (sid-mode bit packing, topo, JPL-file fallback from the scan). The only file bridging context→engine config, which keeps `lib/core` imports acyclic (swe-dashboard/114). |
+| `applied_globals_provider.dart` | `appliedGlobalsProvider`, `appliedGlobalsFromContext` | Wiring layer: derives AppliedGlobals from EffectiveContext (sid-mode bit packing, topo, JPL-file fallback to the first of `installedJplFilesProvider`). The only file bridging context→engine config, which keeps `lib/core` imports acyclic (swe-dashboard/114). |
 
 ## Ephemeris Source bootstrap (`lib/core/ephe/`)
 
@@ -622,9 +622,10 @@ controller, focus node, and sync/commit logic.
 | `true_sidereal_set_dialog.dart` | `showTrueSiderealSetDialog` — New/Manage tabs for `TrueSiderealSet`s: 13 constellations, each an editable name + two edge stars picked via `StarSearchField`, prefilled with the Chimenti default; New adds+activates, Manage renames/re-picks (live), marks active, or deletes (swe-dashboard/102) |
 | `projection_selector.dart` | `ProjectionSelector` — sidereal projection plane (SE_SIDBIT_ECL_T0 / SSY_PLANE), disabled when tropical |
 | `ephe_source_selector.dart` | `EpheSourceSelector` — ephemeris source dropdown. Writes the Context only on a user's pick: a chosen source without files stays chosen and is marked unavailable (swe-dashboard/185) |
+| `jpl_file_selector.dart` | `JplFileSelector` — JPL file dropdown, shown for the JPL source. Shows `appliedGlobalsProvider`'s file, so what the engine uses; writes only on a pick, and a chosen file that is missing stays chosen and is marked unavailable (swe-dashboard/189) |
 | `file_in_use_indicator.dart` | `FileInUseIndicator` — the ephemeris file in use for the current date, or why there is none |
 | `advanced_models_button.dart` | `AdvancedModelsButton` — opens the Astronomical Models panel; its label counts `pinnedNonDefault`. `AdvancedModelsDialog` — one picker per model (null = Default) and a number field each for the ΔT override and tidal acceleration (empty = null; invalid text is reported inline and not applied), gated and captioned by `astroModelRelevanceProvider`, plus reset. Choices apply at once (swe-dashboard/137, /139) |
-| `labeled_dropdown.dart` | `LabeledDropdown<T>` — reusable labeled dropdown layout; `labelAbove` stacks it for long labels/values. T may be nullable, with null a real choice. `LabelAbove` is that stacked layout for any other input |
+| `labeled_dropdown.dart` | `LabeledDropdown<T>` — reusable labeled dropdown layout; `labelAbove` stacks it for long labels/values; `errorText` marks a chosen value that cannot be used now. T may be nullable, with null a real choice. `LabelAbove` is that stacked layout for any other input |
 
 ## City atlas (lib/core/atlas/)
 
