@@ -288,10 +288,11 @@ class ConfigTab extends ConsumerWidget {
                     theme,
                     'Historical dates move. Swiss Ephemeris 3 has a newer '
                     'model of ΔT, so every position before 1962 changes for a '
-                    'time given in UT, the Moon most: less than 1″ after '
-                    '1700, up to 140″ between 700 BCE and 1600, and more before '
-                    'that. To get close to the v2.2 values, open Advanced in '
-                    'the context bar and choose Stephenson et al. 2016 for ΔT '
+                    'time given in UT, the Moon most: about 1″ at most '
+                    'after 1700, up to about 2′ between 700 BCE and 1600, and '
+                    'more before that, up to about 73′ near 5400 BCE. To get '
+                    'close to the v2.2 values, open Advanced in the context '
+                    'bar and choose Stephenson et al. 2016 for ΔT '
                     'and −25.8 for the tidal acceleration.',
                   ),
                   _bullet(
