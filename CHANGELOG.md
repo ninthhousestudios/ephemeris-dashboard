@@ -49,6 +49,7 @@ Ephemeris Dashboard 3 runs Swiss Ephemeris 3.
 - **Ephemeris source kept:** An empty or unreadable ephemeris directory, such as one on a drive that is not mounted, no longer switches the app to Moshier for good. The chosen source stays selected, is marked unavailable, and works again once the files are back
 - **JPL file kept:** If the chosen JPL file is missing while another one is installed, the app no longer switches to the other one for good. The chosen file stays selected, is marked unavailable, and is used again once it is back
 - **Damaged ephemeris files:** One damaged file no longer makes every calculation fail. Only the dates or bodies that need it do, and where the error shows it names the file and offers it again if it can be downloaded. The Ephemeris Manager marks such files as corrupt
+- **Damaged JPL files:** With a damaged JPL file selected, the context bar and the error now name the file and say it is damaged. If no JPL file has been chosen, a sound one is used before a damaged one
 - **Interrupted downloads:** When a server cannot continue a partial download, the app starts the file again. It could end up with a damaged file
 - **Star search:** Suggestions now appear as soon as `sefstars.txt` is downloaded, added or found by Rescan. They stayed empty until a restart
 - **Sidereal house cusps:** With a sidereal zodiac, the Houses tab, its series and its export now give sidereal cusps and angles. They were tropical whatever the zodiac. The tab also follows the equinox setting: Mean Equinox of Date now applies to the cusps

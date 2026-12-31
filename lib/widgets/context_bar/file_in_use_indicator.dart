@@ -192,8 +192,8 @@ class FileInUseIndicator extends ConsumerWidget {
     double jdUt,
     ThemeData theme,
   ) {
-    // The file the engine is actually configured with: the chosen one, or
-    // the first installed JPL file when none is chosen (appliedGlobalsProvider).
+    // The file the engine is actually configured with, whether chosen or not
+    // (appliedGlobalsProvider).
     final jplFile = ref.watch(appliedGlobalsProvider).jplFile;
     final scan = _scan(ref);
     if (scan == null) {
@@ -210,6 +210,15 @@ class FileInUseIndicator extends ConsumerWidget {
         theme,
         jplFile,
         'JPL file for JD ${jdUt.toStringAsFixed(2)}: $jplFile',
+      );
+    }
+    if (ref.watch(damagedJplFilesProvider).contains(jplFile)) {
+      return _warn(
+        theme,
+        '$jplFile (damaged)',
+        '$jplFile is damaged. JPL results will be errors — delete it in the '
+            'Ephemeris Manager and install it again, or choose another file or '
+            'source.',
       );
     }
     return _warn(

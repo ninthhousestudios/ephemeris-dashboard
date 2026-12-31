@@ -23,8 +23,8 @@ class EphemerisScan {
 }
 
 /// Scan [dir] for Swiss Ephemeris + JPL files and return the resulting
-/// [EphemerisScan]. A Swiss Ephemeris file whose header does not parse is
-/// flagged corrupt; the rest trust filename-derived metadata.
+/// [EphemerisScan]. A Swiss Ephemeris or JPL file whose header does not parse
+/// is flagged corrupt; the rest trust filename-derived metadata.
 /// On web there is no directory to walk, so the caller passes the filenames
 /// that startup loaded into MEMFS ([EpheBootstrap.webFilenames]).
 Future<EphemerisScan> scanEphemerisDirectory(
@@ -35,7 +35,7 @@ Future<EphemerisScan> scanEphemerisDirectory(
     return _scanWebMemfs(dir, webFilenames);
   }
   // The desktop scan is all synchronous IO (`listSync`, per-file `lengthSync`,
-  // and `_probeSeFile` opening every SE file to check its header). Run it
+  // and opening every ephemeris file to check its header). Run it
   // on a background isolate so watching the provider — i.e. opening the
   // Ephemeris Manager tab — never blocks the UI frame. `EphemerisScan` and
   // `EpheFile` are plain immutable data, sendable across the isolate boundary;
@@ -133,12 +133,10 @@ EpheFile _probeSeFile(String rootDir, EpheFile parsed) {
   );
 }
 
-/// Fill in the date range of a JPL file from the file's own header. When that
-/// cannot be read the range stays at zero, so `resolveActiveFile` never
-/// matches the file.
+/// Fill in the date range of a JPL file from the file's own header.
 EpheFile _probeJplFile(String rootDir, EpheFile parsed) {
   final span = readJplSpan(File(p.join(rootDir, parsed.relativePath)));
-  if (span == null) return parsed;
+  if (span == null) return parsed.copyWith(status: EpheFileStatus.corrupt);
   return parsed.copyWith(
     startJd: span.startJd,
     endJd: span.endJd,
@@ -221,24 +219,29 @@ Set<EpheSource> availableEpheSources(EphemerisScan scan) {
 
 /// Filenames of the installed JPL files, by name. With none chosen the engine
 /// uses the first, so a rescan keeps the previous list until it is done.
-final installedJplFilesProvider = Provider<List<String>>((ref) {
+final installedJplFilesProvider = Provider<List<String>>(
+  (ref) => _jplFiles(ref, EpheFileStatus.installed),
+);
+
+/// Filenames of the damaged JPL files, by name.
+final damagedJplFilesProvider = Provider<List<String>>(
+  (ref) => _jplFiles(ref, EpheFileStatus.corrupt),
+);
+
+List<String> _jplFiles(Ref ref, EpheFileStatus status) {
   final scan = ref.watch(ephemerisScanProvider);
   return scan.when(
     skipLoadingOnReload: true,
     data: (s) =>
         s.files
-            .where(
-              (f) =>
-                  f.family == BodyFamily.jpl &&
-                  f.status == EpheFileStatus.installed,
-            )
+            .where((f) => f.family == BodyFamily.jpl && f.status == status)
             .map((f) => f.filename)
             .toList()
           ..sort(),
     loading: () => const [],
     error: (_, _) => const [],
   );
-});
+}
 
 final availableEpheSourcesProvider = Provider<Set<EpheSource>>((ref) {
   final scan = ref.watch(ephemerisScanProvider);

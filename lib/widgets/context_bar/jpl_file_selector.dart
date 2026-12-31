@@ -14,9 +14,9 @@ import 'labeled_dropdown.dart';
 ///
 /// Shows the file the engine is configured with: the chosen one, or the first
 /// installed one when none is chosen. Writes only on a user's pick, so a chosen
-/// file that is missing stays chosen, marked unavailable, until it is back.
-/// With no JPL file installed at all it hides, and the Ephemeris Source is what
-/// is marked unavailable.
+/// file that is missing or damaged stays chosen, marked unavailable, until it is
+/// back. With no JPL file there at all it hides, and the Ephemeris Source is
+/// what is marked unavailable.
 class JplFileSelector extends ConsumerWidget {
   const JplFileSelector({super.key});
 
@@ -27,7 +27,10 @@ class JplFileSelector extends ConsumerWidget {
 
     final installed = ref.watch(installedJplFilesProvider);
     final inUse = ref.watch(appliedGlobalsProvider.select((g) => g.jplFile));
-    if (installed.isEmpty || inUse == null) return const SizedBox.shrink();
+    final isDamaged = ref.watch(damagedJplFilesProvider).contains(inUse);
+    if (inUse == null || (installed.isEmpty && !isDamaged)) {
+      return const SizedBox.shrink();
+    }
 
     final isInstalled = installed.contains(inUse);
     final items = [...installed, if (!isInstalled) inUse]..sort();
@@ -37,7 +40,11 @@ class JplFileSelector extends ConsumerWidget {
       value: inUse,
       items: items,
       itemLabel: (f) => f,
-      errorText: isInstalled ? null : 'Unavailable: not installed',
+      errorText: isInstalled
+          ? null
+          : isDamaged
+          ? 'Unavailable: file is damaged'
+          : 'Unavailable: not installed',
       onChanged: items.length <= 1
           ? null
           : (v) => ref.read(contextBarProvider.notifier).setJplFilename(v),

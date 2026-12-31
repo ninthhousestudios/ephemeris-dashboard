@@ -12,6 +12,7 @@ import 'package:swe_dashboard/core/ephe/scanner.dart';
 import 'package:swe_dashboard/core/ephe/types.dart';
 
 import '../support/fake_manifest_source.dart';
+import '../support/jpl_file.dart';
 
 const _asteroid = 'test/fixtures/se90377s.se1';
 
@@ -112,22 +113,14 @@ void main() {
       ('de440.eph', Endian.little),
       ('de406e.eph', Endian.big),
     ]) {
-      final span = ByteData(24)
-        ..setFloat64(0, 2287184.5, order)
-        ..setFloat64(8, 2688976.5, order)
-        ..setFloat64(16, 32, order);
-      File(
-        '${dir.path}/$name',
-      ).writeAsBytesSync([...Uint8List(2652), ...span.buffer.asUint8List()]);
+      File('${dir.path}/$name').writeAsBytesSync(jplFileBytes(order));
     }
-    File('${dir.path}/de431.eph').writeAsBytesSync(Uint8List(5000));
     final scan = await scanEphemerisDirectory(dir.path);
     final byName = {for (final f in scan.files) f.filename: f};
     for (final name in ['de440.eph', 'de406e.eph']) {
       final f = byName[name]!;
-      expect((f.startJd, f.endJd), (2287184.5, 2688976.5));
-      expect((f.startYear, f.endYear), (1549, 2650));
+      expect((f.startJd, f.endJd), (2287184.5, 2287248.5));
+      expect((f.startYear, f.endYear), (1549, 1550));
     }
-    expect(byName['de431.eph']!.endJd, 0);
   });
 }

@@ -33,8 +33,8 @@ final class CalcError<T> extends CalcOutcome<T> {
   const CalcError(this.message, {this.missingFile = false});
   final String message;
 
-  /// The engine failed for want of ephemeris data (a file absent, or present
-  /// but not covering the Moment) — the one kind of failure a download can
+  /// The engine failed for want of ephemeris data (a file absent, damaged,
+  /// or not covering the Moment) — the one kind of failure a download can
   /// cure. Taken from the exception's type, never its message.
   final bool missingFile;
 }

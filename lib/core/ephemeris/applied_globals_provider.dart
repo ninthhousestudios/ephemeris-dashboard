@@ -72,10 +72,14 @@ final appliedGlobalsProvider = Provider<AppliedGlobals>((ref) {
     epheFilesRevision: ref.watch(engineFilesRevisionProvider),
   );
   if (globals.epheSource == EpheSource.jpl && globals.jplFile == null) {
-    // None chosen: use the first installed one. While the first scan runs, or
-    // if it failed, jplFile stays null and the engine reports the missing file.
-    final installed = ref.watch(installedJplFilesProvider);
-    if (installed.isNotEmpty) globals = globals.withJplFile(installed.first);
+    // None chosen: use the first installed one, or failing that a damaged one,
+    // so that the error is about the file that is there. While the first scan
+    // runs, or if it failed, jplFile stays null and the engine reports the
+    // missing file.
+    final file =
+        ref.watch(installedJplFilesProvider).firstOrNull ??
+        ref.watch(damagedJplFilesProvider).firstOrNull;
+    if (file != null) globals = globals.withJplFile(file);
   }
   return globals;
 });

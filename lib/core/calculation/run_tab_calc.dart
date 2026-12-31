@@ -6,6 +6,7 @@ import 'package:swisseph_rs/swisseph_rs.dart'
     show
         BeyondEphemerisLimitsException,
         EphemerisNotAvailableException,
+        FileFormatException,
         FileNotFoundException,
         SweException;
 
@@ -51,14 +52,16 @@ CalcOutcome<T> _runTabCalc<T>(
   }
 }
 
-/// Whether an engine failure was for want of ephemeris data, read from its type.
+/// Whether an engine failure was for want of ephemeris data, its file being
+/// absent or damaged, read from its type.
 /// For a tab that catches per row; a whole Calculation's failure carries the
 /// answer as [CalcError.missingFile].
 extension MissingEphemerisData on SweException {
   bool get isMissingFile => switch (this) {
     EphemerisNotAvailableException() ||
     BeyondEphemerisLimitsException() ||
-    FileNotFoundException() => true,
+    FileNotFoundException() ||
+    FileFormatException() => true,
     _ => false,
   };
 }
