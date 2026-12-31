@@ -9,7 +9,7 @@
 ;
 ; Output: installer\Output\EphemerisDashboard-<version>-Setup.exe
 ;
-; Requires Inno Setup 6 (https://jrsoftware.org/isdl.php).
+; Requires Inno Setup 6.3 or later (https://jrsoftware.org/isdl.php).
 ; Paths below are relative to THIS .iss file (the installer\ directory), so the
 ; repository root is "..".
 
@@ -40,9 +40,10 @@ VersionInfoVersion={#MyAppVersion}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-; Flutter Windows builds are 64-bit only.
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+; The Flutter Windows build is x64. x64compatible also admits Arm64 Windows 11,
+; which runs it under emulation.
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
