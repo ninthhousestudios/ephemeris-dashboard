@@ -60,6 +60,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; An upgrade copies over the old folder and leaves behind assets this version no
+; longer ships (the .se1 files of 2.2). Only the app's own assets are here; the
+; user's files are in the app support folder.
+Type: filesandordirs; Name: "{app}\data\flutter_assets"
+
 [Files]
 ; The Flutter release bundle: the exe, flutter_windows.dll, every plugin DLL,
 ; and the data\ folder (assets, icudtl.dat). recursesubdirs pulls in data\.

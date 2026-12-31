@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swe_dashboard/core/ephe/seeding.dart';
+import 'package:swe_dashboard/core/ephe/staging_io.dart';
 
 void main() {
   late Directory dir;
@@ -63,6 +64,16 @@ void main() {
       'sepl_12.se3',
       'seplm18.se3',
     });
+  });
+
+  test('files an older version left in the bundle are not seeded', () async {
+    final bundle = Directory.systemTemp.createTempSync('bundle_');
+    addTearDown(() => bundle.deleteSync(recursive: true));
+    for (final name in ['sefstars.txt', 'sepl_18.se3', 'sepl_18.se1']) {
+      File('${bundle.path}/$name').writeAsStringSync('bundled');
+    }
+    await seedFromBundle(bundle.path, dir.path);
+    expect(names(), {'sefstars.txt', 'sepl_18.se3'});
   });
 
   test('a write that fails leaves no file behind under its name', () async {

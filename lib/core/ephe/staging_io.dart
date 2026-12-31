@@ -252,7 +252,7 @@ Future<String?> _resolveManagedDir(String? bundled) async {
     // On mobile and macOS the asset-extraction probe already staged into
     // this exact directory, so there is nothing to seed.
     if (bundled != null && bundled != managed.path) {
-      await _seedFrom(bundled, managed.path);
+      await seedFromBundle(bundled, managed.path);
     }
     return managed.path;
   } catch (_) {
@@ -261,7 +261,13 @@ Future<String?> _resolveManagedDir(String? bundled) async {
   }
 }
 
-Future<void> _seedFrom(String src, String dst) async {
+/// Seed [dst] with the files in [src] that this version ships.
+///
+/// Not everything in [src]: a bundle unpacked over an older one still holds
+/// that version's files, and copying those would bring back at every launch
+/// what the user deleted in the Ephemeris Manager (swe-dashboard/179).
+@visibleForTesting
+Future<void> seedFromBundle(String src, String dst) async {
   final srcDir = Directory(src);
   if (!srcDir.existsSync()) return;
   final names = [
@@ -271,7 +277,7 @@ Future<void> _seedFrom(String src, String dst) async {
   try {
     await seedEpheFiles(
       dst,
-      names.where(isEpheArtifact),
+      names.where(bundledEpheFileNames().contains),
       write: (name, target) => File('$src/$name').copy(target.path),
       isAppFile: _isAppFile,
     );
