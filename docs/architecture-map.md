@@ -686,7 +686,7 @@ the grid, `Wrap` + intrinsic card heights in the card grid.
 | `series_grid.dart` | `SeriesGrid` — renders a `SeriesTable`. Moment column + one column per quantity; an `Error` column appears only when some step failed, and errored rows show `—` in the quantity cells. Sticky Moment column deliberately deferred. |
 | `series_view.dart` | `SeriesView(tabId, steps)` — picker over grid, wired to `seriesSettingsProvider`. Renders each step's Moment itself (`formatJdDateTime` over `clockViewProvider`/`sweProvider`): one app-wide policy, not eleven identical tab lambdas. The one widget a tab drops in. Labels a one-row preview as such and disables its export (ADR-0004). Shrink-wraps (`MainAxisSize.min`, no flex child): `AppShell.body` is a `SingleChildScrollView`, so tab content is laid out under unbounded height and an `Expanded` here throws. |
 | `launch_link.dart` | `LaunchLink({label, url, subtitle, icon})` — a labelled link that opens outside the app. |
-| `other_versions_card.dart` | `OtherVersionsCard` + the download and store URLs — points at the builds for other platforms. On the About tab everywhere, and in `ephe_manager/web_notice.dart`, which replaces the Ephemeris Manager's Files and Add Star pages on web. |
+| `other_versions_card.dart` | `OtherVersionsCard` + the download and store URLs — points at the builds for other platforms; iOS and macOS builds leave out Android and Google Play (App Review). On the About tab everywhere, and in `ephe_manager/web_notice.dart`, which replaces the Ephemeris Manager's Files and Add Star pages on web. |
 
 ### Wiring a tab into series mode
 
