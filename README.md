@@ -28,31 +28,33 @@ Every calculation the Swiss Ephemeris library can do, exposed through a tabbed i
 
 ### Linux
 
+Download the Linux zip from [GitHub Releases](https://github.com/ninthhousestudios/ephemeris-dashboard/releases/latest), then:
+
 ```bash
-unzip v2-ephemeris-dashboard-linux.zip
-cd ephemeris-dashboard/
+unzip ephemeris-dashboard-linux-*.zip
+cd ephemeris-dashboard-linux-*/
 ./ephemeris_dashboard
 ```
 
 ### macOS
 
-Download `EphemerisDashboard-v2.dmg` from [GitHub Releases](https://github.com/ninthhousestudios/swe-dashboard/releases), open the DMG, and drag **Ephemeris Dashboard** to your Applications folder. The app is signed and notarized — no Gatekeeper warnings.
+Download from the [Mac App Store](https://apps.apple.com/us/app/ephemeris-dashboard/id6761415123?platform=mac), or get the `.dmg` from [GitHub Releases](https://github.com/ninthhousestudios/ephemeris-dashboard/releases/latest), open it, and drag **Ephemeris Dashboard** to your Applications folder. The DMG app is signed and notarized — no Gatekeeper warnings.
 
 ### Windows
 
-Download `v2-ephehemeris-dashboard-windows.zip` from [GitHub Releases](https://github.com/ninthhousestudios/swe-dashboard/releases), unzip, and double-click `ephemeris_dashboard.exe`.
+Download the `Setup.exe` installer from [GitHub Releases](https://github.com/ninthhousestudios/ephemeris-dashboard/releases/latest) and run it.
 
 ### Android
 
-Download from [Google Play](https://play.google.com/store/apps/details?id=studio.ninthhouse.ephemeris_dashboard) or grab the APK from [GitHub Releases](https://github.com/ninthhousestudios/swe-dashboard/releases) and sideload it.
+Download from [Google Play](https://play.google.com/store/apps/details?id=studio.ninthhouse.ephemeris_dashboard) or grab the APK from [GitHub Releases](https://github.com/ninthhousestudios/ephemeris-dashboard/releases/latest) and sideload it.
 
 ### iOS
 
-Download from the [App Store](https://apps.apple.com/us/app/ephemeris-dashboard/id6761415123). You can also [build from source](#building-from-source) with Xcode.
+Download from the [App Store](https://apps.apple.com/us/app/ephemeris-dashboard/id6761415123). You can also build from source with Xcode.
 
 ### Web
 
-Try it at [ninthhouse.studio/ephemeris-dashboard](https://ninthhouse.studio/ephemeris-dashboard/) or download the static files from [GitHub Releases](https://github.com/ninthhousestudios/swe-dashboard/releases) and host on any web server. Edit `<base href="/">` in `index.html` if hosting at a subpath.
+Try it at [ninthhouse.studio/ephemeris-dashboard](https://ninthhouse.studio/ephemeris-dashboard/) or download the static files (the `web` zip) from [GitHub Releases](https://github.com/ninthhousestudios/ephemeris-dashboard/releases) and host on any web server. Edit `<base href="/">` in `index.html` if hosting at a subpath.
 
 
 ## Usage
