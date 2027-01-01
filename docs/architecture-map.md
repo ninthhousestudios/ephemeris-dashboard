@@ -415,6 +415,9 @@ Ephemeris files are deleted only through `deleteEpheFilesProvider`
 (`delete_files.dart`): it has the engine release its files (Windows does not
 delete a mapped file, and the engine maps every `.se3` in its directory whatever
 the Ephemeris Source), deletes, then calls `epheFilesChangedProvider`.
+A file the user picks is copied in only through `dropInEpheFileProvider`
+(`drop_in.dart`): to a `.copy` name the scanner does not list, then renamed, then
+`epheFilesChangedProvider`.
 `epheDirIsRestoredProvider` (`dir_provider.dart`) says whether the app puts its
 shipped files back into the directory in use; only there are they protected.
 

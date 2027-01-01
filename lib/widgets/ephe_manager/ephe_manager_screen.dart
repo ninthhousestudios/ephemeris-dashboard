@@ -20,6 +20,7 @@ import '../../core/ephe/catalog.dart';
 import '../../core/ephe/delete_files.dart';
 import '../../core/ephe/dir_provider.dart';
 import '../../core/ephe/downloads.dart';
+import '../../core/ephe/drop_in.dart';
 import '../../core/ephe/manifest.dart';
 import '../../core/ephe/manifest_provider.dart';
 import '../../core/ephe/outdated.dart';
@@ -1343,13 +1344,7 @@ class _EphemerisManagerScreenState
       return;
     }
     try {
-      final parent = f.subdir.isEmpty ? dir : '$dir/${f.subdir}';
-      if (f.subdir.isNotEmpty) {
-        final d = Directory(parent);
-        if (!d.existsSync()) d.createSync(recursive: true);
-      }
-      await File(src).copy('$parent/${f.filename}');
-      _filesChanged();
+      await ref.read(dropInEpheFileProvider)(dir, f, File(src));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
