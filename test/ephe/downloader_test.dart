@@ -172,7 +172,8 @@ void main() {
 
   test('resumes from an existing .part via Range', () async {
     final payload = List<int>.generate(8192, (i) => i & 0xFF);
-    final (url, stop) = await _serve(payload);
+    final ranges = <String?>[];
+    final (url, stop) = await _serve(payload, onRequest: ranges.add);
     addTearDown(stop);
 
     // Pre-seed a half-complete .part file.
@@ -187,6 +188,7 @@ void main() {
       family: BodyFamily.unknown,
       url: url,
       sizeBytes: payload.length,
+      sha256: sha256.convert(payload).toString(),
     );
     await for (final _ in dl.download(
       spec: entry.toDownloadSpec(),
@@ -196,6 +198,7 @@ void main() {
     final out = File('${tmp.path}/payload.bin');
     expect(out.existsSync(), isTrue);
     expect(out.readAsBytesSync(), payload);
+    expect(ranges, ['bytes=$halfway-']);
   });
 
   for (final honorRange in [true, false]) {
@@ -212,6 +215,7 @@ void main() {
         family: BodyFamily.unknown,
         url: url,
         sizeBytes: payload.length,
+        sha256: sha256.convert(payload).toString(),
       );
       final events = await EphemerisDownloader(
         Dio(),
@@ -250,6 +254,27 @@ void main() {
         expect(tmp.listSync(), hasLength(1));
       });
     }
+
+    test('$engine does not resume a file without a published hash', () async {
+      final ranges = <String?>[];
+      final (url, stop) = await _serve(payload, onRequest: ranges.add);
+      addTearDown(stop);
+      File(
+        '${tmp.path}/payload.bin.part',
+      ).writeAsBytesSync(List.filled(3000, 1));
+      final entry = CatalogEntry(
+        filename: 'payload.bin',
+        family: BodyFamily.unknown,
+        url: url,
+      );
+
+      await EphemerisDownloader(
+        Dio(),
+        useCurl: useCurl,
+      ).download(spec: entry.toDownloadSpec(), destDir: tmp.path).drain<void>();
+      expect(File('${tmp.path}/payload.bin').readAsBytesSync(), payload);
+      expect(ranges, [null]);
+    });
 
     for (final resumed in [false, true]) {
       test('$engine reports a mismatch of a whole download, '

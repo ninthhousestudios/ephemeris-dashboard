@@ -66,7 +66,8 @@ class EphemerisDownloader {
   /// Download [entry] into [destDir]. Emits progress, resumes partial
   /// downloads via HTTP Range, verifies the checksum (when provided), and retries
   /// network errors. A resumed file that fails its check is fetched once more
-  /// from zero. Uses curl when available; falls back to dio.
+  /// from zero; one without a checksum is never resumed from an earlier call.
+  /// Uses curl when available; falls back to dio.
   Stream<DownloadProgress> download({
     required DownloadSpec spec,
     required String destDir,
@@ -114,6 +115,9 @@ class EphemerisDownloader {
       }
 
       final part = File(partPath);
+      // Without a hash, nothing would show that the file has changed since and
+      // that old and new bytes were joined.
+      if (!spec.hasHash && part.existsSync()) part.deleteSync();
       final resuming = part.existsSync() && part.lengthSync() > 0;
       try {
         await attempt();

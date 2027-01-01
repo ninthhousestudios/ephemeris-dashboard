@@ -32,6 +32,9 @@ class DownloadSpec {
   /// Lowercase hex digest. Takes precedence over [md5].
   final String? sha256;
 
+  /// Whether the finished file can be checked against a published hash.
+  bool get hasHash => sha256 != null || md5 != null;
+
   /// When neither hash is set, validate the finished payload as a Swiss Ephemeris
   /// file (reject HTML error pages / truncated blobs). Callers with a hash to
   /// pin — including every atlas release — leave this false and rely on the
