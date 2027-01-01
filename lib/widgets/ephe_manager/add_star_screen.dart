@@ -14,6 +14,7 @@ import '../../core/ephe/star_catalog_update.dart';
 import '../../core/ephemeris/runner.dart';
 import '../../core/ephemeris/star_name.dart';
 import '../../tabs/stars/stars_provider.dart';
+import 'web_notice.dart';
 
 /// "Add Stars" subtab of the Ephemeris Manager: look a star up on SIMBAD and
 /// append its entry (plus any user-chosen search names) to `sefstars.txt` on
@@ -163,13 +164,10 @@ class _AddStarScreenState extends ConsumerState<AddStarScreen> {
   @override
   Widget build(BuildContext context) {
     if (kIsWeb) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Text(
-          'Adding stars to the catalogue is only available on desktop. The '
-          'web build reads a bundled, read-only sefstars.txt.',
-          textAlign: TextAlign.center,
-        ),
+      return const EpheManagerWebNotice(
+        'Adding stars to the catalogue is only available in the desktop and '
+        'mobile versions. The web build reads a bundled, read-only '
+        'sefstars.txt.',
       );
     }
 

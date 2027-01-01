@@ -92,7 +92,8 @@ class _OtherBodiesTabState extends ConsumerState<OtherBodiesTab> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: Text(
               'Asteroids, comets, and planetary moons require ephemeris '
-              'files which are only available on desktop.',
+              'files which are only available in the desktop and mobile '
+              'versions. The About page links to them.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

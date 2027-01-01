@@ -8,6 +8,10 @@ import 'launch_link.dart';
 const latestReleaseUrl =
     'https://github.com/ninthhousestudios/ephemeris-dashboard/releases/latest';
 
+/// iOS builds cannot be installed from GitHub.
+const appStoreUrl =
+    'https://apps.apple.com/us/app/ephemeris-dashboard/id6761415123';
+
 /// Tells someone on one build of the app that the others exist, and where to
 /// get them.
 class OtherVersionsCard extends StatelessWidget {
@@ -28,16 +32,22 @@ class OtherVersionsCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Ephemeris Dashboard runs on Linux, Windows, macOS and Android, '
-              'as well as in the browser. Download the latest version from '
-              'GitHub.',
+              'Ephemeris Dashboard runs on Windows, macOS, Linux, Android and '
+              'iOS, as well as in the browser. The iOS version is on the App '
+              'Store; the others can be downloaded from GitHub.',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
             const LaunchLink(
               icon: Icons.download_outlined,
-              label: 'Latest release',
+              label: 'Windows, macOS, Linux and Android (GitHub)',
               url: latestReleaseUrl,
+            ),
+            const SizedBox(height: 8),
+            const LaunchLink(
+              icon: Icons.download_outlined,
+              label: 'iOS (App Store)',
+              url: appStoreUrl,
             ),
           ],
         ),

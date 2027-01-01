@@ -242,8 +242,8 @@ class _JplHorizonsTabState extends ConsumerState<JplHorizonsTab> {
           child: Text(
             'Running a query is not available in the browser: NASA\'s Horizons '
             'API does not permit cross-origin requests. Build a request below '
-            'and open its URL directly in a new browser tab. The desktop build '
-            'runs queries in-app.',
+            'and open its URL directly in a new browser tab. The desktop '
+            'and mobile versions run queries in-app.',
             style: theme.textTheme.bodySmall,
           ),
         ),

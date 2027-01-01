@@ -22,12 +22,13 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(scale)),
             child: child ?? const SizedBox.shrink(),
           ),
-          home: const Scaffold(body: EpheManagerWebNotice()),
+          home: const Scaffold(body: EpheManagerWebNotice('Not here.')),
         ),
       );
 
       expect(tester.takeException(), isNull);
       expect(find.text(latestReleaseUrl), findsOneWidget);
+      expect(find.text(appStoreUrl), findsOneWidget);
     });
   }
 }

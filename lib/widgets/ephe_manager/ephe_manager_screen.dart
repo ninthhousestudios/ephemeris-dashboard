@@ -50,7 +50,14 @@ class _EphemerisManagerScreenState
   final Set<String> _selected = {};
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb) return const EpheManagerWebNotice();
+    if (kIsWeb) {
+      return const EpheManagerWebNotice(
+        'The ephemeris file manager is only available in the desktop and '
+        'mobile versions. The web build uses the built-in Swiss Ephemeris, '
+        'but cannot load additional ephemeris files (JPL, asteroids, comets, '
+        'planetary moons) from the browser.',
+      );
+    }
 
     final manifestAsync = ref.watch(ephemerisManifestProvider);
     return manifestAsync.when(
