@@ -33,7 +33,6 @@ void main() {
       final probes = nativeEpheProbes(_facts(linux: true));
 
       expect(probes, [
-        const DirectoryProbe('release bundle (CMake)', '/opt/app/data/ephe'),
         const DirectoryProbe(
           'release bundle (flutter_assets)',
           '/opt/app/data/flutter_assets/assets/ephe',
@@ -62,12 +61,11 @@ void main() {
     });
 
     test('mobile checks the release bundle first, then extracts assets', () {
-      // The release-bundle probes are not macOS-gated, so mobile inherits
-      // them. They cost two directory stats and always miss on a real
+      // The release-bundle probe is gated only against macOS, so mobile
+      // inherits it. It costs one directory stat and always misses on a real
       // device — asset extraction is what actually stages the files.
       for (final facts in [_facts(android: true), _facts(iOS: true)]) {
         expect(nativeEpheProbes(facts), [
-          const DirectoryProbe('release bundle (CMake)', '/opt/app/data/ephe'),
           const DirectoryProbe(
             'release bundle (flutter_assets)',
             '/opt/app/data/flutter_assets/assets/ephe',
@@ -90,10 +88,9 @@ void main() {
     });
 
     test('an unrecognised platform still tries the release bundle', () {
-      // Only the release-bundle probes are un-gated. If they miss there is
+      // Only the release-bundle probe applies here. If it misses there is
       // nothing left to try and staging returns null — the Moshier case.
       expect(nativeEpheProbes(_facts()), [
-        const DirectoryProbe('release bundle (CMake)', '/opt/app/data/ephe'),
         const DirectoryProbe(
           'release bundle (flutter_assets)',
           '/opt/app/data/flutter_assets/assets/ephe',
@@ -138,7 +135,7 @@ void main() {
       // An early probe can break and a later one still win. The app works;
       // it still has a real problem worth reporting.
       const bootstrap = EpheBootstrap(
-        bundledPath: '/opt/app/data/ephe',
+        bundledPath: '/opt/app/data/flutter_assets/assets/ephe',
         managedPath: '/support/ephe',
         webFilenames: [],
         failures: [

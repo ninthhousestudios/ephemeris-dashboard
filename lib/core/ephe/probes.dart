@@ -90,16 +90,14 @@ final class AssetExtractionProbe extends EpheProbe {
 /// `stageEpheSource` in `staging_io.dart`, which walks this list and takes
 /// the first probe that yields a valid directory.
 List<EpheProbe> nativeEpheProbes(PlatformFacts facts) => [
-  // Release bundle: ephe/ shipped next to the executable. macOS is excluded
-  // — it extracts to app support instead so the files live outside the
-  // signed bundle.
-  if (!facts.isMacOS) ...[
-    DirectoryProbe('release bundle (CMake)', '${facts.exeDir}/data/ephe'),
+  // Release bundle: assets/ephe/ as Flutter ships it, under the executable's
+  // directory. macOS is excluded — it extracts to app support instead so the
+  // files live outside the signed bundle.
+  if (!facts.isMacOS)
     DirectoryProbe(
       'release bundle (flutter_assets)',
       '${facts.exeDir}/data/flutter_assets/assets/ephe',
     ),
-  ],
 
   // Desktop dev mode. macOS is excluded here too: the app sandbox blocks
   // reads of the CWD and .dart_tool/ anyway.
