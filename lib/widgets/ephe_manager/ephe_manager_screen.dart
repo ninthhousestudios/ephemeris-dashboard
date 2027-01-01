@@ -27,6 +27,7 @@ import '../../core/ephe/scanner.dart';
 import '../../core/ephe/folder_access.dart';
 import '../../core/ephe/types.dart';
 import '../../core/ephe/validation.dart';
+import '../../core/ephe/verify.dart';
 import '../../core/ephe/se3_blocks.dart';
 import '../../core/ephe_assets.dart';
 import '../asteroid_downloads.dart';
@@ -635,6 +636,7 @@ class _EphemerisManagerScreenState
         .where(
           (f) =>
               !_isProtected(f, scan) &&
+              !_isVerifying(f) &&
               (_statusOf(f) == EpheFileStatus.installed ||
                   _statusOf(f) == EpheFileStatus.corrupt ||
                   _statusOf(f) == EpheFileStatus.partial),
@@ -1140,6 +1142,12 @@ class _EphemerisManagerScreenState
   EpheFileStatus _statusOf(EpheFile f) =>
       _downloadOf(f)?.isActive ?? false ? EpheFileStatus.downloading : f.status;
 
+  /// Windows does not delete a file that is being read.
+  ///
+  /// For use while building: watches.
+  bool _isVerifying(EpheFile f) =>
+      ref.watch(verificationsProvider)[_pathOf(f)] is VerifyRunning;
+
   Widget _rowFor(
     EpheFile f,
     EphemerisScan scan,
@@ -1155,6 +1163,10 @@ class _EphemerisManagerScreenState
     final isPartial = effective.status == EpheFileStatus.partial;
     final isProtected = _isProtected(f, scan);
     final entry = manifest.entryFor(f.filename);
+    final isInstalled = effective.status == EpheFileStatus.installed;
+    final published = f.family == BodyFamily.jpl ? entry?.sha256 : null;
+    final isVerifying = _isVerifying(f);
+    final verifications = ref.read(verificationsProvider.notifier);
     return EpheFileRow(
       file: effective,
       // A manifest fetched before comets were published does not name them.
@@ -1167,8 +1179,18 @@ class _EphemerisManagerScreenState
               outdated.contains(f.filename)
           ? () => _download([f])
           : null,
+      verification: isInstalled
+          ? ref.watch(verificationsProvider)[_pathOf(f)]
+          : null,
+      onVerify: isInstalled && published != null
+          ? () => verifications.verify(_pathOf(f), sha256: published)
+          : null,
+      onCancelVerify: isVerifying
+          ? () => verifications.cancel(_pathOf(f))
+          : null,
       onDelete:
           !isProtected &&
+              !isVerifying &&
               (effective.status == EpheFileStatus.installed ||
                   effective.status == EpheFileStatus.corrupt ||
                   isPartial)

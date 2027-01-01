@@ -14,8 +14,8 @@ import 'types.dart';
 
 /// Files of these families are regenerated upstream under the same name, so an
 /// installed copy can be out of date. The others cannot usefully be compared:
-/// a JPL file's name fixes its contents (builds differ only in packaging), and
-/// `sefstars.txt` holds the user's own stars.
+/// a JPL file's name fixes its contents (builds differ only in packaging; see
+/// `verify.dart` for comparing one when the user asks), and `sefstars.txt` holds the user's own stars.
 const _regenerated = {
   BodyFamily.se3,
   BodyFamily.planets,

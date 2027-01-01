@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/ephe/types.dart';
+import '../../core/ephe/verify.dart';
 
 class EpheFileRow extends StatelessWidget {
   const EpheFileRow({
@@ -16,6 +17,9 @@ class EpheFileRow extends StatelessWidget {
     this.displayName,
     this.note,
     this.onUpdate,
+    this.verification,
+    this.onVerify,
+    this.onCancelVerify,
     this.selected = false,
     this.onSelectedChanged,
   });
@@ -35,6 +39,13 @@ class EpheFileRow extends StatelessWidget {
   /// Replaces an installed file with the published one. Non-null exactly when
   /// the two differ, which is also what shows the notice.
   final VoidCallback? onUpdate;
+
+  /// How the installed file compares with the published one, once asked.
+  final Verification? verification;
+  final VoidCallback? onVerify;
+
+  /// Non-null exactly while [verification] is running.
+  final VoidCallback? onCancelVerify;
   final bool selected;
   final ValueChanged<bool?>? onSelectedChanged;
 
@@ -92,10 +103,34 @@ class EpheFileRow extends StatelessWidget {
               width: 120,
               child: LinearProgressIndicator(value: file.downloadProgress),
             ),
+          ?_verificationNotice(theme),
           ..._actions(),
         ],
       ),
     );
+  }
+
+  Widget? _verificationNotice(ThemeData theme) {
+    final colors = theme.colorScheme;
+    final (String text, Color color) = switch (verification) {
+      null => ('', colors.onSurface),
+      VerifyRunning(:final progress) => (
+        'Verifying… ${(progress * 100).floor()}%',
+        colors.onSurfaceVariant,
+      ),
+      VerifyMatch() => ('Matches the published file', colors.primary),
+      VerifyMismatch() => (
+        'Differs from the published file: it may be damaged, or a different '
+            'build',
+        colors.error,
+      ),
+      VerifyError(:final message) => (
+        'Could not be verified: $message',
+        colors.error,
+      ),
+    };
+    if (text.isEmpty) return null;
+    return Text(text, style: theme.textTheme.bodySmall?.copyWith(color: color));
   }
 
   List<Widget> _actions() {
@@ -107,6 +142,18 @@ class EpheFileRow extends StatelessWidget {
               onPressed: onUpdate,
               icon: const Icon(Icons.update, size: 16),
               label: const Text('Update'),
+            ),
+          if (onCancelVerify != null)
+            TextButton.icon(
+              onPressed: onCancelVerify,
+              icon: const Icon(Icons.close, size: 16),
+              label: const Text('Cancel'),
+            )
+          else if (onVerify != null)
+            TextButton.icon(
+              onPressed: onVerify,
+              icon: const Icon(Icons.verified_outlined, size: 16),
+              label: const Text('Verify'),
             ),
           TextButton.icon(
             onPressed: onDelete,
