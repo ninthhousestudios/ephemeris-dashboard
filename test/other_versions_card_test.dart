@@ -29,6 +29,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text(latestReleaseUrl), findsOneWidget);
       expect(find.text(appStoreUrl), findsOneWidget);
+      expect(find.text(macAppStoreUrl), findsOneWidget);
+      expect(find.text(googlePlayUrl), findsOneWidget);
     });
   }
 }

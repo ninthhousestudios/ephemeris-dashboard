@@ -11,6 +11,9 @@ const latestReleaseUrl =
 /// iOS builds cannot be installed from GitHub.
 const appStoreUrl =
     'https://apps.apple.com/us/app/ephemeris-dashboard/id6761415123';
+const macAppStoreUrl = '$appStoreUrl?platform=mac';
+const googlePlayUrl =
+    'https://play.google.com/store/apps/details?id=studio.ninthhouse.ephemeris_dashboard';
 
 /// Tells someone on one build of the app that the others exist, and where to
 /// get them.
@@ -33,8 +36,9 @@ class OtherVersionsCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Ephemeris Dashboard runs on Windows, macOS, Linux, Android and '
-              'iOS, as well as in the browser. The iOS version is on the App '
-              'Store; the others can be downloaded from GitHub.',
+              'iOS, as well as in the browser. Every version except iOS can '
+              'be downloaded from GitHub. The macOS and iOS versions are on '
+              'the App Store, and the Android version is on Google Play.',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -46,8 +50,20 @@ class OtherVersionsCard extends StatelessWidget {
             const SizedBox(height: 8),
             const LaunchLink(
               icon: Icons.download_outlined,
+              label: 'macOS (App Store)',
+              url: macAppStoreUrl,
+            ),
+            const SizedBox(height: 8),
+            const LaunchLink(
+              icon: Icons.download_outlined,
               label: 'iOS (App Store)',
               url: appStoreUrl,
+            ),
+            const SizedBox(height: 8),
+            const LaunchLink(
+              icon: Icons.download_outlined,
+              label: 'Android (Google Play)',
+              url: googlePlayUrl,
             ),
           ],
         ),
