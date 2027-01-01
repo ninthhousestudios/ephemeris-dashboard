@@ -4,10 +4,11 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/asteroids/asteroid_licences.dart';
 import '../../core/swe_utils_provider.dart';
+import '../../widgets/launch_link.dart';
+import '../../widgets/other_versions_card.dart';
 
 /// The `swisseph_rs` release this app is built with, and the Swiss Ephemeris
 /// release that corresponds to. The package exposes neither at runtime;
@@ -54,6 +55,8 @@ class ConfigTab extends ConsumerWidget {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          const OtherVersionsCard(),
           const SizedBox(height: 12),
           // ── License card ──
           Card(
@@ -125,12 +128,9 @@ class ConfigTab extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  _launchRow(
-                    theme,
-                    Icons.open_in_new,
-                    'GeoNames',
-                    'https://www.geonames.org/',
-                    'https://www.geonames.org/',
+                  const LaunchLink(
+                    label: 'GeoNames',
+                    url: 'https://www.geonames.org/',
                   ),
                   if (!kIsWeb) ...[
                     const SizedBox(height: 8),
@@ -141,20 +141,8 @@ class ConfigTab extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    _launchRow(
-                      theme,
-                      Icons.open_in_new,
-                      'CC BY 4.0',
-                      ccBy4Url,
-                      ccBy4Url,
-                    ),
-                    _launchRow(
-                      theme,
-                      Icons.open_in_new,
-                      'CC BY-SA 4.0',
-                      ccBySa4Url,
-                      ccBySa4Url,
-                    ),
+                    const LaunchLink(label: 'CC BY 4.0', url: ccBy4Url),
+                    const LaunchLink(label: 'CC BY-SA 4.0', url: ccBySa4Url),
                   ],
                 ],
               ),
@@ -180,20 +168,18 @@ class ConfigTab extends ConsumerWidget {
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 12),
-                  _launchRow(
-                    theme,
-                    Icons.mail_outline,
-                    'Email',
-                    'josh@ninthhouse.studio',
-                    'mailto:josh@ninthhouse.studio',
+                  const LaunchLink(
+                    icon: Icons.mail_outline,
+                    label: 'Email',
+                    subtitle: 'josh@ninthhouse.studio',
+                    url: 'mailto:josh@ninthhouse.studio',
                   ),
                   const SizedBox(height: 8),
-                  _launchRow(
-                    theme,
-                    Icons.bug_report_outlined,
-                    'File an issue on GitHub',
-                    'https://github.com/ninthhousestudios/ephemeris-dashboard/issues',
-                    'https://github.com/ninthhousestudios/ephemeris-dashboard/issues',
+                  const LaunchLink(
+                    icon: Icons.bug_report_outlined,
+                    label: 'File an issue on GitHub',
+                    url:
+                        'https://github.com/ninthhousestudios/ephemeris-dashboard/issues',
                   ),
                 ],
               ),
@@ -215,28 +201,26 @@ class ConfigTab extends ConsumerWidget {
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 12),
-                  _repoLink(
-                    theme,
-                    'Ephemeris Dashboard',
-                    'https://github.com/ninthhousestudios/ephemeris-dashboard',
+                  const LaunchLink(
+                    label: 'Ephemeris Dashboard',
+                    url:
+                        'https://github.com/ninthhousestudios/ephemeris-dashboard',
                   ),
                   const SizedBox(height: 8),
-                  _repoLink(
-                    theme,
-                    'swisseph_rs.dart (Dart bindings)',
-                    'https://github.com/ninthhousestudios/swisseph_rs.dart',
+                  const LaunchLink(
+                    label: 'swisseph_rs.dart (Dart bindings)',
+                    url:
+                        'https://github.com/ninthhousestudios/swisseph_rs.dart',
                   ),
                   const SizedBox(height: 8),
-                  _repoLink(
-                    theme,
-                    'swisseph-rs (Rust engine)',
-                    'https://github.com/ninthhousestudios/swisseph-rs',
+                  const LaunchLink(
+                    label: 'swisseph-rs (Rust engine)',
+                    url: 'https://github.com/ninthhousestudios/swisseph-rs',
                   ),
                   const SizedBox(height: 8),
-                  _repoLink(
-                    theme,
-                    'Swiss Ephemeris (original C library)',
-                    'https://github.com/aloistr/swisseph',
+                  const LaunchLink(
+                    label: 'Swiss Ephemeris (original C library)',
+                    url: 'https://github.com/aloistr/swisseph',
                   ),
                 ],
               ),
@@ -526,52 +510,6 @@ class ConfigTab extends ConsumerWidget {
           Text('•  ', style: style),
           Expanded(child: Text(text, style: style)),
         ],
-      ),
-    );
-  }
-
-  Widget _repoLink(ThemeData theme, String label, String url) =>
-      _launchRow(theme, Icons.open_in_new, label, url, url);
-
-  Widget _launchRow(
-    ThemeData theme,
-    IconData icon,
-    String label,
-    String subtitle,
-    String url,
-  ) {
-    return InkWell(
-      onTap: () =>
-          launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-      borderRadius: BorderRadius.circular(4),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 16, color: theme.colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -35,6 +35,7 @@ import '../asteroid_downloads.dart';
 import '../download_progress.dart';
 import '../ephe_downloads.dart';
 import 'file_row.dart';
+import 'web_notice.dart';
 
 class EphemerisManagerScreen extends ConsumerStatefulWidget {
   const EphemerisManagerScreen({super.key});
@@ -49,20 +50,7 @@ class _EphemerisManagerScreenState
   final Set<String> _selected = {};
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'The ephemeris file manager is only available on desktop. '
-            'The web build uses the built-in Swiss Ephemeris, but '
-            'cannot load additional ephemeris files (JPL, asteroids, '
-            'comets, planetary moons) from the browser.',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
-    }
+    if (kIsWeb) return const EpheManagerWebNotice();
 
     final manifestAsync = ref.watch(ephemerisManifestProvider);
     return manifestAsync.when(
