@@ -122,6 +122,16 @@ void main() {
     expect(container.read(contextBarProvider).cityLabel, _laLabel);
   });
 
+  testWidgets('an altitude too long for a double reverts', (tester) async {
+    final container = await pumpAtLosAngeles(tester);
+    final before = container.read(contextBarProvider);
+    // The field admits digits only, but enough of them parse to Infinity.
+    await tester.enterText(_field(LocationFieldKind.altitude), '9' * 400);
+    await blur(tester);
+    expect(container.read(contextBarProvider), before);
+    expect(find.textContaining('not a valid altitude'), findsOneWidget);
+  });
+
   for (final (kind, bad, shown) in const [
     (LocationFieldKind.latitude, '', '34.0522'),
     (LocationFieldKind.latitude, '1..2', '34.0522'),

@@ -101,7 +101,7 @@ mixin OwnMomentFields<W extends ConsumerStatefulWidget> on ConsumerState<W> {
   /// Commits the JD field into the override, which the result provider watches.
   void _commitJd() {
     final jd = double.tryParse(_jdCtrl.text);
-    if (jd == null) return;
+    if (jd == null || !jd.isFinite) return;
     _showCivil(jd);
     ref.read(ownMomentProvider.notifier).state = jd;
   }

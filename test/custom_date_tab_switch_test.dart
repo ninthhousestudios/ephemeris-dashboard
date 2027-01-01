@@ -184,6 +184,18 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('a JD too long for a double is not committed', (
+        tester,
+      ) async {
+        final c = await pump(tester);
+        // The field admits digits only, but enough of them parse to Infinity.
+        await tester.enterText(field(2), '9' * 400);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(c.read(override), isNull);
+      });
+
       testWidgets('Now moves the results with the fields', (tester) async {
         final c = await pump(tester);
         final contextValue = value(c);

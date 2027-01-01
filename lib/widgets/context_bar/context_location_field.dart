@@ -68,7 +68,7 @@ class _ContextLocationFieldState extends ConsumerState<ContextLocationField> {
     if (text == _rendered) return;
 
     final entered = double.tryParse(text);
-    if (entered == null) {
+    if (entered == null || !entered.isFinite) {
       _reject(text.isEmpty ? null : '"$text" is not a valid $_name');
       return;
     }
