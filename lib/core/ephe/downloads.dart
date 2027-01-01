@@ -95,8 +95,10 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
   DownloadsNotifier(this._ref) : super(const {});
 
   final Ref _ref;
-  final _cancels = <String, CancelToken>{};
-  final _runs = <String, Future<void>>{};
+
+  /// The transfers not yet finished. A cancelled one stays until it has cleaned
+  /// up, though it no longer has a state.
+  final _runs = <String, ({CancelToken cancel, Future<void> done})>{};
 
   /// The running files nobody waits for individually: see [_engineIsBehind].
   final _fromQueue = <String>{};
@@ -118,14 +120,16 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
 
   Future<void> _startOrJoin(DownloadRequest request) {
     final path = request.path;
-    if (_runs[path] case final running?) return running;
-    // A block, not an arrow: returning the removed future, which is this one,
-    // would make it wait for itself.
-    final run = _run(request).whenComplete(() {
-      _runs.remove(path);
+    final previous = _runs[path];
+    if (previous != null && !previous.cancel.isCancelled) return previous.done;
+    final cancel = CancelToken();
+    _set(DownloadRunning(request, 0));
+    final done = _run(request, cancel, after: previous?.done).whenComplete(() {
+      // Unless a restart has taken its place.
+      if (identical(_runs[path]?.cancel, cancel)) _runs.remove(path);
     });
-    _runs[path] = run;
-    return run;
+    _runs[path] = (cancel: cancel, done: done);
+    return done;
   }
 
   /// Download one after another, to keep bandwidth predictable.
@@ -143,19 +147,24 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
 
   /// Stop the download at [path] and discard what it has fetched, so that the
   /// next try does not resume from a possibly bad partial file.
+  ///
+  /// Its state goes at once, and it can be asked for again at once: the new
+  /// download waits until this one has cleaned up.
   void cancel(String path) {
-    if (state[path] is DownloadQueued) _clear(path);
-    _cancels[path]?.cancel('user-cancelled');
+    _runs[path]?.cancel.cancel('user-cancelled');
+    _fromQueue.remove(path);
+    if (state[path]?.isActive ?? false) _clear(path);
   }
 
   void cancelAll() {
+    for (final run in _runs.values) {
+      run.cancel.cancel('user-cancelled');
+    }
+    _fromQueue.clear();
     state = {
       for (final MapEntry(:key, :value) in state.entries)
-        if (value is! DownloadQueued) key: value,
+        if (!value.isActive) key: value,
     };
-    for (final token in _cancels.values.toList()) {
-      token.cancel('user-cancelled');
-    }
   }
 
   /// Stop everything because the app is closing. A `curl` child would outlive
@@ -163,16 +172,16 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
   Future<void> shutdown() async {
     _shuttingDown = true;
     cancelAll();
-    await Future.wait(
-      _runs.values.toList(),
-    ).timeout(const Duration(seconds: 2), onTimeout: () => const []);
+    await Future.wait([
+      for (final run in _runs.values) run.done,
+    ]).timeout(const Duration(seconds: 2), onTimeout: () => const []);
   }
 
   @override
   void dispose() {
     _shuttingDown = true;
-    for (final token in _cancels.values.toList()) {
-      token.cancel('app closed');
+    for (final run in _runs.values) {
+      run.cancel.cancel('app closed');
     }
     super.dispose();
   }
@@ -193,10 +202,18 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
     }
   }
 
-  Future<void> _run(DownloadRequest request) async {
+  /// Once [cancel] is cancelled, the state and the queue mark of this path are
+  /// no longer this run's to touch: a restart may own them.
+  Future<void> _run(
+    DownloadRequest request,
+    CancelToken cancel, {
+    Future<void>? after,
+  }) async {
     final path = request.path;
-    final cancel = _cancels[path] = CancelToken();
-    _set(DownloadRunning(request, 0));
+    if (after != null) {
+      await after;
+      if (cancel.isCancelled) return;
+    }
 
     String? error;
     var succeeded = false;
@@ -209,7 +226,7 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
             cancel: cancel,
           );
       await for (final p in transfer) {
-        if (mounted) _set(DownloadRunning(request, p.fraction));
+        if (!cancel.isCancelled) _set(DownloadRunning(request, p.fraction));
       }
       succeeded = true;
     } catch (e) {
@@ -222,13 +239,15 @@ class DownloadsNotifier extends StateNotifier<Map<String, DownloadState>> {
       }
     }
 
-    _cancels.remove(path);
-    final queued = _fromQueue.remove(path);
     if (!mounted) return;
-    if (error == null) {
-      _clear(path);
-    } else {
-      _set(DownloadError(request, error, queued: queued));
+    var queued = false;
+    if (!cancel.isCancelled) {
+      queued = _fromQueue.remove(path);
+      if (error == null) {
+        _clear(path);
+      } else {
+        _set(DownloadError(request, error, queued: queued));
+      }
     }
     if (!_shuttingDown) {
       _announce(request.kind, succeeded: succeeded, queued: queued);

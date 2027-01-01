@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -118,6 +119,64 @@ void main() {
     expect(stateOf(r), isNull);
     expect(part.existsSync(), isFalse);
     expect(revision(), 0);
+  });
+
+  for (final (how, again) in [
+    ('start', (DownloadsNotifier n, DownloadRequest r) => n.start(r)),
+    ('enqueue', (DownloadsNotifier n, DownloadRequest r) => n.enqueue([r])),
+  ]) {
+    test('$how during a cancel downloads the file again', () async {
+      final r = ephe('a.se3');
+      final part = File('${r.path}.part')..writeAsStringSync('old');
+      final cancelled = notifier().start(r);
+      notifier().cancel(r.path);
+      again(notifier(), r);
+      expect(stateOf(r)?.isActive, isTrue);
+      // Not before the cancelled run is done with the partial file.
+      expect(downloader.filenames, ['a.se3']);
+      await cancelled;
+      expect(part.existsSync(), isFalse);
+
+      await pumpEventQueue();
+      expect(downloader.filenames, ['a.se3', 'a.se3']);
+      expect(stateOf(r), isA<DownloadRunning>());
+      part.writeAsStringSync('new');
+      await pumpEventQueue();
+      expect(part.readAsStringSync(), 'new');
+
+      await downloader.transfers['a.se3']!.close();
+      await pumpEventQueue();
+      expect(stateOf(r), isNull);
+      expect(revision(), 1);
+    });
+  }
+
+  test('a restart during a cancel is joined, and can be cancelled', () async {
+    final r = ephe('a.se3');
+    final cancelled = notifier().start(r);
+    notifier().cancel(r.path);
+    final restarted = notifier().start(r);
+    expect(restarted, isNot(same(cancelled)));
+    expect(notifier().start(r), same(restarted));
+    notifier().cancel(r.path);
+    expect(stateOf(r), isNull);
+    await restarted;
+    expect(downloader.filenames, ['a.se3']);
+    expect(stateOf(r), isNull);
+  });
+
+  test('a file queued during a cancel still counts as queued', () async {
+    final r = ephe('a.se3');
+    unawaited(notifier().start(r));
+    notifier().cancel(r.path);
+    notifier().enqueue([r]);
+    await pumpEventQueue();
+    downloader.fail('a.se3', const DownloadFailed('no'));
+    await pumpEventQueue();
+    expect(
+      stateOf(r),
+      isA<DownloadError>().having((e) => e.queued, 'queued', isTrue),
+    );
   });
 
   test('the same file is not downloaded twice at once', () async {
