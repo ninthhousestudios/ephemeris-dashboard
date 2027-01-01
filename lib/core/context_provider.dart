@@ -149,7 +149,8 @@ class ContextBarNotifier extends StateNotifier<ContextBarState> {
       utcOffset: localOffset,
       jdUt: jd,
       // Prefer the ephemeris we ship. `ContextBarState`'s own default stays
-      // Moshier, which is what a build with no .se1 files has to fall back to.
+      // Moshier, which is what a build with no Swiss ephemeris files has to
+      // fall back to.
       epheSource: hasEpheFiles ? EpheSource.swissEph : EpheSource.moshier,
     );
   }
@@ -160,8 +161,9 @@ class ContextBarNotifier extends StateNotifier<ContextBarState> {
   /// method's — the restore folds over the same list the save writes.
   void restoreFromPersistence() {
     state = _persistence.restoreContextBar(state);
-    // The one field the store does not get the last word on: with no .se1
-    // files staged, a persisted Swiss Ephemeris choice is unusable.
+    // The one field the store does not get the last word on: with no
+    // Swiss ephemeris files staged, a persisted Swiss Ephemeris choice is
+    // unusable.
     if (!_hasEpheFiles) {
       state = state.copyWith(epheSource: EpheSource.moshier);
     }

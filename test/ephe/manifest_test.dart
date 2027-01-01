@@ -268,7 +268,9 @@ void main() {
         expect(m.entryFor(name), isNotNull, reason: name);
       }
       expect(
-        m.ofFamily(BodyFamily.jpl).map((e) => e.filename),
+        m.entries
+            .where((e) => e.family == BodyFamily.jpl)
+            .map((e) => e.filename),
         containsAll(['de200.eph', 'de406e.eph', 'de440.eph', 'de441.eph']),
       );
     });

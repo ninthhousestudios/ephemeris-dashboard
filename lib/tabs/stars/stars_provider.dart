@@ -57,13 +57,11 @@ class StarCatalogEntry {
   final String commonName;
   final String bayerDesig;
 
-  /// The search term to pass to fixstar2Ut for Bayer lookup.
-  String get bayerSearch => ',$bayerDesig';
-
   /// The term to hand to fixstar2Ut when this entry is picked: its common
   /// name, unless that starts with a digit — Swiss Ephemeris would read it as a
   /// catalogue line number and return a different star (swe-dashboard/121) —
-  /// in which case the nomenclature lookup [bayerSearch].
+  /// in which case the nomenclature lookup, `,` followed by
+  /// [bayerDesig].
   String get lookupTerm => starLookupTerm(commonName, bayerDesig);
 }
 

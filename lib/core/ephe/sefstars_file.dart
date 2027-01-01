@@ -4,6 +4,8 @@
 import 'dart:convert' show LineSplitter;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// Writing to `sefstars.txt` without breaking its prefix-order invariant. Port
 /// of swisseph-rs' `make_swe_stars/sefstars_file.rs` (swisseph-rs/245).
 ///
@@ -40,6 +42,7 @@ String appendToSefstars(String existing, List<String> lines) {
 }
 
 /// Prefix-order violations in [content], in file order.
+@visibleForTesting
 List<PrefixViolation> prefixOrderViolations(String content) =>
     _SefFile.parse(content).violations();
 

@@ -108,7 +108,7 @@ const _horizonsScope =
     'Houses, sidereal time, eclipses and rise/set still use this setting.';
 
 /// Mirrors how the engine dispatches on its Astronomical Models, without
-/// calling it. Read from swisseph-rs 1bb3bcc (swisseph_rs 0.5.0); recheck the
+/// calling it. Read from swisseph-rs c0a774d (swisseph_rs 0.6.0); recheck the
 /// files cited below when the package is upgraded.
 ///
 /// - **ΔT model, tidal acceleration** (deltat/mod.rs `calc_deltat`): a fixed ΔT

@@ -86,9 +86,6 @@ class EphemerisManifest {
     );
   }
 
-  Iterable<CatalogEntry> ofFamily(BodyFamily family) =>
-      entries.where((e) => e.family == family);
-
   /// The download for exactly [filename], or null when there is none. Numbered
   /// asteroids that are not listed come from the manifest's URL template, which
   /// has the short files only: a long one (`se00433.se1`) has no download.
