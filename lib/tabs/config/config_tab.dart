@@ -13,8 +13,8 @@ import '../../widgets/other_versions_card.dart';
 /// The `swisseph_rs` release this app is built with, and the Swiss Ephemeris
 /// release that corresponds to. The package exposes neither at runtime;
 /// `test/versions_test.dart` checks the first against pubspec.lock.
-const swissephRsVersion = '0.6.0';
-const swissEphemerisVersion = '3.02.00';
+const swissephRsVersion = '0.7.0';
+const swissEphemerisVersion = '3.02.01';
 
 class ConfigTab extends ConsumerWidget {
   const ConfigTab({super.key});

@@ -623,10 +623,10 @@ packages:
     dependency: "direct main"
     description:
       name: swisseph_rs
-      sha256: b1b3c29e15c32222a3b2dfd555bbc1c2d5fdc9b9464f59c1710ef494d1fd259a
+      sha256: aa6bce2700ec0cedbc4f8886d9e4221918cd95938f8ff1064f3933a27e0947cf
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0"
+    version: "0.7.0"
   term_glyph:
     dependency: transitive
     description:
