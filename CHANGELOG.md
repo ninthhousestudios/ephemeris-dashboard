@@ -50,7 +50,7 @@ Ephemeris Dashboard 3 runs Swiss Ephemeris 3.
 - **JPL file kept:** If the chosen JPL file is missing while another one is installed, the app no longer switches to the other one for good. The chosen file stays selected, is marked unavailable, and is used again once it is back
 - **Damaged ephemeris files:** One damaged file no longer makes every calculation fail. Only the dates or bodies that need it do, and where the error shows it names the file and offers it again if it can be downloaded. The Ephemeris Manager marks such files as corrupt
 - **Damaged JPL files:** With a damaged JPL file selected, the context bar and the error now name the file and say it is damaged. If no JPL file has been chosen, a sound one is used before a damaged one
-- **Interrupted downloads:** When a server cannot continue a partial download, the app starts the file again. It could end up with a damaged file
+- **Interrupted downloads:** When a server cannot continue a partial download, or the file has been updated since, the app starts the file again. It could end up with a damaged file, or report a SHA-256 mismatch
 - **Cancelled downloads:** A file asked for again right after its download was cancelled is now downloaded. The request could be ignored without a message
 - **Interrupted drop-ins:** When copying a file you dropped in is cut short, for example by a full disk, the incomplete file is no longer left in the ephemeris directory as if it were installed
 - **Star search:** Suggestions now appear as soon as `sefstars.txt` is downloaded, added or found by Rescan. They stayed empty until a restart

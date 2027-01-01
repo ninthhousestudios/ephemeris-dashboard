@@ -18,11 +18,13 @@ Future<(String url, Future<void> Function())> _serve(
   List<int> payload, {
   bool honorRange = true,
   int? mangleAt,
+  void Function(String? range)? onRequest,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   unawaited(() async {
     await for (final req in server) {
       final rangeHdr = req.headers.value('range');
+      onRequest?.call(rangeHdr);
       final bytes = Uint8List.fromList(payload);
       List<int> body = bytes;
       int status = 200;
@@ -219,5 +221,64 @@ void main() {
       expect(File('${tmp.path}/payload.bin').readAsBytesSync(), payload);
       expect(events.map((e) => e.fraction), everyElement(lessThanOrEqualTo(1)));
     });
+  }
+
+  for (final useCurl in [true, false]) {
+    final engine = useCurl ? 'curl' : 'dio';
+    final payload = List<int>.generate(8192, (i) => (i * 7) & 0xFF);
+    CatalogEntry pinned(String url) => CatalogEntry(
+      filename: 'payload.bin',
+      family: BodyFamily.unknown,
+      url: url,
+      sizeBytes: payload.length,
+      sha256: sha256.convert(payload).toString(),
+    );
+
+    for (final honorRange in [true, false]) {
+      test('$engine starts over when the .part is of another version, '
+          'range honoured: $honorRange', () async {
+        final (url, stop) = await _serve(payload, honorRange: honorRange);
+        addTearDown(stop);
+        File(
+          '${tmp.path}/payload.bin.part',
+        ).writeAsBytesSync(List.filled(3000, 1));
+
+        await EphemerisDownloader(Dio(), useCurl: useCurl)
+            .download(spec: pinned(url).toDownloadSpec(), destDir: tmp.path)
+            .drain<void>();
+        expect(File('${tmp.path}/payload.bin').readAsBytesSync(), payload);
+        expect(tmp.listSync(), hasLength(1));
+      });
+    }
+
+    for (final resumed in [false, true]) {
+      test('$engine reports a mismatch of a whole download, '
+          'after resuming: $resumed', () async {
+        final ranges = <String?>[];
+        final (url, stop) = await _serve(
+          payload,
+          mangleAt: 0,
+          onRequest: ranges.add,
+        );
+        addTearDown(stop);
+        final part = File('${tmp.path}/payload.bin.part');
+        if (resumed) part.writeAsBytesSync(payload.sublist(0, 3000));
+
+        await expectLater(
+          EphemerisDownloader(Dio(), useCurl: useCurl)
+              .download(spec: pinned(url).toDownloadSpec(), destDir: tmp.path)
+              .drain<void>(),
+          throwsA(
+            isA<DownloadFailed>().having(
+              (e) => e.message,
+              'message',
+              'SHA-256 mismatch.',
+            ),
+          ),
+        );
+        expect(ranges, [if (resumed) 'bytes=3000-', null]);
+        expect(part.existsSync(), isFalse);
+      });
+    }
   }
 }

@@ -30,6 +30,16 @@ class DownloadFailed implements Exception {
   String toString() => 'DownloadFailed: $message';
 }
 
+/// The `.part` cannot become the file, and has been deleted. If it was resumed,
+/// its old bytes may be the reason: they can be of another published version,
+/// which nothing beside the `.part` records.
+class _PartDiscarded extends DownloadFailed {
+  const _PartDiscarded(super.message);
+}
+
+/// curl's exit code when the server ignores the Range of a resume.
+const int _curlRangeError = 33;
+
 /// Files above this threshold require explicit user confirmation, which
 /// whoever starts the download asks for.
 const int kLargeDownloadThreshold = 500 * 1024 * 1024;
@@ -55,7 +65,8 @@ class EphemerisDownloader {
 
   /// Download [entry] into [destDir]. Emits progress, resumes partial
   /// downloads via HTTP Range, verifies the checksum (when provided), and retries
-  /// network errors. Uses curl when available; falls back to dio.
+  /// network errors. A resumed file that fails its check is fetched once more
+  /// from zero. Uses curl when available; falls back to dio.
   Stream<DownloadProgress> download({
     required DownloadSpec spec,
     required String destDir,
@@ -84,31 +95,33 @@ class EphemerisDownloader {
       controller.add(DownloadProgress(0, sizeHint));
 
       final engine = await _pickEngine();
-      if (engine == _Engine.curl) {
-        await _runCurl(
+      Future<void> attempt() async {
+        final transfer = engine == _Engine.curl ? _runCurl : _runDio;
+        await transfer(
           spec: spec,
           partPath: partPath,
           sizeHint: sizeHint,
           cancel: cancel,
           controller: controller,
         );
-      } else {
-        await _runDio(
+        await _finalize(
           spec: spec,
           partPath: partPath,
-          sizeHint: sizeHint,
+          finalPath: finalPath,
           cancel: cancel,
           controller: controller,
         );
       }
 
-      await _finalize(
-        spec: spec,
-        partPath: partPath,
-        finalPath: finalPath,
-        cancel: cancel,
-        controller: controller,
-      );
+      final part = File(partPath);
+      final resuming = part.existsSync() && part.lengthSync() > 0;
+      try {
+        await attempt();
+      } on _PartDiscarded {
+        if (!resuming) rethrow;
+        // Once: there is nothing left to resume.
+        await attempt();
+      }
     }
 
     run().then((_) => controller.close()).catchError((Object e, StackTrace st) {
@@ -200,6 +213,10 @@ class EphemerisDownloader {
 
     if (userCancelled) {
       throw const DownloadFailed('Cancelled.');
+    }
+    if (exitCode == _curlRangeError && partFile.existsSync()) {
+      partFile.deleteSync();
+      throw const _PartDiscarded('The server cannot resume this download.');
     }
     if (exitCode != 0) {
       final msg = stderrBuf.toString().trim();
@@ -329,7 +346,7 @@ class EphemerisDownloader {
       if (cancelled()) throw const DownloadFailed('Cancelled.');
       if (digest.toString() != pinned.hash) {
         partFileHandle.deleteSync();
-        throw DownloadFailed('${pinned.name} mismatch.');
+        throw _PartDiscarded('${pinned.name} mismatch.');
       }
     } else if (spec.sniffEphePayload) {
       // No hash to pin — at least sanity-check that we didn't write an
@@ -343,7 +360,7 @@ class EphemerisDownloader {
       );
       if (rej != null) {
         partFileHandle.deleteSync();
-        throw DownloadFailed(
+        throw _PartDiscarded(
           'Downloaded payload rejected: ${describeRejection(rej)}',
         );
       }
