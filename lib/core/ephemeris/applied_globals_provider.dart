@@ -96,10 +96,7 @@ final contextSweProvider = Provider<SweUtils>((ref) {
   final runner = ref.watch(ephemerisRunnerProvider);
   final globals = ref.watch(appliedGlobalsProvider);
   try {
-    // Only ΔT is read here, so a star-anchored ayanamsha needs no resolving.
-    runner.apply(
-      globals.starAnchor == null ? globals : globals.withoutSidereal,
-    );
+    runner.applyForDeltaT(globals);
   } on rs.SweException {
     // swallow: every tab reports an engine that cannot be configured. The
     // previous engine is still open, and the entry fields must keep working.

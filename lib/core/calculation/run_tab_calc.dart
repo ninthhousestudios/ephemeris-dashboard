@@ -27,12 +27,6 @@ import 'series_spec.dart';
 /// without one (swe-dashboard/144).
 typedef Reconfigure = void Function(AppliedGlobals globals, double jdUt);
 
-/// The configuration to start from before any Moment is computed: enough for
-/// ΔT, with a star-anchored ayanamsha left out until a Moment resolves it.
-void _applyBase(EphemerisRunner runner, AppliedGlobals globals) => runner.apply(
-  globals.starAnchor == null ? globals : globals.withoutSidereal,
-);
-
 CalcOutcome<T> _runTabCalc<T>(
   Ref ref,
   T Function(EphemerisRunner runner, AppliedGlobals globals, Moment moment)
@@ -45,7 +39,7 @@ CalcOutcome<T> _runTabCalc<T>(
       overrideJdUt ?? ref.watch(effectiveContextProvider.select((c) => c.jdUt));
 
   try {
-    _applyBase(runner, globals);
+    runner.applyForDeltaT(globals);
     return CalcOk(execute(runner, globals, Moment.fromUt(jdUt, runner.eph)));
   } on SweException catch (e) {
     return _calcError(e);
@@ -125,9 +119,7 @@ List<(Moment, CalcOutcome<T>)> runTabCalcSeries<T>(
   required SeriesSettings settings,
   bool readsSidereal = true,
 }) => _runTabCalcSeries(ref, settings, (eph, moment, globals, reconfigure) {
-  if (readsSidereal && globals.starAnchor != null) {
-    reconfigure(globals, moment.ut);
-  }
+  if (readsSidereal) reconfigure(globals, moment.ut);
   return compute(eph, moment);
 });
 
@@ -178,7 +170,7 @@ List<(Moment, CalcOutcome<T>)> _runTabCalcSeries<T>(
 
   final SeriesSpec spec;
   try {
-    _applyBase(runner, globals);
+    runner.applyForDeltaT(globals);
     spec = settings.specFrom(Moment.fromUt(jdUt, runner.eph), calendar);
   } on SweException catch (e) {
     return List.generate(

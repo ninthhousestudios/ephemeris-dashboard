@@ -567,7 +567,7 @@ final trueSiderealBinningProvider = Provider<TrueSiderealBinningState>((ref) {
   final iflag = eclipticFlag(ref.watch(flagBarProvider).iflag);
 
   try {
-    runner.apply(globals);
+    runner.applyAt(globals, jdUt);
     final lons = <String, double>{};
     // Every unique edge star, fetched once.
     final wanted = <String>{

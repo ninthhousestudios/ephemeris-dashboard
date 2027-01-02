@@ -158,6 +158,26 @@ void main() {
         throwsStateError,
       );
     });
+
+    test('work that reads only ΔT needs neither a Moment nor a star that can '
+        'be found', () {
+      runner.apply(_base);
+      final deltaT = runner.eph.deltat(_j2000);
+      const unknown = StarAnchor(star: 'No Such Star', longitude: 0);
+      for (final anchor in [_spica, unknown]) {
+        runner.applyForDeltaT(_base.withStarAnchor(anchor, flags: 0));
+        expect(runner.eph.deltat(_j2000), deltaT);
+      }
+    });
+
+    test('configuring for ΔT keeps an ayanamsha that needs no Moment', () {
+      final citra = _base.withSidMode(seSidmTrueCitra);
+      runner.apply(citra);
+      final expected = runner.eph.getAyanamsaUt(_j2000);
+      runner.apply(_base);
+      runner.applyForDeltaT(citra);
+      expect(runner.eph.getAyanamsaUt(_j2000), expected);
+    });
   });
 
   group('crossings', () {

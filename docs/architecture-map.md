@@ -163,7 +163,9 @@ Consequences:
   Context and reports a bad entry as an error row.
 - Crossings re-anchor at the time found and search again until it settles
   (`_settleCrossing`), so an event has one time whatever the starting Moment.
-- Code that only reads ΔT applies `globals.withoutSidereal`.
+- Code that only reads ΔT calls `EphemerisRunner.applyForDeltaT(globals)`, which
+  leaves the anchor out. `apply` is for the runner and its tests
+  (`@visibleForTesting`).
 
 The value matches the engine's own star modes, but the *speeds* do not quite:
 SE_SIDM_USER does not know the star moves, a difference below 0.4"/day.

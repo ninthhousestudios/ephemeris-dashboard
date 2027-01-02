@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Ninth House Studios LLC
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swisseph_rs/swisseph_rs.dart' as rs;
 
@@ -51,6 +52,14 @@ class EphemerisRunner {
     apply(globals.anchoredAt(jdUt, (starLon - anchor.longitude) % 360));
   }
 
+  /// Configure the engine for work that reads no sidereal position, such as ΔT.
+  ///
+  /// Needs no instant: an ayanamsha anchored to a star is left out instead of
+  /// resolved. Any other stays in, so that a following [applyAt] with the same
+  /// [globals] has nothing to reconfigure.
+  void applyForDeltaT(AppliedGlobals globals) =>
+      apply(globals.starAnchor == null ? globals : globals.withoutSidereal);
+
   static int _sourceFlag(EpheSource source) => switch (source) {
     EpheSource.swissEph => seFlgSwiEph,
     EpheSource.jpl => seFlgJplEph,
@@ -59,6 +68,10 @@ class EphemerisRunner {
 
   /// Configure the engine for [globals]. Files the engine refuses as damaged
   /// are left out, so only what needs them fails.
+  ///
+  /// Throws [StateError] on an ayanamsha anchored to a star, so the app calls
+  /// [applyAt] or [applyForDeltaT] instead.
+  @visibleForTesting
   void apply(AppliedGlobals globals) {
     if (_last == globals) return;
     final known = _standIn;
