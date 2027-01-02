@@ -236,7 +236,8 @@ whether any calculation reads it (`enabled`), a hint (`reason`), and the model
 that runs for body positions at the Moment (`effective`).
 `astroModelRelevanceProvider` projects it from the Context. Its doc comment
 cites the engine branch behind each rule; recheck them on a `swisseph_rs`
-upgrade. The UI is `AdvancedModelsButton`/`AdvancedModelsDialog` (context bar).
+upgrade. `test/versions_test.dart` fails until `modelRelevanceCheckedVersion`
+matches pubspec.lock. The UI is `AdvancedModelsButton`/`AdvancedModelsDialog` (context bar).
 
 The Horizons approximation model also needs SEFLG_JPLHOR_APPROX, a Toggle Flag
 (`horizonsApproxToggle`, kept in `FlagBarState.toggles`) whose checkbox sits in

@@ -107,9 +107,15 @@ const _siderealLongtermT1 = 2469807.5;
 const _horizonsScope =
     'Houses, sidereal time, eclipses and rise/set still use this setting.';
 
+/// The `swisseph_rs` release [astroModelRelevance] was last checked against,
+/// built from swisseph-rs commit 7b756eb. `test/versions_test.dart` fails when
+/// pubspec.lock moves past it. Recheck the rules before changing it, and update
+/// the commit with it: the next recheck diffs from there.
+const modelRelevanceCheckedVersion = '0.7.0';
+
 /// Mirrors how the engine dispatches on its Astronomical Models, without
-/// calling it. Read from swisseph-rs 7b756eb (swisseph_rs 0.7.0); recheck the
-/// files cited below when the package is upgraded.
+/// calling it. Read from the engine source at [modelRelevanceCheckedVersion];
+/// recheck the files cited below when the package is upgraded.
 ///
 /// - **ΔT model, tidal acceleration** (deltat/mod.rs `calc_deltat`): a fixed ΔT
 ///   returns before either is read. One exception keeps the ΔT model enabled:
