@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/calculation/moment.dart';
 import 'package:swe_dashboard/core/calculation/series_layout.dart';
@@ -23,20 +24,22 @@ import 'support/widget_fixtures.dart';
 
 final _tabId = AppTab.planets.name;
 
-PlanetResult _planet(String name, double longitude) => PlanetResult(
+BodyResult _planet(String name, double longitude) => BodyResult(
   body: 0,
   bodyName: name,
-  longitude: longitude,
-  latitude: 0.5,
-  distance: 1.0,
-  speedLon: 1.0,
-  speedLat: 0.0,
-  speedDist: 0.0,
-  returnFlag: 2,
+  position: BodyPosition(
+    longitude: longitude,
+    latitude: 0.5,
+    distance: 1.0,
+    speedLon: 1.0,
+    speedLat: 0.0,
+    speedDist: 0.0,
+    returnFlag: 2,
+  ),
 );
 
 /// Two steps a day apart, Sun and Moon, standing in for a real series.
-final _fakeSeries = <(Moment, CalcOutcome<List<PlanetResult>>)>[
+final _fakeSeries = <(Moment, CalcOutcome<List<BodyResult>>)>[
   (
     Moment(ut: 2451545.0, deltaT: 0),
     CalcOk([_planet('Sun', 280.0), _planet('Moon', 66.0)]),

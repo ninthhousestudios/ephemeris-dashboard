@@ -16,6 +16,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/calculation/moment.dart';
 import 'package:swe_dashboard/core/context_state.dart';
 import 'package:swe_dashboard/core/ephemeris/applied_globals.dart';
@@ -37,7 +38,7 @@ void main() {
   setUp(() => runner = EphemerisRunner());
   tearDown(() => runner.close());
 
-  List<PlanetResult> planetsFor(
+  List<BodyResult> planetsFor(
     EpheSource source,
     double jd, {
     String? ephePath,
@@ -70,10 +71,10 @@ void main() {
     );
   }
 
-  void expectErrorRows(List<PlanetResult> rows) {
+  void expectErrorRows(List<BodyResult> rows) {
     for (final r in rows) {
-      expect(r.errorMessage, isNotNull, reason: 'body ${r.body}');
-      expect(r.longitude, isNaN, reason: 'body ${r.body}');
+      expect(r.position.errorMessage, isNotNull, reason: 'body ${r.body}');
+      expect(r.position.longitude, isNaN, reason: 'body ${r.body}');
     }
   }
 
@@ -84,7 +85,7 @@ void main() {
       ephePath: 'assets/ephe',
     );
     for (final r in rows) {
-      expect(r.errorMessage, isNull, reason: 'body ${r.body}');
+      expect(r.position.errorMessage, isNull, reason: 'body ${r.body}');
     }
   });
 
@@ -122,7 +123,7 @@ void main() {
   test('JPL with no file chosen errors, never answers', () {
     final empty = Directory.systemTemp.createTempSync('no_jpl_');
     addTearDown(() => empty.deleteSync(recursive: true));
-    List<PlanetResult> run() =>
+    List<BodyResult> run() =>
         planetsFor(EpheSource.jpl, _jdCovered, ephePath: empty.path);
     try {
       expectErrorRows(run());

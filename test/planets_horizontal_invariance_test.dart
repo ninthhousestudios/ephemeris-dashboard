@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swisseph_rs/swisseph_rs.dart' as rs;
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/calculation/flag_masks.dart';
 import 'package:swe_dashboard/core/calculation/moment.dart';
 import 'package:swe_dashboard/core/context_state.dart';
@@ -41,7 +42,7 @@ void main() {
   const geolon = -86.0086;
   final moment = Moment(ut: 2461041.5 + 0.75, deltaT: 0); // ~18:00 UT
 
-  PlanetResult sun(int iflag) => computePlanets(
+  BodyResult sun(int iflag) => computePlanets(
     eph: eph,
     moment: moment,
     iflag: iflag,
@@ -83,11 +84,11 @@ void main() {
   for (final entry in frameFlags.entries) {
     final mode = entry.key;
     test('$mode leaves az/alt and meridian distance unchanged', () {
-      final ecliptic = sun(seFlgSwiEph).horizontal;
+      final ecliptic = sun(seFlgSwiEph).position.horizontal;
       expect(ecliptic.hasValue, isTrue);
       expect(ecliptic.meridianDistance.isNaN, isFalse);
 
-      final other = sun(seFlgSwiEph | entry.value).horizontal;
+      final other = sun(seFlgSwiEph | entry.value).position.horizontal;
       expect(other.hasValue, isTrue, reason: '$mode produced no frame');
       expect(
         other.azimuth,

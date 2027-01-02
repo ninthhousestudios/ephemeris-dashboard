@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/body_selection.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/calculation/moment.dart';
@@ -90,7 +91,7 @@ final List<_Tab> _tabs = [
     series: (c) => [
       for (final (_, o) in c.read(planetsSeriesProvider))
         planetsToExportRows(
-          (o as CalcOk<List<PlanetResult>>).value,
+          (o as CalcOk<List<BodyResult>>).value,
           DisplayFormat.dms,
         ),
     ],
@@ -119,7 +120,7 @@ final List<_Tab> _tabs = [
     series: (c) => [
       for (final (_, o) in c.read(otherBodiesSeriesProvider))
         otherBodiesToExportRows(
-          (o as CalcOk<List<OtherBodyResult>>).value,
+          (o as CalcOk<List<BodyResult>>).value,
           DisplayFormat.dms,
         ),
     ],

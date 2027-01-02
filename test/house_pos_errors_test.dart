@@ -92,8 +92,9 @@ List<ExportRow> _otherBodies(Ephemeris eph) => otherBodiesToExportRows(
 List<ExportRow> _stars(Ephemeris eph) => starToExportRows(
   computeStars(
     eph: eph,
-    jdUt: _moment.ut,
+    moment: _moment,
     iflag: seFlgSwiEph,
+    origin: Origin.geocentric,
     searchTerms: const ['Aldebaran'],
     getMagnitude: (_) => 1,
     includeHousePos: true,

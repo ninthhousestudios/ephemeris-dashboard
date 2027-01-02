@@ -8,8 +8,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 
+import '../../core/calculation/body_position.dart';
 import '../../core/calculation/calc_outcome.dart';
-import '../../core/calculation/flag_masks.dart';
 import '../../core/calculation/horizontal_coords.dart';
 import '../../core/calculation/house_pos.dart';
 import '../../core/calculation/moment.dart';
@@ -113,54 +113,14 @@ class StarResult {
   const StarResult({
     required this.searchTerm,
     required this.resolvedName,
-    required this.longitude,
-    required this.latitude,
-    required this.distance,
-    required this.speedLon,
-    required this.speedLat,
-    required this.speedDist,
     required this.magnitude,
-    required this.returnFlag,
-    this.rascension = double.nan,
-    this.declination = double.nan,
-    this.horizontal = HorizontalCoords.nan,
-    this.housePos = double.nan,
-    this.houseRequested = false,
-    this.houseError,
-    this.errorMessage,
+    required this.position,
   });
 
   final String searchTerm;
   final String resolvedName;
-  final double longitude;
-  final double latitude;
-  final double distance;
-  final double speedLon;
-  final double speedLat;
-  final double speedDist;
   final double magnitude;
-  final int returnFlag;
-  final double rascension;
-  final double declination;
-
-  /// Position in the observer's horizontal frame (azimuth, altitude, zenith,
-  /// meridian distance). [HorizontalCoords.nan] for helio/barycentric origins
-  /// or when the card toggle is off (swe-dashboard/69).
-  final HorizontalCoords horizontal;
-
-  /// Raw `swe_house_pos` value (swetest `j`), NaN when not requested or the star
-  /// could not be resolved. See [houseNumberOf], [housePositionDegrees].
-  final double housePos;
-
-  /// Whether house position was requested. True with a NaN [housePos] means the
-  /// star could not be placed (`—`) or, with a [houseError], that the
-  /// calculation failed.
-  final bool houseRequested;
-
-  /// Why [housePos] could not be computed; null when it was, and when the body
-  /// simply has no place in the house system.
-  final String? houseError;
-  final String? errorMessage;
+  final BodyPosition position;
 }
 
 /// Whether the Stars card view shows each star's house position
@@ -184,23 +144,16 @@ final starsShowHorizontalProvider = persistedState<bool>(
 /// Pure compute: resolve a fixed star by name, with Bayer-prefix retry.
 /// Returns null when the search term doesn't match any star (not an error).
 StarResult? computeStar({
-  required Ephemeris eph,
-  required double jdUt,
-  required int iflag,
+  required BodyPositions positions,
   required String searchTerm,
   required double Function(String) getMagnitude,
-  HousePlacer? houses,
-  bool doHorizontal = false,
-  double geolon = 0,
-  double geolat = 0,
-  double geoalt = 0,
-  double? gmstHours,
 }) {
   final term = searchTerm.trim();
   if (term.isEmpty) return null;
 
-  final flags = iflag | seFlgSpeed;
-  var r = eph.fixstar2Ut(term, jdUt, flags);
+  FixstarResult lookup(String name, int flag) =>
+      positions.eph.fixstar2Ut(name, positions.moment.ut, flag);
+  var r = lookup(term, positions.positionFlag);
 
   // swisseph silently returns the first star (Aldebaran) when a search
   // doesn't match. Detect this by checking if the resolved name contains
@@ -216,7 +169,7 @@ StarResult? computeStar({
   if (!nameMatches(r.starName)) {
     if (!term.startsWith(',')) {
       try {
-        r = eph.fixstar2Ut(',$term', jdUt, flags);
+        r = lookup(',$term', positions.positionFlag);
       } on SweException {
         return null;
       }
@@ -236,170 +189,73 @@ StarResult? computeStar({
     magnitude = double.nan;
   }
 
-  var ra = double.nan;
-  var dec = double.nan;
-  try {
-    final eq = eph.fixstar2Ut(
-      resolvedTerm,
-      jdUt,
-      (iflag | seFlgEquatorial) & ~seFlgXyz,
-    );
-    ra = eq.longitude;
-    dec = eq.latitude;
-  } catch (_) {
-    // equatorial calc failed — leave NaN
-  }
-
-  var horizontal = HorizontalCoords.nan;
-  if (doHorizontal) {
-    double eclLon = r.longitude, eclLat = r.latitude, eclDist = r.distance;
-    if (!isFrameOfDate(iflag)) {
-      try {
-        // Dedicated tropical ecliptic-of-date lookup — the horizontal
-        // transform needs tropical ecliptic lon/lat of date, which a
-        // sidereal/XYZ/equatorial/J2000 config won't return (equatorial would
-        // hand SE_ECL2HOR raw RA/Dec).
-        final trop = eph.fixstar2Ut(resolvedTerm, jdUt, frameOfDateFlag(iflag));
-        eclLon = trop.longitude;
-        eclLat = trop.latitude;
-        eclDist = trop.distance;
-      } catch (_) {
-        eclLon = eclLat = eclDist = double.nan;
-      }
-    }
-    horizontal = horizontalCoordsOf(
-      eph,
-      jdUt: jdUt,
-      geolon: geolon,
-      geolat: geolat,
-      geoalt: geoalt,
-      eclLon: eclLon,
-      eclLat: eclLat,
-      eclDist: eclDist,
-      ra: meridianRaOf(
-        iflag: iflag,
-        displayRa: ra,
-        raAt: (flag) => eph.fixstar2Ut(resolvedTerm, jdUt, flag).longitude,
-      ),
-      gmstHours: gmstHours,
-    );
-  }
-
-  // Dedicated lookup: `r` is in the Context's own frame and representation,
-  // which house position cannot use.
-  final placement = houses?.place((flag) {
-    final pos = eph.fixstar2Ut(resolvedTerm, jdUt, flag);
-    return (pos.longitude, pos.latitude);
-  });
-
   return StarResult(
     searchTerm: term,
     resolvedName: r.starName,
-    longitude: r.longitude,
-    latitude: r.latitude,
-    distance: r.distance,
-    speedLon: r.longitudeSpeed,
-    speedLat: r.latitudeSpeed,
-    speedDist: r.distanceSpeed,
     magnitude: magnitude,
-    returnFlag: r.returnFlag,
-    rascension: ra,
-    declination: dec,
-    horizontal: horizontal,
-    housePos: placement?.housePos ?? double.nan,
-    houseError: placement?.error,
-    houseRequested: houses != null,
+    position: positions.at(
+      (flag) => _asCalcResult(lookup(resolvedTerm, flag)),
+      known: _asCalcResult(r),
+    ),
   );
 }
+
+CalcResult _asCalcResult(FixstarResult r) => CalcResult(
+  longitude: r.longitude,
+  latitude: r.latitude,
+  distance: r.distance,
+  longitudeSpeed: r.longitudeSpeed,
+  latitudeSpeed: r.latitudeSpeed,
+  distanceSpeed: r.distanceSpeed,
+  returnFlag: r.returnFlag,
+);
 
 /// Pure compute step: resolves each selected star, capturing per-star
 /// lookup failures (no match or SweException) as an `errorMessage` instead
 /// of failing the whole batch.
 List<StarResult> computeStars({
   required Ephemeris eph,
-  required double jdUt,
+  required Moment moment,
   required int iflag,
   required List<String> searchTerms,
   required double Function(String) getMagnitude,
-  Origin origin = Origin.geocentric,
+  required Origin origin,
   double geolon = 0,
   double geolat = 0,
   double geoalt = 0,
   bool includeHorizontal = false,
   bool includeHousePos = false,
-  int hsys = 0x50,
+  int hsys = hsysPlacidus,
 }) {
-  // Horizontal coordinates are a geocentric-observer quantity: only the
-  // geo/topocentric origins. GMST is per-Moment, reused for every star.
-  final doHorizontal = includeHorizontal && origin.hasHorizon;
-  double? gmstHours;
-  if (doHorizontal) {
-    try {
-      gmstHours = eph.sidTime(jdUt);
-    } catch (_) {
-      // Null GMST is a documented input to horizontalCoordsOf: az/alt still
-      // compute, only the meridian distance goes NaN (shown as `—`).
-    }
-  }
-
-  // House position is a geocentric-observer quantity too. Its inputs (ARMC +
-  // obliquity) are computed once per Moment, reused for every star.
-  final houses = includeHousePos && origin.hasHorizon
-      ? HousePlacer(
-          eph,
-          jdUt: jdUt,
-          lat: geolat,
-          lon: geolon,
-          hsys: hsys,
-          iflag: iflag,
-        )
-      : null;
+  final positions = BodyPositions(
+    eph,
+    moment: moment,
+    iflag: iflag,
+    origin: origin,
+    geolon: geolon,
+    geolat: geolat,
+    geoalt: geoalt,
+    includeHorizontal: includeHorizontal,
+    includeHousePos: includeHousePos,
+    hsys: hsys,
+  );
+  StarResult failed(String term, String message) => StarResult(
+    searchTerm: term,
+    resolvedName: term,
+    magnitude: double.nan,
+    position: positions.failed(message),
+  );
 
   return searchTerms.map((term) {
     try {
-      final result = computeStar(
-        eph: eph,
-        jdUt: jdUt,
-        iflag: iflag,
-        searchTerm: term,
-        getMagnitude: getMagnitude,
-        houses: houses,
-        doHorizontal: doHorizontal,
-        geolon: geolon,
-        geolat: geolat,
-        geoalt: geoalt,
-        gmstHours: gmstHours,
-      );
-      if (result != null) return result;
-      return StarResult(
-        searchTerm: term,
-        resolvedName: term,
-        longitude: double.nan,
-        latitude: double.nan,
-        distance: double.nan,
-        speedLon: double.nan,
-        speedLat: double.nan,
-        speedDist: double.nan,
-        magnitude: double.nan,
-        returnFlag: -1,
-        houseRequested: houses != null,
-        errorMessage: 'Star not found — check the name or catalog number',
-      );
+      return computeStar(
+            positions: positions,
+            searchTerm: term,
+            getMagnitude: getMagnitude,
+          ) ??
+          failed(term, 'Star not found — check the name or catalog number');
     } on SweException catch (e) {
-      return StarResult(
-        searchTerm: term,
-        resolvedName: term,
-        longitude: double.nan,
-        latitude: double.nan,
-        distance: double.nan,
-        speedLon: double.nan,
-        speedLat: double.nan,
-        speedDist: double.nan,
-        magnitude: double.nan,
-        returnFlag: -1,
-        houseRequested: houses != null,
-        errorMessage: e.message,
-      );
+      return failed(term, e.message);
     }
   }).toList();
 }
@@ -424,7 +280,7 @@ List<StarResult> Function(Ephemeris, Moment) _starsCompute(Ref ref) {
 
   return (eph, moment) => computeStars(
     eph: eph,
-    jdUt: moment.ut,
+    moment: moment,
     iflag: flags.iflag,
     searchTerms: searchTerms,
     getMagnitude: (star) => swe.fixstar2Mag(star).magnitude,
@@ -467,21 +323,22 @@ List<ExportRow> starToExportRows(
 }) {
   final lbl = coordLabels(coordValue);
   return results.map((result) {
+    final p = result.position;
     return ExportRow(
       header: result.resolvedName,
       // Mirror the card view: a star that failed to resolve at this step shows
       // its error string, not quantities formatted from NaN fields.
-      fields: result.errorMessage != null
-          ? [('Error', result.errorMessage!)]
+      fields: p.errorMessage != null
+          ? [('Error', p.errorMessage!)]
           : [
               (
                 lbl.c1,
                 isXyz
-                    ? formatAu(result.longitude, fmt)
-                    : formatAngle(result.longitude, fmt),
+                    ? formatAu(p.longitude, fmt)
+                    : formatAngle(p.longitude, fmt),
               ),
               ?inSignField(
-                result.longitude,
+                p.longitude,
                 coordValue,
                 scheme,
                 signSet,
@@ -491,28 +348,28 @@ List<ExportRow> starToExportRows(
               (
                 lbl.c2,
                 isXyz
-                    ? formatAu(result.latitude, fmt)
-                    : formatAngle(result.latitude, fmt),
+                    ? formatAu(p.latitude, fmt)
+                    : formatAngle(p.latitude, fmt),
               ),
               (
                 lbl.c3,
                 isXyz
-                    ? formatAu(result.distance, fmt)
-                    : formatDistance(result.distance, fmt),
+                    ? formatAu(p.distance, fmt)
+                    : formatDistance(p.distance, fmt),
               ),
               if (isXyz)
                 (
                   'Distance',
                   formatEuclidean(
-                    result.longitude,
-                    result.latitude,
-                    result.distance,
+                    p.longitude,
+                    p.latitude,
+                    p.distance,
                     fmt,
                     lightYears: true,
                   ),
                 ),
-              ('Dist (ly)', formatDistanceLy(result.distance, fmt)),
-              ('Dist (km)', formatDistanceKm(result.distance, fmt)),
+              ('Dist (ly)', formatDistanceLy(p.distance, fmt)),
+              ('Dist (km)', formatDistanceKm(p.distance, fmt)),
               (
                 'Magnitude',
                 result.magnitude.isNaN
@@ -520,41 +377,31 @@ List<ExportRow> starToExportRows(
                     : result.magnitude.toStringAsFixed(2),
               ),
               if (!isXyz) ...[
-                (
-                  'U ecl',
-                  formatUnitVector(result.longitude, result.latitude, fmt),
-                ),
-                if (!result.rascension.isNaN)
-                  (
-                    'U equ',
-                    formatUnitVector(
-                      result.rascension,
-                      result.declination,
-                      fmt,
-                    ),
-                  ),
+                ('U ecl', formatUnitVector(p.longitude, p.latitude, fmt)),
+                if (!p.rascension.isNaN)
+                  ('U equ', formatUnitVector(p.rascension, p.declination, fmt)),
               ],
               (
                 lbl.sc1,
                 isXyz
-                    ? formatAuSpeed(result.speedLon, fmt)
-                    : formatSpeed(result.speedLon, fmt),
+                    ? formatAuSpeed(p.speedLon, fmt)
+                    : formatSpeed(p.speedLon, fmt),
               ),
               (
                 lbl.sc2,
                 isXyz
-                    ? formatAuSpeed(result.speedLat, fmt)
-                    : formatSpeed(result.speedLat, fmt),
+                    ? formatAuSpeed(p.speedLat, fmt)
+                    : formatSpeed(p.speedLat, fmt),
               ),
               (
                 lbl.sc3,
                 isXyz
-                    ? formatAuSpeed(result.speedDist, fmt)
-                    : formatSpeed(result.speedDist, fmt),
+                    ? formatAuSpeed(p.speedDist, fmt)
+                    : formatSpeed(p.speedDist, fmt),
               ),
-              ...horizontalExportRows(result.horizontal, fmt),
-              if (result.houseRequested)
-                ...houseExportRows(result.housePos, result.houseError, fmt),
+              ...horizontalExportRows(p.horizontal, fmt),
+              if (p.houseRequested)
+                ...houseExportRows(p.housePos, p.houseError, fmt),
             ],
     );
   }).toList();

@@ -38,10 +38,10 @@ void main() {
       );
 
       expect(results, hasLength(2));
-      expect(results[0].longitude, 0.0);
-      expect(results[1].longitude, seMoon * 30.0);
+      expect(results[0].position.longitude, 0.0);
+      expect(results[1].position.longitude, seMoon * 30.0);
       expect(results[0].bodyName, 'Body $seSun');
-      expect(results[0].errorMessage, isNull);
+      expect(results[0].position.errorMessage, isNull);
     });
 
     test('per-body SweException captured as errorMessage', () {
@@ -66,9 +66,9 @@ void main() {
       );
 
       expect(results, hasLength(2));
-      expect(results[0].errorMessage, isNull);
-      expect(results[1].errorMessage, isNotNull);
-      expect(results[1].longitude, isNaN);
+      expect(results[0].position.errorMessage, isNull);
+      expect(results[1].position.errorMessage, isNotNull);
+      expect(results[1].position.longitude, isNaN);
     });
 
     test('errored body exports a single Error field, not NaN quantities', () {
@@ -152,15 +152,15 @@ void main() {
 
       final sun = results.firstWhere((r) => r.body == seSun);
       final earth = results.firstWhere((r) => r.body == seEarth);
-      expect(earth.errorMessage, isNull);
-      expect(earth.longitude, closeTo(280.0, 1e-9)); // 100 + 180
-      expect(earth.latitude, closeTo(-2.0, 1e-9)); // latitude negated
-      expect(earth.distance, closeTo(0.98, 1e-9)); // same distance
-      expect(earth.speedLat, closeTo(-0.1, 1e-9)); // lat speed negated
-      expect(earth.rascension, closeTo(280.0, 1e-9)); // RA + 180
-      expect(earth.declination, closeTo(-2.0, 1e-9));
+      expect(earth.position.errorMessage, isNull);
+      expect(earth.position.longitude, closeTo(280.0, 1e-9)); // 100 + 180
+      expect(earth.position.latitude, closeTo(-2.0, 1e-9)); // latitude negated
+      expect(earth.position.distance, closeTo(0.98, 1e-9)); // same distance
+      expect(earth.position.speedLat, closeTo(-0.1, 1e-9)); // lat speed negated
+      expect(earth.position.rascension, closeTo(280.0, 1e-9)); // RA + 180
+      expect(earth.position.declination, closeTo(-2.0, 1e-9));
       // The Sun itself is untouched by the transform.
-      expect(sun.longitude, closeTo(100.0, 1e-9));
+      expect(sun.position.longitude, closeTo(100.0, 1e-9));
     });
 
     test('anti-Sun Earth longitude wraps past 360°', () {
@@ -188,7 +188,10 @@ void main() {
         earthAsAntiSun: true,
       );
 
-      expect(results.single.longitude, closeTo(120.0, 1e-9)); // 300+180-360
+      expect(
+        results.single.position.longitude,
+        closeTo(120.0, 1e-9),
+      ); // 300+180-360
     });
 
     test('earthAsAntiSun off: geocentric Earth takes the normal calc path', () {
@@ -208,7 +211,7 @@ void main() {
       );
 
       // No antipode: the fake's plain per-body result flows through unchanged.
-      expect(results.single.longitude, closeTo(seEarth * 30.0, 1e-9));
+      expect(results.single.position.longitude, closeTo(seEarth * 30.0, 1e-9));
     });
 
     test('includes Earth only when explicitly selected', () {

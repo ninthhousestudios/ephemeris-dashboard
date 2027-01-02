@@ -209,13 +209,14 @@ class _StarsTabState extends ConsumerState<StarsTab> {
   }
 
   Widget _buildCard(StarResult r, DisplayFormat fmt) {
+    final p = r.position;
     final flags = ref.watch(flagBarProvider);
     final isXyz = flags.isXyz;
     final lbl = coordLabels(flags.coordValue);
     final showHorizontal = ref.watch(starsShowHorizontalProvider);
     final signs = ref.watch(resolvedSignNamesProvider);
     final signField = inSignField(
-      r.longitude,
+      p.longitude,
       flags.coordValue,
       signs.scheme,
       signs.set,
@@ -226,23 +227,23 @@ class _StarsTabState extends ConsumerState<StarsTab> {
     return ResultCard(
       title: r.resolvedName,
       subtitle: 'fixstar2Ut("${r.searchTerm}")',
-      flagHex: '0x${r.returnFlag.toRadixString(16).toUpperCase()}',
-      fields: r.errorMessage != null
-          ? [ResultField(label: 'Error', value: r.errorMessage!)]
+      flagHex: '0x${p.returnFlag.toRadixString(16).toUpperCase()}',
+      fields: p.errorMessage != null
+          ? [ResultField(label: 'Error', value: p.errorMessage!)]
           : [
               ResultField(
                 label: lbl.c1,
                 value: isXyz
-                    ? formatAu(r.longitude, fmt)
-                    : formatAngle(r.longitude, fmt),
-                rawValue: r.longitude,
+                    ? formatAu(p.longitude, fmt)
+                    : formatAngle(p.longitude, fmt),
+                rawValue: p.longitude,
               ),
               if (signField != null)
                 ResultField(
                   label: signField.$1,
                   value: signField.$2,
                   rawValue: inSignLongitudeFor(
-                    r.longitude,
+                    p.longitude,
                     signs.scheme,
                     signs.binning,
                   ),
@@ -250,31 +251,31 @@ class _StarsTabState extends ConsumerState<StarsTab> {
               ResultField(
                 label: lbl.c2,
                 value: isXyz
-                    ? formatAu(r.latitude, fmt)
-                    : formatAngle(r.latitude, fmt),
-                rawValue: r.latitude,
+                    ? formatAu(p.latitude, fmt)
+                    : formatAngle(p.latitude, fmt),
+                rawValue: p.latitude,
               ),
               ResultField(
                 label: lbl.c3,
                 value: isXyz
-                    ? formatAu(r.distance, fmt)
-                    : formatDistance(r.distance, fmt),
-                rawValue: r.distance,
+                    ? formatAu(p.distance, fmt)
+                    : formatDistance(p.distance, fmt),
+                rawValue: p.distance,
               ),
               if (isXyz)
                 ResultField(
                   label: 'Distance',
                   value: formatEuclidean(
-                    r.longitude,
-                    r.latitude,
-                    r.distance,
+                    p.longitude,
+                    p.latitude,
+                    p.distance,
                     fmt,
                     lightYears: true,
                   ),
                   rawValue: euclideanDistance(
-                    r.longitude,
-                    r.latitude,
-                    r.distance,
+                    p.longitude,
+                    p.latitude,
+                    p.distance,
                   ),
                 ),
               ResultField(
@@ -285,27 +286,27 @@ class _StarsTabState extends ConsumerState<StarsTab> {
               ResultField(
                 label: lbl.sc1,
                 value: isXyz
-                    ? formatAuSpeed(r.speedLon, fmt)
-                    : formatSpeed(r.speedLon, fmt),
-                rawValue: r.speedLon,
+                    ? formatAuSpeed(p.speedLon, fmt)
+                    : formatSpeed(p.speedLon, fmt),
+                rawValue: p.speedLon,
               ),
               ResultField(
                 label: lbl.sc2,
                 value: isXyz
-                    ? formatAuSpeed(r.speedLat, fmt)
-                    : formatSpeed(r.speedLat, fmt),
-                rawValue: r.speedLat,
+                    ? formatAuSpeed(p.speedLat, fmt)
+                    : formatSpeed(p.speedLat, fmt),
+                rawValue: p.speedLat,
               ),
               ResultField(
                 label: lbl.sc3,
                 value: isXyz
-                    ? formatAuSpeed(r.speedDist, fmt)
-                    : formatSpeed(r.speedDist, fmt),
-                rawValue: r.speedDist,
+                    ? formatAuSpeed(p.speedDist, fmt)
+                    : formatSpeed(p.speedDist, fmt),
+                rawValue: p.speedDist,
               ),
-              if (showHorizontal) ...horizontalResultFields(r.horizontal, fmt),
-              if (r.houseRequested)
-                ...houseResultFields(r.housePos, r.houseError, fmt),
+              if (showHorizontal) ...horizontalResultFields(p.horizontal, fmt),
+              if (p.houseRequested)
+                ...houseResultFields(p.housePos, p.houseError, fmt),
             ],
     );
   }

@@ -7,6 +7,7 @@ import '../../core/swe_constants.dart';
 
 import '../../core/body_catalog.dart';
 import '../../core/body_selection.dart';
+import '../../core/calculation/body_position.dart';
 import '../../core/calculation/calc_outcome.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../widgets/body_chips.dart';
@@ -156,7 +157,7 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
     final steps = ref.watch(planetsSeriesProvider);
     final signs = ref.watch(resolvedSignNamesProvider);
 
-    List<ExportRow> rows(List<PlanetResult> results) => planetsToExportRows(
+    List<ExportRow> rows(List<BodyResult> results) => planetsToExportRows(
       results,
       format,
       isXyz: flags.isXyz,
@@ -175,7 +176,7 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
         for (final (moment, outcome) in steps)
           if (outcome case CalcOk(:final value))
             for (final r in value)
-              if (r.errorMessage != null) (r.body, moment),
+              if (r.position.errorMessage != null) (r.body, moment),
       ],
     );
   }
@@ -185,10 +186,10 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
     final outcome = ref.watch(planetsResultsProvider);
     final results = switch (outcome) {
       CalcOk(:final value) => value,
-      CalcError() => const <PlanetResult>[],
+      CalcError() => const <BodyResult>[],
     };
 
-    return ResultCardGrid<PlanetResult>.outcome(
+    return ResultCardGrid<BodyResult>.outcome(
       outcome: outcome,
       emptyMessage: 'No bodies selected',
       cardOverlay: (i) => IconButton(
@@ -203,14 +204,15 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
     );
   }
 
-  Widget _buildCard(PlanetResult r, DisplayFormat format) {
+  Widget _buildCard(BodyResult r, DisplayFormat format) {
+    final p = r.position;
     final flags = ref.watch(flagBarProvider);
     final isXyz = flags.isXyz;
     final lbl = coordLabels(flags.coordValue);
     final showHorizontal = ref.watch(planetsShowHorizontalProvider);
     final signs = ref.watch(resolvedSignNamesProvider);
     final signField = inSignField(
-      r.longitude,
+      p.longitude,
       flags.coordValue,
       signs.scheme,
       signs.set,
@@ -221,24 +223,24 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
     return ResultCard(
       title: r.bodyName,
       subtitle: 'calcUt(${r.body})',
-      flagHex: '0x${r.returnFlag.toRadixString(16).toUpperCase()}',
-      footer: r.errorMessage != null ? BodyFileDownload(body: r.body) : null,
-      fields: r.errorMessage != null
-          ? [ResultField(label: 'Error', value: r.errorMessage!)]
+      flagHex: '0x${p.returnFlag.toRadixString(16).toUpperCase()}',
+      footer: p.errorMessage != null ? BodyFileDownload(body: r.body) : null,
+      fields: p.errorMessage != null
+          ? [ResultField(label: 'Error', value: p.errorMessage!)]
           : [
               ResultField(
                 label: lbl.c1,
                 value: isXyz
-                    ? formatAu(r.longitude, format)
-                    : formatAngle(r.longitude, format),
-                rawValue: r.longitude,
+                    ? formatAu(p.longitude, format)
+                    : formatAngle(p.longitude, format),
+                rawValue: p.longitude,
               ),
               if (signField != null)
                 ResultField(
                   label: signField.$1,
                   value: signField.$2,
                   rawValue: inSignLongitudeFor(
-                    r.longitude,
+                    p.longitude,
                     signs.scheme,
                     signs.binning,
                   ),
@@ -246,57 +248,57 @@ class _PlanetsTabState extends ConsumerState<PlanetsTab> {
               ResultField(
                 label: lbl.c2,
                 value: isXyz
-                    ? formatAu(r.latitude, format)
-                    : formatAngle(r.latitude, format),
-                rawValue: r.latitude,
+                    ? formatAu(p.latitude, format)
+                    : formatAngle(p.latitude, format),
+                rawValue: p.latitude,
               ),
               ResultField(
                 label: lbl.c3,
                 value: isXyz
-                    ? formatAu(r.distance, format)
-                    : formatDistance(r.distance, format),
-                rawValue: r.distance,
+                    ? formatAu(p.distance, format)
+                    : formatDistance(p.distance, format),
+                rawValue: p.distance,
               ),
               if (isXyz)
                 ResultField(
                   label: 'Distance',
                   value: formatEuclidean(
-                    r.longitude,
-                    r.latitude,
-                    r.distance,
+                    p.longitude,
+                    p.latitude,
+                    p.distance,
                     format,
                   ),
                   rawValue: euclideanDistance(
-                    r.longitude,
-                    r.latitude,
-                    r.distance,
+                    p.longitude,
+                    p.latitude,
+                    p.distance,
                   ),
                 ),
               ResultField(
                 label: lbl.sc1,
                 value: isXyz
-                    ? formatAuSpeed(r.speedLon, format)
-                    : formatSpeed(r.speedLon, format),
-                rawValue: r.speedLon,
+                    ? formatAuSpeed(p.speedLon, format)
+                    : formatSpeed(p.speedLon, format),
+                rawValue: p.speedLon,
               ),
               ResultField(
                 label: lbl.sc2,
                 value: isXyz
-                    ? formatAuSpeed(r.speedLat, format)
-                    : formatSpeed(r.speedLat, format),
-                rawValue: r.speedLat,
+                    ? formatAuSpeed(p.speedLat, format)
+                    : formatSpeed(p.speedLat, format),
+                rawValue: p.speedLat,
               ),
               ResultField(
                 label: lbl.sc3,
                 value: isXyz
-                    ? formatAuSpeed(r.speedDist, format)
-                    : formatSpeed(r.speedDist, format),
-                rawValue: r.speedDist,
+                    ? formatAuSpeed(p.speedDist, format)
+                    : formatSpeed(p.speedDist, format),
+                rawValue: p.speedDist,
               ),
               if (showHorizontal)
-                ...horizontalResultFields(r.horizontal, format),
-              if (r.houseRequested)
-                ...houseResultFields(r.housePos, r.houseError, format),
+                ...horizontalResultFields(p.horizontal, format),
+              if (p.houseRequested)
+                ...houseResultFields(p.housePos, p.houseError, format),
             ],
     );
   }
@@ -320,7 +322,7 @@ class PlanetsFormatTrailing extends ConsumerWidget {
     final outcome = ref.watch(planetsResultsProvider);
     final results = switch (outcome) {
       CalcOk(value: final v) => v,
-      CalcError() => const <PlanetResult>[],
+      CalcError() => const <BodyResult>[],
     };
     final jd = ref.watch(contextBarProvider).jdUt;
     return Row(

@@ -103,15 +103,15 @@ void main() {
         expect(planets, hasLength(_planets.length));
         for (final r in planets) {
           expect(
-            r.housePos,
+            r.position.housePos,
             closeTo(_planets[r.body], _tol),
             reason: r.bodyName,
           );
         }
         final other = _value(container.read(otherBodiesResultsProvider));
-        expect(other.single.housePos, closeTo(_chiron, _tol));
+        expect(other.single.position.housePos, closeTo(_chiron, _tol));
         final star = _value(container.read(starResultProvider));
-        expect(star.single.housePos, closeTo(_aldebaran, _tol));
+        expect(star.single.position.housePos, closeTo(_aldebaran, _tol));
       });
     }
   }

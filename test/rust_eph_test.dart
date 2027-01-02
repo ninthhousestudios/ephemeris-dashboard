@@ -6,6 +6,9 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swisseph_rs/swisseph_rs.dart' as rs;
+import 'package:swe_dashboard/core/calculation/body_position.dart';
+import 'package:swe_dashboard/core/calculation/moment.dart';
+import 'package:swe_dashboard/core/context_state.dart';
 import 'package:swe_dashboard/core/ephemeris/result_types.dart';
 import 'package:swe_dashboard/core/ephemeris/rust_eph.dart';
 import 'package:swe_dashboard/tabs/stars/stars_provider.dart';
@@ -488,13 +491,14 @@ void main() {
     test('Stars tab: free-text 62 Sgr errors instead of showing 80 UMa', () {
       final results = computeStars(
         eph: rust,
-        jdUt: jd,
+        moment: Moment.fromUt(jd, rust),
         iflag: 0,
+        origin: Origin.geocentric,
         searchTerms: const ['62 Sgr'],
         getMagnitude: (_) => 0,
       );
-      expect(results.single.errorMessage, contains(',62Sgr'));
-      expect(results.single.longitude, isNaN);
+      expect(results.single.position.errorMessage, contains(',62Sgr'));
+      expect(results.single.position.longitude, isNaN);
     });
 
     test('Stars tab: a digit-led trad name is re-looked-up by nomen', () {
@@ -502,9 +506,15 @@ void main() {
       // re-lookups must use ,14And, not '14And' (a line number).
       final magTerms = <String>[];
       final r = computeStar(
-        eph: rust,
-        jdUt: jd,
-        iflag: 0,
+        positions: BodyPositions(
+          rust,
+          moment: Moment.fromUt(jd, rust),
+          iflag: 0,
+          origin: Origin.geocentric,
+          geolon: 0,
+          geolat: 0,
+          geoalt: 0,
+        ),
         searchTerm: ',14And',
         getMagnitude: (t) {
           magTerms.add(t);
@@ -514,7 +524,7 @@ void main() {
       expect(r, isNotNull);
       expect(magTerms, [',14And']);
       final eq = rust.fixstar2Ut(',14And', jd, 2048); // seFlgEquatorial
-      expect(r!.rascension, closeTo(eq.longitude, 1e-9));
+      expect(r!.position.rascension, closeTo(eq.longitude, 1e-9));
     });
   });
 

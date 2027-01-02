@@ -96,7 +96,7 @@ void main() {
 
   Map<int, double> planets() {
     final results = _value(container.read(planetsResultsProvider));
-    return {for (final r in results) r.body: r.housePos};
+    return {for (final r in results) r.body: r.position.housePos};
   }
 
   double houseFrom(double lon, double first) => (lon - first) % 360 / 30 + 1;
@@ -219,11 +219,14 @@ void main() {
     sidereal();
     final other = _value(container.read(otherBodiesResultsProvider)).single;
     expect(
-      other.housePos,
-      closeTo(houseFrom(other.longitude, _firstCusp), 1e-6),
+      other.position.housePos,
+      closeTo(houseFrom(other.position.longitude, _firstCusp), 1e-6),
     );
     final star = _value(container.read(starResultProvider)).single;
-    expect(star.housePos, closeTo(houseFrom(star.longitude, _firstCusp), 1e-6));
+    expect(
+      star.position.housePos,
+      closeTo(houseFrom(star.position.longitude, _firstCusp), 1e-6),
+    );
   });
 
   test('the series and the export give the sidereal house', () {

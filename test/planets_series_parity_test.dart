@@ -25,6 +25,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swisseph_rs/swisseph_rs.dart' as rs;
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/calculation/moment.dart';
 import 'package:swe_dashboard/core/calculation/run_tab_calc.dart';
@@ -141,7 +142,7 @@ void main() {
 
   /// The series exactly as the Planets tab computes it, minus Riverpod:
   /// `computeSeries` over the tab's own `computePlanets`.
-  List<(Moment, CalcOutcome<List<PlanetResult>>)> series({
+  List<(Moment, CalcOutcome<List<BodyResult>>)> series({
     double startUt = _jd20260101,
     double stepValue = 1,
     StepUnit stepUnit = StepUnit.days,
@@ -173,7 +174,7 @@ void main() {
     );
   }
 
-  List<PlanetResult> ok((Moment, CalcOutcome<List<PlanetResult>>) step) =>
+  List<BodyResult> ok((Moment, CalcOutcome<List<BodyResult>>) step) =>
       switch (step.$2) {
         CalcOk(value: final v) => v,
         CalcError(message: final m) => fail('step failed: $m'),
@@ -192,30 +193,34 @@ void main() {
         final expected = _swetestDaily[i][b];
         final r = results[b];
         final where = 'step $i body ${_bodies[b]}';
-        expect(r.errorMessage, isNull, reason: where);
+        expect(r.position.errorMessage, isNull, reason: where);
         expect(
-          r.longitude,
+          r.position.longitude,
           closeTo(expected[0], _degTol),
           reason: '$where lon',
         );
-        expect(r.latitude, closeTo(expected[1], _degTol), reason: '$where lat');
         expect(
-          r.distance,
+          r.position.latitude,
+          closeTo(expected[1], _degTol),
+          reason: '$where lat',
+        );
+        expect(
+          r.position.distance,
           closeTo(expected[2], _distTol),
           reason: '$where dist',
         );
         expect(
-          r.speedLon,
+          r.position.speedLon,
           closeTo(expected[3], _degTol),
           reason: '$where lon speed',
         );
         expect(
-          r.speedLat,
+          r.position.speedLat,
           closeTo(expected[4], _degTol),
           reason: '$where lat speed',
         );
         expect(
-          r.speedDist,
+          r.position.speedDist,
           closeTo(expected[5], _distSpeedTol),
           reason: '$where dist speed',
         );
@@ -236,22 +241,34 @@ void main() {
       final stepped = ok(steps[i]);
       for (var b = 0; b < _bodies.length; b++) {
         final where = 'step $i body ${_bodies[b]}';
-        expect(stepped[b].longitude, direct[b].longitude, reason: '$where lon');
-        expect(stepped[b].latitude, direct[b].latitude, reason: '$where lat');
-        expect(stepped[b].distance, direct[b].distance, reason: '$where dist');
         expect(
-          stepped[b].speedLon,
-          direct[b].speedLon,
+          stepped[b].position.longitude,
+          direct[b].position.longitude,
+          reason: '$where lon',
+        );
+        expect(
+          stepped[b].position.latitude,
+          direct[b].position.latitude,
+          reason: '$where lat',
+        );
+        expect(
+          stepped[b].position.distance,
+          direct[b].position.distance,
+          reason: '$where dist',
+        );
+        expect(
+          stepped[b].position.speedLon,
+          direct[b].position.speedLon,
           reason: '$where lon speed',
         );
         expect(
-          stepped[b].speedLat,
-          direct[b].speedLat,
+          stepped[b].position.speedLat,
+          direct[b].position.speedLat,
           reason: '$where lat speed',
         );
         expect(
-          stepped[b].speedDist,
-          direct[b].speedDist,
+          stepped[b].position.speedDist,
+          direct[b].position.speedDist,
           reason: '$where dist speed',
         );
       }
@@ -266,32 +283,32 @@ void main() {
       final sun = ok(steps[i]).single;
       final expected = _swetestSunBackward[i];
       expect(
-        sun.longitude,
+        sun.position.longitude,
         closeTo(expected[0], _degTol),
         reason: 'step $i lon',
       );
       expect(
-        sun.latitude,
+        sun.position.latitude,
         closeTo(expected[1], _degTol),
         reason: 'step $i lat',
       );
       expect(
-        sun.distance,
+        sun.position.distance,
         closeTo(expected[2], _distTol),
         reason: 'step $i dist',
       );
       expect(
-        sun.speedLon,
+        sun.position.speedLon,
         closeTo(expected[3], _degTol),
         reason: 'step $i lon speed',
       );
       expect(
-        sun.speedLat,
+        sun.position.speedLat,
         closeTo(expected[4], _degTol),
         reason: 'step $i lat speed',
       );
       expect(
-        sun.speedDist,
+        sun.position.speedDist,
         closeTo(expected[5], _distSpeedTol),
         reason: 'step $i dist speed',
       );
@@ -310,7 +327,7 @@ void main() {
       final (expectedJd, expectedLon) = _swetestSunMonthly[i];
       expect(steps[i].$1.ut, closeTo(expectedJd, 1e-9), reason: 'step $i JD');
       expect(
-        ok(steps[i]).single.longitude,
+        ok(steps[i]).single.position.longitude,
         closeTo(expectedLon, _degTol),
         reason: 'step $i lon',
       );

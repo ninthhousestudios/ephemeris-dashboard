@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/asteroids/asteroid_pack.dart';
 import 'package:swe_dashboard/core/asteroids/asteroid_pack_provider.dart';
 import 'package:swe_dashboard/core/body_selection.dart';
@@ -28,30 +29,34 @@ final _pack = AsteroidPack.parse(
 );
 
 /// Danaë, whose file is not installed.
-const _danae = OtherBodyResult(
+const _danae = BodyResult(
   body: 10061,
   bodyName: 'Danaë',
-  longitude: 0,
-  latitude: 0,
-  distance: 0,
-  speedLon: 0,
-  speedLat: 0,
-  speedDist: 0,
-  returnFlag: 0,
-  errorMessage: 'se00061s.se1 not found',
+  position: BodyPosition(
+    longitude: 0,
+    latitude: 0,
+    distance: 0,
+    speedLon: 0,
+    speedLat: 0,
+    speedDist: 0,
+    returnFlag: 0,
+    errorMessage: 'se00061s.se1 not found',
+  ),
 );
 
 /// An asteroid the test pack does not name.
-const _unnamed = OtherBodyResult(
+const _unnamed = BodyResult(
   body: 10000 + 99999,
   bodyName: '#99999',
-  longitude: 0,
-  latitude: 0,
-  distance: 0,
-  speedLon: 0,
-  speedLat: 0,
-  speedDist: 0,
-  returnFlag: 0,
+  position: BodyPosition(
+    longitude: 0,
+    latitude: 0,
+    distance: 0,
+    speedLon: 0,
+    speedLat: 0,
+    speedDist: 0,
+    returnFlag: 0,
+  ),
 );
 
 const _danaeNote = AsteroidNote(
@@ -73,7 +78,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     AsteroidPack? pack,
-    List<OtherBodyResult> results = const [],
+    List<BodyResult> results = const [],
     AsteroidNote? note,
     int? itemCount,
   }) async {

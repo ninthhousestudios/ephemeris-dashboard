@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/asteroids/asteroid_pack.dart';
 import 'package:swe_dashboard/core/asteroids/asteroid_pack_provider.dart';
 import 'package:swe_dashboard/core/ephe/bootstrap.dart';
@@ -79,60 +80,70 @@ const kThemes = [('light', true), ('dark', false)];
 // ── Fake Results ──
 
 final fakePlanetResults = [
-  const PlanetResult(
+  const BodyResult(
     body: 0,
     bodyName: 'Sun',
-    longitude: 4.583333,
-    latitude: 0.0002,
-    distance: 0.9967,
-    speedLon: 0.9856,
-    speedLat: 0.0001,
-    speedDist: 0.0001,
-    returnFlag: 2,
+    position: BodyPosition(
+      longitude: 4.583333,
+      latitude: 0.0002,
+      distance: 0.9967,
+      speedLon: 0.9856,
+      speedLat: 0.0001,
+      speedDist: 0.0001,
+      returnFlag: 2,
+    ),
   ),
-  const PlanetResult(
+  const BodyResult(
     body: 1,
     bodyName: 'Moon',
-    longitude: 128.75,
-    latitude: 5.15,
-    distance: 0.00257,
-    speedLon: 13.176,
-    speedLat: -0.148,
-    speedDist: 0.00003,
-    returnFlag: 2,
+    position: BodyPosition(
+      longitude: 128.75,
+      latitude: 5.15,
+      distance: 0.00257,
+      speedLon: 13.176,
+      speedLat: -0.148,
+      speedDist: 0.00003,
+      returnFlag: 2,
+    ),
   ),
-  const PlanetResult(
+  const BodyResult(
     body: 2,
     bodyName: 'Mercury',
-    longitude: 348.92,
-    latitude: -1.83,
-    distance: 1.234,
-    speedLon: 1.45,
-    speedLat: 0.12,
-    speedDist: -0.003,
-    returnFlag: 2,
+    position: BodyPosition(
+      longitude: 348.92,
+      latitude: -1.83,
+      distance: 1.234,
+      speedLon: 1.45,
+      speedLat: 0.12,
+      speedDist: -0.003,
+      returnFlag: 2,
+    ),
   ),
-  const PlanetResult(
+  const BodyResult(
     body: 3,
     bodyName: 'Venus',
-    longitude: 52.64,
-    latitude: 1.22,
-    distance: 0.723,
-    speedLon: 1.18,
-    speedLat: -0.05,
-    speedDist: 0.002,
-    returnFlag: 2,
+    position: BodyPosition(
+      longitude: 52.64,
+      latitude: 1.22,
+      distance: 0.723,
+      speedLon: 1.18,
+      speedLat: -0.05,
+      speedDist: 0.002,
+      returnFlag: 2,
+    ),
   ),
-  const PlanetResult(
+  const BodyResult(
     body: 4,
     bodyName: 'Mars',
-    longitude: 210.33,
-    latitude: -0.78,
-    distance: 1.882,
-    speedLon: 0.524,
-    speedLat: 0.01,
-    speedDist: -0.005,
-    returnFlag: 2,
+    position: BodyPosition(
+      longitude: 210.33,
+      latitude: -0.78,
+      distance: 1.882,
+      speedLon: 0.524,
+      speedLat: 0.01,
+      speedDist: -0.005,
+      returnFlag: 2,
+    ),
   ),
 ];
 
@@ -281,17 +292,19 @@ List<Override> otherBodiesOverrides({AsteroidPack? pack}) => [
   asteroidPackProvider.overrideWith((ref) async => pack),
   otherBodiesResultsProvider.overrideWith(
     (ref) => const CalcOk([
-      OtherBodyResult(
+      BodyResult(
         body: 10061,
         bodyName: 'Danaë',
-        longitude: 0,
-        latitude: 0,
-        distance: 0,
-        speedLon: 0,
-        speedLat: 0,
-        speedDist: 0,
-        returnFlag: 0,
-        errorMessage: 'se00061s.se1 not found',
+        position: BodyPosition(
+          longitude: 0,
+          latitude: 0,
+          distance: 0,
+          speedLon: 0,
+          speedLat: 0,
+          speedDist: 0,
+          returnFlag: 0,
+          errorMessage: 'se00061s.se1 not found',
+        ),
       ),
     ]),
   ),

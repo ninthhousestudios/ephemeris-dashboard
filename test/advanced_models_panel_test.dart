@@ -216,7 +216,7 @@ void main() {
       await pumpBar(tester);
       notifier().setJd(_ancientJd);
       double sun() => switch (container.read(planetsResultsProvider)) {
-        CalcOk(:final value) => value.first.longitude,
+        CalcOk(:final value) => value.first.position.longitude,
         final other => fail('no planets result: $other'),
       };
       final before = sun();

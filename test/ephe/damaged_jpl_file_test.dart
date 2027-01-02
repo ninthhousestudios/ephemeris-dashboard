@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/calculation/calc_outcome.dart';
 import 'package:swe_dashboard/core/context_provider.dart';
 import 'package:swe_dashboard/core/context_state.dart';
@@ -226,11 +227,11 @@ void main() {
         container.read(contextBarProvider.notifier).setEpheSource(source);
         await tester.pumpAndSettle();
         final outcome = container.read(planetsResultsProvider);
-        expect(outcome, isA<CalcOk<List<PlanetResult>>>());
-        final planets = (outcome as CalcOk<List<PlanetResult>>).value;
+        expect(outcome, isA<CalcOk<List<BodyResult>>>());
+        final planets = (outcome as CalcOk<List<BodyResult>>).value;
         expect(planets, isNotEmpty);
         for (final planet in planets) {
-          expect(planet.longitude, inInclusiveRange(0, 360));
+          expect(planet.position.longitude, inInclusiveRange(0, 360));
         }
         expect(find.textContaining('damaged'), findsNothing);
       }

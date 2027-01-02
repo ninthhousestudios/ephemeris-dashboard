@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/swe_constants.dart';
 
 import '../../core/body_selection.dart';
+import '../../core/calculation/body_position.dart';
 import '../../core/calculation/calc_outcome.dart';
-import '../../core/calculation/flag_masks.dart';
 import '../../core/calculation/horizontal_coords.dart';
 import '../../core/calculation/house_pos.dart';
 import '../../core/calculation/moment.dart';
@@ -28,70 +28,6 @@ import '../../core/swe_utils_provider.dart';
 import '../../core/true_sidereal.dart';
 import '../../layout/tab_definitions.dart';
 
-/// Result for a single planet calculation.
-class PlanetResult {
-  const PlanetResult({
-    required this.body,
-    required this.bodyName,
-    required this.longitude,
-    required this.latitude,
-    required this.distance,
-    required this.speedLon,
-    required this.speedLat,
-    required this.speedDist,
-    required this.returnFlag,
-    this.rascension = double.nan,
-    this.declination = double.nan,
-    this.dmin,
-    this.relDistSkipped = false,
-    this.horizontal = HorizontalCoords.nan,
-    this.housePos = double.nan,
-    this.houseRequested = false,
-    this.houseError,
-    this.errorMessage,
-  });
-
-  final int body;
-  final String bodyName;
-  final double longitude;
-  final double latitude;
-  final double distance;
-  final double speedLon;
-  final double speedLat;
-  final double speedDist;
-  final int returnFlag;
-  final double rascension;
-  final double declination;
-
-  /// Smallest distance the body's orbit allows, in AU: the input of
-  /// `Dist (rel)`. Null when undefined for the body or not calculated.
-  final double? dmin;
-
-  /// Whether [dmin] was left out because nobody asked for it. Its export field
-  /// is then present but empty, which keeps the quantity in the series picker.
-  final bool relDistSkipped;
-
-  /// Position in the observer's horizontal frame (azimuth, altitude, zenith,
-  /// meridian distance). [HorizontalCoords.nan] for helio/barycentric origins
-  /// or when the card toggle is off (swe-dashboard/69).
-  final HorizontalCoords horizontal;
-
-  /// Raw `swe_house_pos` value (swetest `j`), NaN when house position was not
-  /// requested, does not apply (helio/barycentric), or the body could not be
-  /// placed. See [houseNumberOf] and [housePositionDegrees].
-  final double housePos;
-
-  /// Whether house position was requested and applies to the origin
-  /// (geo/topocentric). True with a NaN [housePos] means the body could not be
-  /// placed (`—`) or, with a [houseError], that the calculation failed.
-  final bool houseRequested;
-
-  /// Why [housePos] could not be computed; null when it was, and when the body
-  /// simply has no place in the house system.
-  final String? houseError;
-  final String? errorMessage;
-}
-
 /// Whether the Planets card view shows each body's house position (swetest
 /// `-fGgj`, swe-dashboard/58). Default off to keep cards compact; the
 /// house-system dropdown appears only while this is on.
@@ -110,9 +46,9 @@ final planetsShowHorizontalProvider = persistedState<bool>(
   initial: false,
 );
 
-/// Pure compute step: runs calcUt for each body, capturing per-body
-/// SweExceptions as an `errorMessage` instead of failing the whole batch.
-List<PlanetResult> computePlanets({
+/// Pure compute step: every body at one Moment, a failed one carrying its own
+/// `errorMessage` instead of failing the whole batch.
+List<BodyResult> computePlanets({
   required Ephemeris eph,
   required Moment moment,
   required int iflag,
@@ -126,154 +62,37 @@ List<PlanetResult> computePlanets({
   bool includeHousePos = false,
   bool includeRelDist = false,
   bool earthAsAntiSun = false,
-  int hsys = 0x50,
+  int hsys = hsysPlacidus,
 }) {
-  final doHorizontal = includeHorizontal && origin.hasHorizon;
-  double? gmstHours;
-  if (doHorizontal) {
-    try {
-      gmstHours = eph.sidTime(moment.ut);
-    } catch (_) {
-      // Null GMST is a documented input to horizontalCoordsOf: az/alt still
-      // compute, only the meridian distance goes NaN (shown as `—`).
-    }
-  }
-
-  // House position is a geocentric-observer quantity — only meaningful for the
-  // geo/topocentric origins, and computed once per Moment (ARMC + obliquity)
-  // then reused for every body.
-  final doHousePos = includeHousePos && origin.hasHorizon;
-  final houses = doHousePos
-      ? HousePlacer(
-          eph,
-          jdUt: moment.ut,
-          lat: geolat,
-          lon: geolon,
-          hsys: hsys,
-          iflag: iflag,
+  final positions = BodyPositions(
+    eph,
+    moment: moment,
+    iflag: iflag,
+    origin: origin,
+    geolon: geolon,
+    geolat: geolat,
+    geoalt: geoalt,
+    includeHorizontal: includeHorizontal,
+    includeHousePos: includeHousePos,
+    includeRelDist: includeRelDist,
+    hsys: hsys,
+  );
+  return [
+    for (final body in bodies)
+      // Human Design places the geocentric Earth at the anti-Sun point: the
+      // ephemeris cannot compute Earth's position from Earth, so under the
+      // Human Design sign scheme the geocentric Earth is shown as the exact
+      // antipode of the Sun. Gated on scheme + geocentric + non-XYZ in
+      // [_planetsCompute]; see [_antiSunEarth].
+      if (earthAsAntiSun && body == seEarth)
+        BodyResult(
+          body: body,
+          bodyName: getName(body),
+          position: _antiSunEarth(positions),
         )
-      : null;
-  // True even for bodies that then fail to place, so the column stays stable
-  // instead of vanishing from the series picker.
-  final houseRequested = houses != null;
-
-  // The main `r` is already the frame-of-date tropical ecliptic lon/lat the
-  // horizontal transform needs when the Context sets none of the frame bits;
-  // otherwise the horizontal feed needs a dedicated calc. Equatorial matters
-  // most: without it, RA/Dec would reach SE_ECL2HOR.
-  final needFrameOfDateCalc = doHorizontal && !isFrameOfDate(iflag);
-
-  return bodies.map((body) {
-    // Human Design places the geocentric Earth at the anti-Sun point: the
-    // ephemeris cannot compute Earth's position from Earth, so under the Human
-    // Design sign scheme the geocentric Earth is shown as the exact antipode of
-    // the Sun. Gated on scheme + geocentric + non-XYZ in [_planetsCompute]; see
-    // [_antiSunEarth].
-    if (earthAsAntiSun && body == seEarth) {
-      return _antiSunEarth(eph, moment, iflag, getName, houseRequested);
-    }
-    try {
-      final r = eph.calcUt(moment.ut, body, iflag | seFlgSpeed);
-
-      var ra = double.nan;
-      var dec = double.nan;
-      try {
-        final eq = eph.calcUt(
-          moment.ut,
-          body,
-          (iflag | seFlgEquatorial) & ~seFlgXyz,
-        );
-        ra = eq.longitude;
-        dec = eq.latitude;
-      } catch (_) {
-        // equatorial calc failed — leave NaN, which the RA/Dec fields render
-        // as `—`. The body's own ecliptic row is still valid.
-      }
-
-      double? dmin;
-      if (includeRelDist) {
-        try {
-          final od = eph.orbitMaxMinTrueDistance(moment.et, body, iflag);
-          dmin = od.minDist;
-        } on SweException {
-          // Orbital extrema are undefined for many bodies (nodes, apsides,
-          // fictitious points): a genuinely optional field, left null.
-        }
-      }
-
-      var horizontal = HorizontalCoords.nan;
-      if (doHorizontal) {
-        double eclLon = r.longitude, eclLat = r.latitude, eclDist = r.distance;
-        if (needFrameOfDateCalc) {
-          try {
-            final trop = eph.calcUt(moment.ut, body, frameOfDateFlag(iflag));
-            eclLon = trop.longitude;
-            eclLat = trop.latitude;
-            eclDist = trop.distance;
-          } catch (_) {
-            eclLon = eclLat = eclDist = double.nan;
-          }
-        }
-        horizontal = horizontalCoordsOf(
-          eph,
-          jdUt: moment.ut,
-          geolon: geolon,
-          geolat: geolat,
-          geoalt: geoalt,
-          eclLon: eclLon,
-          eclLat: eclLat,
-          eclDist: eclDist,
-          ra: meridianRaOf(
-            iflag: iflag,
-            displayRa: ra,
-            raAt: (flag) => eph.calcUt(moment.ut, body, flag).longitude,
-          ),
-          gmstHours: gmstHours,
-        );
-      }
-
-      // Dedicated calc: `r` is in the Context's own frame and representation,
-      // which house position cannot use.
-      final placement = houses?.place((flag) {
-        final pos = eph.calcUt(moment.ut, body, flag);
-        return (pos.longitude, pos.latitude);
-      });
-
-      return PlanetResult(
-        body: body,
-        bodyName: getName(body),
-        longitude: r.longitude,
-        latitude: r.latitude,
-        distance: r.distance,
-        speedLon: r.longitudeSpeed,
-        speedLat: r.latitudeSpeed,
-        speedDist: r.distanceSpeed,
-        returnFlag: r.returnFlag,
-        rascension: ra,
-        declination: dec,
-        dmin: dmin,
-        relDistSkipped: !includeRelDist,
-        horizontal: horizontal,
-        housePos: placement?.housePos ?? double.nan,
-        houseError: placement?.error,
-        houseRequested: houseRequested,
-      );
-    } on SweException catch (e) {
-      return PlanetResult(
-        body: body,
-        bodyName: getName(body),
-        longitude: double.nan,
-        latitude: double.nan,
-        distance: double.nan,
-        speedLon: double.nan,
-        speedLat: double.nan,
-        speedDist: double.nan,
-        returnFlag: -1,
-        houseRequested: houseRequested,
-        errorMessage: describeBodyError(body, e.message),
-      );
-    }
-  }).toList();
+      else
+        positions.body(body, getName(body)),
+  ];
 }
 
 double _wrap360(double d) {
@@ -287,34 +106,15 @@ double _wrap360(double d) {
 /// same distance; likewise the equatorial antipode for RA/Dec. A deliberate
 /// HD-only display convention (see sign_names.dart), not a separate body — so
 /// horizontal coordinates, house position, and orbital extrema are left unset
-/// (rendered `—`) rather than synthesised for a point that has none. [iflag]
+/// (rendered `—`) rather than synthesised for a point that has none. The iflag
 /// carries no XYZ bit here ([_planetsCompute] gates that off), so the spherical
 /// antipode is well defined.
-PlanetResult _antiSunEarth(
-  Ephemeris eph,
-  Moment moment,
-  int iflag,
-  String Function(int body) getName,
-  bool houseRequested,
-) {
+BodyPosition _antiSunEarth(BodyPositions positions) {
+  final lookup = positions.lookupOf(seSun);
   try {
-    final sun = eph.calcUt(moment.ut, seSun, iflag | seFlgSpeed);
-    var ra = double.nan;
-    var dec = double.nan;
-    try {
-      final eq = eph.calcUt(
-        moment.ut,
-        seSun,
-        (iflag | seFlgEquatorial) & ~seFlgXyz,
-      );
-      ra = _wrap360(eq.longitude + 180);
-      dec = -eq.latitude;
-    } catch (_) {
-      // Equatorial Sun failed — RA/Dec stay NaN (`—`), like every other body.
-    }
-    return PlanetResult(
-      body: seEarth,
-      bodyName: getName(seEarth),
+    final sun = lookup(positions.positionFlag);
+    final (ra, dec) = positions.equatorialOf(lookup);
+    return BodyPosition(
       longitude: _wrap360(sun.longitude + 180),
       latitude: -sun.latitude,
       distance: sun.distance,
@@ -322,24 +122,12 @@ PlanetResult _antiSunEarth(
       speedLat: -sun.latitudeSpeed,
       speedDist: sun.distanceSpeed,
       returnFlag: sun.returnFlag,
-      rascension: ra,
-      declination: dec,
-      houseRequested: houseRequested,
+      rascension: _wrap360(ra + 180),
+      declination: -dec,
+      houseRequested: positions.houseRequested,
     );
   } on SweException catch (e) {
-    return PlanetResult(
-      body: seEarth,
-      bodyName: getName(seEarth),
-      longitude: double.nan,
-      latitude: double.nan,
-      distance: double.nan,
-      speedLon: double.nan,
-      speedLat: double.nan,
-      speedDist: double.nan,
-      returnFlag: -1,
-      houseRequested: houseRequested,
-      errorMessage: describeBodyError(seEarth, e.message),
-    );
+    return positions.failed(e.message);
   }
 }
 
@@ -348,7 +136,7 @@ PlanetResult _antiSunEarth(
 /// Shared by the single-Moment and series providers so the two modes cannot
 /// drift apart: series mode is the same calculation at N Moments, and nothing
 /// about it is allowed to differ.
-List<PlanetResult> Function(Ephemeris, Moment) _planetsCompute(
+List<BodyResult> Function(Ephemeris, Moment) _planetsCompute(
   Ref ref, {
   bool includeRelDist = false,
 }) {
@@ -404,12 +192,12 @@ List<PlanetResult> Function(Ephemeris, Moment) _planetsCompute(
 
 /// Runs the kernel once per recompute, so the native calc only runs a single
 /// time per Context/Flags/selection change.
-final _planetsCalcProvider = Provider<CalcOutcome<List<PlanetResult>>>((ref) {
+final _planetsCalcProvider = Provider<CalcOutcome<List<BodyResult>>>((ref) {
   return runTabCalc(ref, compute: _planetsCompute(ref));
 });
 
 /// Planets calculation results.
-final planetsResultsProvider = Provider<CalcOutcome<List<PlanetResult>>>((ref) {
+final planetsResultsProvider = Provider<CalcOutcome<List<BodyResult>>>((ref) {
   return ref.watch(_planetsCalcProvider);
 });
 
@@ -417,7 +205,7 @@ final planetsResultsProvider = Provider<CalcOutcome<List<PlanetResult>>>((ref) {
 /// takes most of the calculation time. Read when an export is asked for;
 /// watching it would bring that cost back to every recompute.
 final planetsExportResultsProvider =
-    Provider.autoDispose<CalcOutcome<List<PlanetResult>>>(
+    Provider.autoDispose<CalcOutcome<List<BodyResult>>>(
       (ref) =>
           runTabCalc(ref, compute: _planetsCompute(ref, includeRelDist: true)),
     );
@@ -433,7 +221,7 @@ final planetsExportResultsProvider =
 /// grid is one consumer of the series, and discarding the typed result would
 /// force the next one to re-derive it.
 final planetsSeriesProvider =
-    Provider<List<(Moment, CalcOutcome<List<PlanetResult>>)>>((ref) {
+    Provider<List<(Moment, CalcOutcome<List<BodyResult>>)>>((ref) {
       return seriesSteps(
         ref,
         AppTab.planets.name,
@@ -450,7 +238,7 @@ final planetsSeriesProvider =
 
 /// Convert planet results to export rows.
 List<ExportRow> planetsToExportRows(
-  List<PlanetResult> results,
+  List<BodyResult> results,
   DisplayFormat fmt, {
   bool isXyz = false,
   int coordValue = 0,
@@ -459,90 +247,86 @@ List<ExportRow> planetsToExportRows(
   TrueSiderealBinning? binning,
 }) {
   final lbl = coordLabels(coordValue);
-  return results
-      .map(
-        (r) => ExportRow(
-          header: r.bodyName,
-          // Mirror the card view: a body that failed at this step shows its
-          // error string, not quantities formatted from NaN fields.
-          fields: r.errorMessage != null
-              ? [('Error', r.errorMessage!)]
-              : [
-                  (
-                    lbl.c1,
-                    isXyz
-                        ? formatAu(r.longitude, fmt)
-                        : formatAngle(r.longitude, fmt),
-                  ),
-                  ?inSignField(
-                    r.longitude,
-                    coordValue,
-                    scheme,
-                    signSet,
-                    fmt,
-                    binning,
-                  ),
-                  (
-                    lbl.c2,
-                    isXyz
-                        ? formatAu(r.latitude, fmt)
-                        : formatAngle(r.latitude, fmt),
-                  ),
-                  (
-                    lbl.c3,
-                    isXyz
-                        ? formatAu(r.distance, fmt)
-                        : formatDistance(r.distance, fmt),
-                  ),
-                  if (isXyz)
-                    (
-                      'Distance',
-                      formatEuclidean(r.longitude, r.latitude, r.distance, fmt),
-                    ),
-                  ('Dist (ly)', formatDistanceLy(r.distance, fmt)),
-                  ('Dist (km)', formatDistanceKm(r.distance, fmt)),
-                  if (r.body == seMoon)
-                    ('Parallax', formatParallax(r.distance, fmt))
-                  else
-                    ('Dist (AU)', formatDistance(r.distance, fmt)),
-                  if (r.dmin case final dmin?)
-                    (
-                      relativeDistanceLabel,
-                      formatRelativeDistance(r.distance, dmin, fmt),
-                    )
-                  else if (r.relDistSkipped)
-                    (relativeDistanceLabel, ''),
-                  if (!isXyz) ...[
-                    ('U ecl', formatUnitVector(r.longitude, r.latitude, fmt)),
-                    if (!r.rascension.isNaN)
-                      (
-                        'U equ',
-                        formatUnitVector(r.rascension, r.declination, fmt),
-                      ),
-                  ],
-                  (
-                    lbl.sc1,
-                    isXyz
-                        ? formatAuSpeed(r.speedLon, fmt)
-                        : formatSpeed(r.speedLon, fmt),
-                  ),
-                  (
-                    lbl.sc2,
-                    isXyz
-                        ? formatAuSpeed(r.speedLat, fmt)
-                        : formatSpeed(r.speedLat, fmt),
-                  ),
-                  (
-                    lbl.sc3,
-                    isXyz
-                        ? formatAuSpeed(r.speedDist, fmt)
-                        : formatSpeed(r.speedDist, fmt),
-                  ),
-                  ...horizontalExportRows(r.horizontal, fmt),
-                  if (r.houseRequested)
-                    ...houseExportRows(r.housePos, r.houseError, fmt),
-                ],
-        ),
-      )
-      .toList();
+  return results.map((r) {
+    final p = r.position;
+    return ExportRow(
+      header: r.bodyName,
+      // Mirror the card view: a body that failed at this step shows its
+      // error string, not quantities formatted from NaN fields.
+      fields: p.errorMessage != null
+          ? [('Error', p.errorMessage!)]
+          : [
+              (
+                lbl.c1,
+                isXyz
+                    ? formatAu(p.longitude, fmt)
+                    : formatAngle(p.longitude, fmt),
+              ),
+              ?inSignField(
+                p.longitude,
+                coordValue,
+                scheme,
+                signSet,
+                fmt,
+                binning,
+              ),
+              (
+                lbl.c2,
+                isXyz
+                    ? formatAu(p.latitude, fmt)
+                    : formatAngle(p.latitude, fmt),
+              ),
+              (
+                lbl.c3,
+                isXyz
+                    ? formatAu(p.distance, fmt)
+                    : formatDistance(p.distance, fmt),
+              ),
+              if (isXyz)
+                (
+                  'Distance',
+                  formatEuclidean(p.longitude, p.latitude, p.distance, fmt),
+                ),
+              ('Dist (ly)', formatDistanceLy(p.distance, fmt)),
+              ('Dist (km)', formatDistanceKm(p.distance, fmt)),
+              if (r.body == seMoon)
+                ('Parallax', formatParallax(p.distance, fmt))
+              else
+                ('Dist (AU)', formatDistance(p.distance, fmt)),
+              if (p.dmin case final dmin?)
+                (
+                  relativeDistanceLabel,
+                  formatRelativeDistance(p.distance, dmin, fmt),
+                )
+              else if (p.relDistSkipped)
+                (relativeDistanceLabel, ''),
+              if (!isXyz) ...[
+                ('U ecl', formatUnitVector(p.longitude, p.latitude, fmt)),
+                if (!p.rascension.isNaN)
+                  ('U equ', formatUnitVector(p.rascension, p.declination, fmt)),
+              ],
+              (
+                lbl.sc1,
+                isXyz
+                    ? formatAuSpeed(p.speedLon, fmt)
+                    : formatSpeed(p.speedLon, fmt),
+              ),
+              (
+                lbl.sc2,
+                isXyz
+                    ? formatAuSpeed(p.speedLat, fmt)
+                    : formatSpeed(p.speedLat, fmt),
+              ),
+              (
+                lbl.sc3,
+                isXyz
+                    ? formatAuSpeed(p.speedDist, fmt)
+                    : formatSpeed(p.speedDist, fmt),
+              ),
+              ...horizontalExportRows(p.horizontal, fmt),
+              if (p.houseRequested)
+                ...houseExportRows(p.housePos, p.houseError, fmt),
+            ],
+    );
+  }).toList();
 }

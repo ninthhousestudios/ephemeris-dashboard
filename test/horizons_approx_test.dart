@@ -13,6 +13,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swe_dashboard/core/calculation/body_position.dart';
 import 'package:swe_dashboard/core/astro_models.dart';
 import 'package:swe_dashboard/core/calculation/moment.dart';
 import 'package:swe_dashboard/core/context_state.dart';
@@ -36,7 +37,7 @@ void main() {
   setUp(() => runner = EphemerisRunner());
   tearDown(() => runner.close());
 
-  PlanetResult mars(int flags, double jd, {JplHoraMode? mode}) {
+  BodyResult mars(int flags, double jd, {JplHoraMode? mode}) {
     runner.apply(
       AppliedGlobals(
         ephePath: _jplDir,
@@ -61,14 +62,18 @@ void main() {
       geoalt: 0,
       includeHorizontal: true,
     ).single;
-    expect(row.errorMessage, isNull);
+    expect(row.position.errorMessage, isNull);
     return row;
   }
 
   test('V3 moves a planet before 1962', () {
     final shift =
-        (mars(seFlgJplHorApprox, _year1900, mode: JplHoraMode.v3).longitude -
-                mars(0, _year1900, mode: JplHoraMode.v3).longitude)
+        (mars(
+                  seFlgJplHorApprox,
+                  _year1900,
+                  mode: JplHoraMode.v3,
+                ).position.longitude -
+                mars(0, _year1900, mode: JplHoraMode.v3).position.longitude)
             .abs() *
         3600;
     expect(shift, inExclusiveRange(0.001, 5));
@@ -76,8 +81,8 @@ void main() {
 
   test('a sidereal position ignores the flag', () {
     expect(
-      mars(seFlgSidereal | seFlgJplHorApprox, _year1900).longitude,
-      mars(seFlgSidereal, _year1900).longitude,
+      mars(seFlgSidereal | seFlgJplHorApprox, _year1900).position.longitude,
+      mars(seFlgSidereal, _year1900).position.longitude,
     );
   }, skip: skip);
 
@@ -91,8 +96,8 @@ void main() {
   ]) {
     for (final jd in const [_year1900, _year2026]) {
       test('$name at $jd: the flag leaves the horizontal frame alone', () {
-        final off = mars(frame, jd).horizontal;
-        final on = mars(frame | seFlgJplHorApprox, jd).horizontal;
+        final off = mars(frame, jd).position.horizontal;
+        final on = mars(frame | seFlgJplHorApprox, jd).position.horizontal;
         expect(off.hasValue, isTrue);
         expect(on.azimuth, closeTo(off.azimuth, 1e-9));
         expect(on.trueAltitude, closeTo(off.trueAltitude, 1e-9));
