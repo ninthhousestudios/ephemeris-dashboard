@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Planets and Other Bodies:** Results update faster, because Dist (rel) is now calculated only when you export or show it. In a series it starts deselected; select it under Quantities to add the column. If you have changed a tab's series settings before, your selection there is kept
+
 ## [3.0.0] — 2026-12-30
 
 Ephemeris Dashboard 3 runs Swiss Ephemeris 3.

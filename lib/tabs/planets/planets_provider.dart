@@ -11,6 +11,7 @@ import '../../core/calculation/horizontal_coords.dart';
 import '../../core/calculation/house_pos.dart';
 import '../../core/calculation/moment.dart';
 import '../../core/calculation/run_tab_calc.dart';
+import '../../core/calculation/series_settings.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../core/body_utils.dart';
 import '../../core/context_provider.dart';
@@ -42,6 +43,7 @@ class PlanetResult {
     this.rascension = double.nan,
     this.declination = double.nan,
     this.dmin,
+    this.relDistSkipped = false,
     this.horizontal = HorizontalCoords.nan,
     this.housePos = double.nan,
     this.houseRequested = false,
@@ -60,7 +62,14 @@ class PlanetResult {
   final int returnFlag;
   final double rascension;
   final double declination;
+
+  /// Smallest distance the body's orbit allows, in AU: the input of
+  /// `Dist (rel)`. Null when undefined for the body or not calculated.
   final double? dmin;
+
+  /// Whether [dmin] was left out because nobody asked for it. Its export field
+  /// is then present but empty, which keeps the quantity in the series picker.
+  final bool relDistSkipped;
 
   /// Position in the observer's horizontal frame (azimuth, altitude, zenith,
   /// meridian distance). [HorizontalCoords.nan] for helio/barycentric origins
@@ -115,6 +124,7 @@ List<PlanetResult> computePlanets({
   required double geoalt,
   bool includeHorizontal = false,
   bool includeHousePos = false,
+  bool includeRelDist = false,
   bool earthAsAntiSun = false,
   int hsys = 0x50,
 }) {
@@ -181,12 +191,14 @@ List<PlanetResult> computePlanets({
       }
 
       double? dmin;
-      try {
-        final od = eph.orbitMaxMinTrueDistance(moment.et, body, iflag);
-        dmin = od.minDist;
-      } catch (_) {
-        // Orbital extrema are undefined for many bodies (nodes, apsides,
-        // fictitious points): a genuinely optional field, left null.
+      if (includeRelDist) {
+        try {
+          final od = eph.orbitMaxMinTrueDistance(moment.et, body, iflag);
+          dmin = od.minDist;
+        } on SweException {
+          // Orbital extrema are undefined for many bodies (nodes, apsides,
+          // fictitious points): a genuinely optional field, left null.
+        }
       }
 
       var horizontal = HorizontalCoords.nan;
@@ -240,6 +252,7 @@ List<PlanetResult> computePlanets({
         rascension: ra,
         declination: dec,
         dmin: dmin,
+        relDistSkipped: !includeRelDist,
         horizontal: horizontal,
         housePos: placement?.housePos ?? double.nan,
         houseError: placement?.error,
@@ -335,7 +348,10 @@ PlanetResult _antiSunEarth(
 /// Shared by the single-Moment and series providers so the two modes cannot
 /// drift apart: series mode is the same calculation at N Moments, and nothing
 /// about it is allowed to differ.
-List<PlanetResult> Function(Ephemeris, Moment) _planetsCompute(Ref ref) {
+List<PlanetResult> Function(Ephemeris, Moment) _planetsCompute(
+  Ref ref, {
+  bool includeRelDist = false,
+}) {
   final ctx = ref.watch(contextBarProvider.select((c) => c.observer));
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
@@ -380,6 +396,7 @@ List<PlanetResult> Function(Ephemeris, Moment) _planetsCompute(Ref ref) {
     geoalt: ctx.altitude,
     includeHorizontal: includeHorizontal,
     includeHousePos: includeHousePos,
+    includeRelDist: includeRelDist,
     earthAsAntiSun: earthAsAntiSun,
     hsys: hsys,
   );
@@ -396,6 +413,15 @@ final planetsResultsProvider = Provider<CalcOutcome<List<PlanetResult>>>((ref) {
   return ref.watch(_planetsCalcProvider);
 });
 
+/// The card results with `Dist (rel)`, which the cards do not show and which
+/// takes most of the calculation time. Read when an export is asked for;
+/// watching it would bring that cost back to every recompute.
+final planetsExportResultsProvider =
+    Provider.autoDispose<CalcOutcome<List<PlanetResult>>>(
+      (ref) =>
+          runTabCalc(ref, compute: _planetsCompute(ref, includeRelDist: true)),
+    );
+
 /// The Planets series: this tab's own typed result at each step, each step
 /// carrying its own [CalcOutcome].
 ///
@@ -411,7 +437,14 @@ final planetsSeriesProvider =
       return seriesSteps(
         ref,
         AppTab.planets.name,
-        compute: () => _planetsCompute(ref),
+        compute: () => _planetsCompute(
+          ref,
+          includeRelDist: ref.watch(
+            seriesSettingsProvider(
+              AppTab.planets.name,
+            ).select((s) => s.showsLabel(relativeDistanceLabel)),
+          ),
+        ),
       );
     });
 
@@ -472,11 +505,13 @@ List<ExportRow> planetsToExportRows(
                     ('Parallax', formatParallax(r.distance, fmt))
                   else
                     ('Dist (AU)', formatDistance(r.distance, fmt)),
-                  if (r.dmin != null)
+                  if (r.dmin case final dmin?)
                     (
-                      'Dist (rel)',
-                      formatRelativeDistance(r.distance, r.dmin!, fmt),
-                    ),
+                      relativeDistanceLabel,
+                      formatRelativeDistance(r.distance, dmin, fmt),
+                    )
+                  else if (r.relDistSkipped)
+                    (relativeDistanceLabel, ''),
                   if (!isXyz) ...[
                     ('U ecl', formatUnitVector(r.longitude, r.latitude, fmt)),
                     if (!r.rascension.isNaN)

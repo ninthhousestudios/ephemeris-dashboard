@@ -342,7 +342,10 @@ class PlanetsFormatTrailing extends ConsumerWidget {
             final f = ref.read(flagBarProvider);
             final signs = ref.read(resolvedSignNamesProvider);
             return planetsToExportRows(
-              results,
+              switch (ref.read(planetsExportResultsProvider)) {
+                CalcOk(:final value) => value,
+                CalcError() => const [],
+              },
               format,
               isXyz: f.isXyz,
               coordValue: f.coordValue,

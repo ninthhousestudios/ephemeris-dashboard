@@ -6,6 +6,10 @@ import 'moment.dart';
 import 'series_layout.dart';
 import 'series_spec.dart';
 
+/// Field label of the relative distance. Here because it starts hidden, and
+/// because whether it is hidden decides whether it is calculated.
+const relativeDistanceLabel = 'Dist (rel)';
+
 /// A tab's series-mode settings: whether the tab is in series mode, and the
 /// shape of the series if it is.
 ///
@@ -18,7 +22,7 @@ class SeriesSettings {
     this.stepValue = 1.0,
     this.stepUnit = StepUnit.days,
     this.rowCount = 30,
-    this.hiddenLabels = const {},
+    this.hiddenLabels = const {relativeDistanceLabel},
     this.layout = SeriesLayout.horizontal,
   });
 
@@ -32,9 +36,11 @@ class SeriesSettings {
 
   /// Quantities the user has switched off, by field label.
   ///
-  /// Stored as the *hidden* set rather than the visible one so the picker
-  /// defaults to all-on and a quantity added to a tab later shows up without
-  /// the user having to go and enable it.
+  /// Stored as the *hidden* set rather than the visible one so a quantity added
+  /// to a tab later shows up without the user having to go and enable it.
+  ///
+  /// `Dist (rel)` starts hidden: it takes over 90% of the calculation time and
+  /// few want it. Hidden, it is not calculated (swe-dashboard/197).
   final Set<String> hiddenLabels;
 
   /// The shape the series is shown *and* exported in — one setting, because a

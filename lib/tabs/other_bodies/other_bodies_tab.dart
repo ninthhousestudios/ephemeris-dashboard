@@ -690,7 +690,10 @@ class OtherBodiesFormatTrailing extends ConsumerWidget {
             final f = ref.read(flagBarProvider);
             final signs = ref.read(resolvedSignNamesProvider);
             return otherBodiesToExportRows(
-              results,
+              switch (ref.read(otherBodiesExportResultsProvider)) {
+                CalcOk(:final value) => value,
+                CalcError() => const [],
+              },
               format,
               isXyz: f.isXyz,
               coordValue: f.coordValue,

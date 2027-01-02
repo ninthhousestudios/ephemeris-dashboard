@@ -9,8 +9,8 @@ import 'package:material_ui/material_ui.dart';
 /// picker knows nothing about any tab: adding a quantity to a tab adds a chip
 /// here with no change to this widget.
 ///
-/// The selection is expressed as a *hidden* set, which is what makes all-on
-/// the default and keeps a quantity added later switched on.
+/// The selection is expressed as a *hidden* set, which is what keeps a quantity
+/// added later switched on.
 class QuantityPicker extends StatelessWidget {
   const QuantityPicker({
     super.key,

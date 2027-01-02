@@ -13,6 +13,7 @@ import '../../core/calculation/horizontal_coords.dart';
 import '../../core/calculation/house_pos.dart';
 import '../../core/calculation/moment.dart';
 import '../../core/calculation/run_tab_calc.dart';
+import '../../core/calculation/series_settings.dart';
 import '../../core/calculation/series_settings_provider.dart';
 import '../../core/body_utils.dart';
 import '../../core/context_provider.dart';
@@ -51,6 +52,7 @@ class OtherBodyResult {
     this.rascension = double.nan,
     this.declination = double.nan,
     this.dmin,
+    this.relDistSkipped = false,
     this.horizontal = HorizontalCoords.nan,
     this.housePos = double.nan,
     this.houseRequested = false,
@@ -69,7 +71,14 @@ class OtherBodyResult {
   final int returnFlag;
   final double rascension;
   final double declination;
+
+  /// Smallest distance the body's orbit allows, in AU: the input of
+  /// `Dist (rel)`. Null when undefined for the body or not calculated.
   final double? dmin;
+
+  /// Whether [dmin] was left out because nobody asked for it. Its export field
+  /// is then present but empty, which keeps the quantity in the series picker.
+  final bool relDistSkipped;
 
   /// Position in the observer's horizontal frame (azimuth, altitude, zenith,
   /// meridian distance). [HorizontalCoords.nan] for helio/barycentric origins
@@ -124,6 +133,7 @@ List<OtherBodyResult> computeOtherBodies({
   double geoalt = 0,
   bool includeHorizontal = false,
   bool includeHousePos = false,
+  bool includeRelDist = false,
   int hsys = 0x50,
 }) {
   // Horizontal coordinates are a geocentric-observer quantity: only the
@@ -180,11 +190,13 @@ List<OtherBodyResult> computeOtherBodies({
       }
 
       double? dmin;
-      try {
-        final od = eph.orbitMaxMinTrueDistance(moment.et, body, iflag);
-        dmin = od.minDist;
-      } catch (_) {
-        // not available for this body
+      if (includeRelDist) {
+        try {
+          final od = eph.orbitMaxMinTrueDistance(moment.et, body, iflag);
+          dmin = od.minDist;
+        } on SweException {
+          // not available for this body
+        }
       }
 
       var horizontal = HorizontalCoords.nan;
@@ -238,6 +250,7 @@ List<OtherBodyResult> computeOtherBodies({
         rascension: ra,
         declination: dec,
         dmin: dmin,
+        relDistSkipped: !includeRelDist,
         horizontal: horizontal,
         housePos: placement?.housePos ?? double.nan,
         houseError: placement?.error,
@@ -271,7 +284,10 @@ String otherBodyName(int body, {Map<int, String> asteroidNames = const {}}) {
 
 // ── Providers ──
 
-List<OtherBodyResult> Function(Ephemeris, Moment) _otherBodiesCompute(Ref ref) {
+List<OtherBodyResult> Function(Ephemeris, Moment) _otherBodiesCompute(
+  Ref ref, {
+  bool includeRelDist = false,
+}) {
   final ctx = ref.watch(contextBarProvider.select((c) => c.observer));
   final flags = ref.watch(flagBarProvider);
   final swe = ref.read(sweProvider);
@@ -307,6 +323,7 @@ List<OtherBodyResult> Function(Ephemeris, Moment) _otherBodiesCompute(Ref ref) {
     geoalt: ctx.altitude,
     includeHorizontal: includeHorizontal,
     includeHousePos: includeHousePos,
+    includeRelDist: includeRelDist,
     hsys: hsys,
   );
 }
@@ -323,12 +340,30 @@ final otherBodiesResultsProvider = Provider<CalcOutcome<List<OtherBodyResult>>>(
   },
 );
 
+/// The card results with `Dist (rel)`, which the cards do not show and which
+/// takes most of the calculation time. Read when an export is asked for;
+/// watching it would bring that cost back to every recompute.
+final otherBodiesExportResultsProvider =
+    Provider.autoDispose<CalcOutcome<List<OtherBodyResult>>>(
+      (ref) => runTabCalc(
+        ref,
+        compute: _otherBodiesCompute(ref, includeRelDist: true),
+      ),
+    );
+
 final otherBodiesSeriesProvider =
     Provider<List<(Moment, CalcOutcome<List<OtherBodyResult>>)>>((ref) {
       return seriesSteps(
         ref,
         AppTab.otherBodies.name,
-        compute: () => _otherBodiesCompute(ref),
+        compute: () => _otherBodiesCompute(
+          ref,
+          includeRelDist: ref.watch(
+            seriesSettingsProvider(
+              AppTab.otherBodies.name,
+            ).select((s) => s.showsLabel(relativeDistanceLabel)),
+          ),
+        ),
       );
     });
 
@@ -391,11 +426,13 @@ List<ExportRow> otherBodiesToExportRows(
                   ('Dist (ly)', formatDistanceLy(r.distance, fmt)),
                   ('Dist (km)', formatDistanceKm(r.distance, fmt)),
                   ('Dist (AU)', formatDistance(r.distance, fmt)),
-                  if (r.dmin != null)
+                  if (r.dmin case final dmin?)
                     (
-                      'Dist (rel)',
-                      formatRelativeDistance(r.distance, r.dmin!, fmt),
-                    ),
+                      relativeDistanceLabel,
+                      formatRelativeDistance(r.distance, dmin, fmt),
+                    )
+                  else if (r.relDistSkipped)
+                    (relativeDistanceLabel, ''),
                   if (!isXyz) ...[
                     ('U ecl', formatUnitVector(r.longitude, r.latitude, fmt)),
                     if (!r.rascension.isNaN)
